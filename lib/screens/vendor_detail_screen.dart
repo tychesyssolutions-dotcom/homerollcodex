@@ -412,6 +412,11 @@ class _DayCell extends StatelessWidget {
           bg = AppColors.warn;
           fg = Colors.white;
           break;
+        case DayStatus.unpaidLeave:
+          bg = AppColors.warn;
+          fg = Colors.white;
+          sub = '₹✗';
+          break;
         case DayStatus.halfDay:
           bg = AppColors.calWarm;
           fg = AppColors.warnText;

@@ -8,6 +8,7 @@ import '../grocery.dart';
 import '../models.dart';
 import '../strings.dart';
 import '../theme.dart';
+import 'contacts_screen.dart';
 import 'days_flow_screen.dart';
 import 'expenses_screen.dart' show AddBillScreen, openAddExpense;
 import 'grocery_screen.dart' show GroceryPickScreen;
@@ -69,6 +70,7 @@ Future<void> showAddSheet(BuildContext context) async {
     ('📅', 'severalDays', () => go(const DaysFlowScreen())),
     ('🎤', 'speakToTell', () => go(const VoiceScreen())),
     ('🧮', 'whatIf', () => go(const WhatIfScreen())),
+    ('📞', 'contactsTitle', () => go(const ContactsScreen())),
   ];
 
   await showModalBottomSheet<void>(

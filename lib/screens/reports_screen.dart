@@ -34,7 +34,7 @@ const _expenseColors = [
   Color(0xFF16A085), Color(0xFFD35400), Color(0xFFC0392B), Color(0xFF2F6DB5),
   Color(0xFF8E44AD), Color(0xFFB7950B), Color(0xFF1ABC9C), Color(0xFF5D6D7E),
   Color(0xFFE67E22), Color(0xFFAD1457), Color(0xFF6D4C41), Color(0xFF283593),
-  Color(0xFF7F8C8D),
+  Color(0xFF00838F), Color(0xFF558B2F), Color(0xFF7F8C8D),
 ];
 
 List<_Part> _partsFor(AppState s, DateTime month) {

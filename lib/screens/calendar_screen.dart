@@ -469,6 +469,7 @@ class _DayPanel extends StatelessWidget {
           DayStatus.skipped => 'absent',
           DayStatus.halfDay => 'halfDay',
           DayStatus.paidLeave => 'paidLeave',
+          DayStatus.unpaidLeave => 'unpaidLeave',
           DayStatus.holiday => 'holiday',
           _ => 'came',
         });

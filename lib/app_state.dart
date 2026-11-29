@@ -10,6 +10,7 @@ import 'backup.dart';
 import 'billing.dart';
 import 'app_lock.dart' show setScreenPrivacy;
 import 'backup_crypto.dart';
+import 'contacts.dart';
 import 'expenses.dart';
 import 'grocery.dart';
 import 'share_dir.dart';
@@ -139,6 +140,7 @@ class AppState extends ChangeNotifier {
       DayStatus.came => 'came',
       DayStatus.halfDay => 'halfDay',
       DayStatus.paidLeave || DayStatus.holiday => 'holiday',
+      DayStatus.unpaidLeave => 'unpaidLeave',
       _ => v.kind == VendorKind.staff ? 'absent' : 'skip',
     });
     return say('$who $what');
@@ -821,6 +823,27 @@ class AppState extends ChangeNotifier {
     return binId;
   }
 
+  // ---- Contacts ----
+
+  /// Plumber, electrician, gas agency, doctor... (A–Z).
+  List<HomeContact> contacts = [];
+
+  Future<void> saveContact(HomeContact c) async {
+    c.id = await _db.saveContact(c);
+    contacts = await _db.contacts();
+    notifyListeners();
+  }
+
+  /// To the bin, like everything else. Returns the bin item's id (Undo).
+  Future<int> deleteContact(HomeContact c) async {
+    final binId = await _db.trashRows(
+        'contact', '${contactGroupEmoji[c.group] ?? '📇'} ${c.name}', [('contacts', 'id = ?', [c.id])],
+        at: now());
+    contacts = await _db.contacts();
+    notifyListeners();
+    return binId;
+  }
+
   // ---- Recycle bin (Deleted items) ----
 
   /// Items stay this long, then go for good.
@@ -882,6 +905,7 @@ class AppState extends ChangeNotifier {
     // every restart until something else reloaded them.
     expenses = await _db.expenses();
     bills = await _db.bills();
+    contacts = await _db.contacts();
     _dhobiAll.clear();
     for (final v in vendors.where((v) => v.kind == VendorKind.dhobi)) {
       _dhobiAll[v.id!] = await _db.entriesForVendor(v.id!);

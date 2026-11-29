@@ -33,11 +33,16 @@ List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
       } else {
         add(l('salary'), rupees(b.priceParts.isEmpty ? v.salary : b.priceParts.first.price));
       }
-      if (b.deduction > 0) {
+      final leaveCut = roundRupees(b.deduction - b.unpaidLeaveCut);
+      if (leaveCut > 0) {
         add('${l('leaves')}: ${qtyText(b.absences)} (${v.paidLeaves} ${l('paidLeave')})',
-            '− ${rupees(b.deduction)}', -1);
+            '− ${rupees(leaveCut)}', -1);
       } else if (b.absences > 0) {
         add('${l('leaves')}: ${qtyText(b.absences)}', rupees(0));
+      }
+      if (b.unpaidLeaveDays > 0) {
+        add('${l('unpaidLeave')}: ${qtyText(b.unpaidLeaveDays)}',
+            '− ${rupees(b.unpaidLeaveCut)}', -1);
       }
       final full = b.priceParts.fold(0.0, (a, p) => a + p.amount);
       if (multi || roundRupees(full - b.deduction) != b.gross ||
@@ -81,6 +86,82 @@ List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
   if (previous > 0) add(l('previousDue'), '+ ${rupees(previous)}', -1);
   if (previous < 0) add(l('previousCredit'), '− ${rupees(-previous)}', 1);
   return rows;
+}
+
+/// The bill in plain words: how each line was worked out (shown in the
+/// app; the shared picture stays short).
+List<String> billExplain(MonthBill b, String lang,
+    {double previous = 0, bool wholeRupees = false}) {
+  String l(String k) => tr(lang, k);
+  String f(String k, Map<String, String> v) {
+    var s = l(k);
+    v.forEach((a, x) => s = s.replaceAll('{$a}', x));
+    return s;
+  }
+
+  final v = b.vendor;
+  final out = <String>[];
+  // "1 day" / "3 days" (half days too: "1.5 days").
+  String nd(double n) => n == 1 ? l('oneDay') : l('nDays').replaceAll('{n}', qtyText(n));
+  // The daily rate as the bill shows money (whole rupees when that's on).
+  String rate(double x) => rupees(wholeRupees ? x.roundToDouble() : roundRupees(x));
+  switch (v.kind) {
+    case VendorKind.staff:
+      final days = b.period.days;
+      for (final p in b.priceParts.isEmpty ? [null] : b.priceParts) {
+        final salary = p?.price ?? v.salary;
+        if (salary <= 0) continue;
+        out.add(f('whySalary', {
+          's': rupees(salary),
+          'd': '$days',
+          'x': rate(salary / days),
+        }));
+      }
+      final perDay = (b.priceParts.isEmpty ? v.salary : b.priceParts.last.price) / days;
+      if (b.absences > 0) {
+        final covered = b.absences < v.paidLeaves ? b.absences : v.paidLeaves.toDouble();
+        final cut = b.absences - covered;
+        out.add(cut > 0
+            ? f('whyLeavesCut', {
+                'nd': nd(b.absences),
+                'p': qtyText(covered),
+                'c': qtyText(cut),
+                'x': rate(perDay),
+              })
+            : f('whyLeavesCovered', {'nd': nd(b.absences)}));
+      }
+      if (b.unpaidLeaveDays > 0) {
+        out.add(f('whyUnpaid', {
+          'nd': nd(b.unpaidLeaveDays),
+          'n': qtyText(b.unpaidLeaveDays),
+          'x': rate(perDay),
+          't': rupees(b.unpaidLeaveCut),
+        }));
+      }
+    case VendorKind.delivery:
+      final unit = v.unitText(lang);
+      for (final p in b.priceParts) {
+        out.add(f('whyDelivery', {
+          'q': qtyText(p.units),
+          'u': unit,
+          'p': rupees(p.price),
+          'x': rupees(roundRupees(p.amount)),
+        }));
+      }
+    case VendorKind.dhobi:
+      out.add(f('whyDhobi', {'n': qtyText(b.units)}));
+    case VendorKind.fixed:
+      out.add(l('whyFixed'));
+  }
+  for (final e in b.extras) {
+    out.add(f('whyExtra', {'what': e.note.isEmpty ? l('extraLabel') : e.note, 'x': rupees(e.amount)}));
+  }
+  if (b.paidDaily > 0) out.add(f('whyPaidDaily', {'x': rupees(b.paidDaily)}));
+  if (b.advances > 0) out.add(f('whyAdvance', {'x': rupees(b.advances)}));
+  if (b.settled > 0) out.add(f('whySettled', {'x': rupees(b.settled)}));
+  if (previous > 0) out.add(f('whyPrevious', {'x': rupees(previous)}));
+  if (previous < 0) out.add(f('whyCredit', {'x': rupees(-previous)}));
+  return out;
 }
 
 /// A bill designed to be shared as a picture (WhatsApp etc.). Fixed width so

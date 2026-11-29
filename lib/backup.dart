@@ -14,6 +14,7 @@
 import 'dart:convert';
 
 import 'db.dart';
+import 'contacts.dart';
 import 'expenses.dart';
 import 'numbers.dart' show maxAmount;
 import 'grocery.dart';
@@ -23,7 +24,7 @@ import 'strings.dart' show supportedLangs;
 const backupApp = 'ghar_hisab';
 /// 2 adds the price history (`rates`), 3 the grocery lists. Older files
 /// still restore (and keep the grocery lists already on the phone).
-const backupVersion = 4; // 4 adds expenses and monthly bills
+const backupVersion = 5; // 4 adds expenses and monthly bills, 5 contacts
 
 class BackupException implements Exception {
   BackupException(this.reason);
@@ -45,6 +46,7 @@ class BackupData {
     this.prefs = const {},
     this.expenses,
     this.bills,
+    this.contacts,
   });
   final int version;
   final DateTime exportedAt;
@@ -61,6 +63,9 @@ class BackupData {
   /// Null for files from before expenses existed (the phone's are kept).
   final List<Expense>? expenses;
   final List<RecurringBill>? bills;
+
+  /// Null for files from before contacts existed (the phone's are kept).
+  final List<HomeContact>? contacts;
 }
 
 /// Settings carried in the backup, with their types.
@@ -89,6 +94,7 @@ String encodeBackup({
   Map<String, Object> prefs = const {},
   List<Expense> expenses = const [],
   List<RecurringBill> bills = const [],
+  List<HomeContact> contacts = const [],
   required String lang,
   required DateTime exportedAt,
 }) {
@@ -104,6 +110,7 @@ String encodeBackup({
     'groceries': [for (final g in groceries) g.toMap()],
     'expenses': [for (final e in expenses) e.toMap()],
     'bills': [for (final b in bills) b.toMap()],
+    'contacts': [for (final c in contacts) c.toMap()],
   });
 }
 
@@ -118,6 +125,7 @@ Future<String> exportBackup(AppDb db,
     groceries: await db.groceryLists(),
     expenses: await db.expenses(),
     bills: await db.bills(),
+    contacts: await db.contacts(),
     prefs: prefs,
     lang: lang,
     exportedAt: now,
@@ -177,6 +185,15 @@ BackupData parseBackup(String text) {
   final groceries = version >= 3 ? rows('groceries', GroceryList.fromMap) : null;
   final expenses = version >= 4 ? rows('expenses', Expense.fromMap) : null;
   final bills = version >= 4 ? rows('bills', RecurringBill.fromMap) : null;
+  final contacts = version >= 5 ? rows('contacts', HomeContact.fromMap) : null;
+  if (contacts != null) {
+    unique0('contacts', contacts.map((c) => c.id));
+    for (final c in contacts) {
+      if (c.name.trim().isEmpty || dialable(c.phone) == null) {
+        throw BackupException('bad contact');
+      }
+    }
+  }
   if (expenses != null) {
     unique0('expenses', expenses.map((e) => e.id));
     for (final e in expenses) {
@@ -250,6 +267,7 @@ BackupData parseBackup(String text) {
     groceries: groceries,
     expenses: expenses,
     bills: bills,
+    contacts: contacts,
     prefs: {
       if (settings is Map)
         for (final e in backupPrefKeys.entries)
@@ -275,6 +293,7 @@ Future<void> restoreBackup(AppDb db, BackupData data) => db.replaceAll(
       groceries: data.groceries,
       expenses: data.expenses,
       bills: data.bills,
+      contacts: data.contacts,
     );
 
 /// Whether to remind about a backup on the Today screen: [days] or more since

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
+import 'contacts_screen.dart';
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
 
@@ -19,6 +20,18 @@ class VendorsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(l('vendors'),
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+        actions: [
+          // Plumber, electrician, doctor... and the emergency numbers.
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const ContactsScreen())),
+              icon: const Icon(Icons.contact_phone_outlined),
+              label: Text(l('contactsTitle')),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context,

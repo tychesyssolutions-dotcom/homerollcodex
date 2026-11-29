@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'bulk.dart';
+import 'contacts.dart';
 import 'expenses.dart';
 import 'grocery.dart';
 import 'models.dart';
@@ -26,7 +27,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 14,
+      version: 15,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -98,6 +99,7 @@ class AppDb {
           await _toPaise(db);
           await _createTrash(db);
         }
+        if (oldVersion < 15) await _createContacts(db);
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -151,6 +153,7 @@ class AppDb {
         await _createGroceries(db);
         await _createExpenses(db);
         await _createTrash(db);
+        await _createContacts(db);
       },
     ));
     return AppDb._(db);
@@ -178,6 +181,28 @@ class AppDb {
         paid INTEGER NOT NULL DEFAULT 1,
         bill_date TEXT NOT NULL DEFAULT ''
       )''');
+
+  static Future<void> _createContacts(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS contacts(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL,
+        grp TEXT NOT NULL DEFAULT 'other'
+      )''');
+  }
+
+  // ---- Contacts ----
+
+  Future<List<HomeContact>> contacts() async =>
+      (await _db.query('contacts', orderBy: 'name COLLATE NOCASE')).map(HomeContact.fromMap).toList();
+
+  Future<int> saveContact(HomeContact c) async {
+    if (c.id == null) return _db.insert('contacts', c.toMap());
+    await _db.update('contacts', c.toMap(), where: 'id = ?', whereArgs: [c.id]);
+    return c.id!;
+  }
 
   /// Deleted things, kept 30 days: the exact rows, as JSON.
   static Future<void> _createTrash(DatabaseExecutor db) async {
@@ -447,10 +472,17 @@ class AppDb {
     List<GroceryList>? groceries,
     List<Expense>? expenses,
     List<RecurringBill>? bills,
+    List<HomeContact>? contacts,
   }) async {
     await _db.transaction((txn) async {
       // The bin refers to the old data: start it afresh.
       await txn.delete('trash');
+      if (contacts != null) {
+        await txn.delete('contacts');
+        for (final c in contacts) {
+          await txn.insert('contacts', c.toMap(), conflictAlgorithm: ConflictAlgorithm.abort);
+        }
+      }
       if (expenses != null) {
         await txn.delete('expenses');
         for (final e in expenses) {
@@ -582,7 +614,7 @@ class AppDb {
 
   /// Restore order: helpers before their days and payments.
   static const _trashOrder = [
-    'vendors', 'entries', 'payments', 'rates', 'bills', 'expenses', 'grocery_lists'
+    'vendors', 'entries', 'payments', 'rates', 'bills', 'expenses', 'grocery_lists', 'contacts'
   ];
 
   /// Moves the rows matched by [parts] (table, where, args) into the bin as

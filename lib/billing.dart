@@ -88,6 +88,12 @@ class MonthBill {
   final double absences;
   final double unpaidAbsences;
 
+  /// Staff: days marked "unpaid leave" (always cut, apart from [absences]).
+  final double unpaidLeaveDays;
+
+  /// The part of [deduction] that is for unpaid leave.
+  final double unpaidLeaveCut;
+
   /// Amount earned before advances and payments.
   final double gross;
 
@@ -154,6 +160,8 @@ class MonthBill {
     this.unpaidDates = const [],
     this.extras = const [],
     this.dhobiTypes = const {},
+    this.unpaidLeaveDays = 0,
+    this.unpaidLeaveCut = 0,
   });
 
   /// Still to pay for this period.
@@ -301,7 +309,7 @@ MonthBill computeBill({
   final unpaidDates = <DateTime>[];
   double paidDaily = 0;
 
-  double units = 0, worked = 0, absences = 0, returned = 0;
+  double units = 0, worked = 0, absences = 0, returned = 0, unpaidLeaves = 0, unpaidCut = 0;
   // Dhobi: pieces and price per type of clothing ('' = no type given).
   final dhobiTypes = <String, (double, double)>{};
   double gross = 0, deduction = 0, unpaid = 0;
@@ -362,6 +370,13 @@ MonthBill computeBill({
             paidLeft -= covered;
             share = covered;
             break;
+          case DayStatus.unpaidLeave:
+            // Agreed unpaid: always cut, paid leaves stay for other days.
+            unpaidLeaves += 1;
+            unpaidCut += perDay;
+            skipped.add(d.date);
+            share = 0;
+            break;
           case DayStatus.paidLeave:
           case DayStatus.holiday:
           case DayStatus.given:
@@ -375,6 +390,7 @@ MonthBill computeBill({
       }
       unpaid = absences - vendor.paidLeaves;
       if (unpaid < 0) unpaid = 0;
+      unpaid += unpaidLeaves;
       break;
 
     case VendorKind.fixed:
@@ -429,6 +445,8 @@ MonthBill computeBill({
     daysWorked: worked,
     absences: absences,
     unpaidAbsences: unpaid,
+    unpaidLeaveDays: unpaidLeaves,
+    unpaidLeaveCut: money(unpaidCut),
     gross: money(gross),
     deduction: money(deduction),
     advances: advances,
@@ -535,6 +553,9 @@ Map<DateTime, DayItem> periodDayItems({
             final covered = paidLeft < 0.5 ? paidLeft : 0.5;
             paidLeft -= covered;
             share = 0.5 + covered;
+            break;
+          case DayStatus.unpaidLeave:
+            share = 0;
             break;
           default:
             share = 1;

@@ -615,7 +615,9 @@ class _AddBillScreenState extends State<AddBillScreen> {
   bool _monthly = true;
   int _dueDay = 5;
 
-  static const _billCats = ['electricity', 'rent', 'phone', 'gas', 'emi', 'school', 'other'];
+  static const _billCats = [
+    'electricity', 'rent', 'society', 'phone', 'gas', 'water', 'emi', 'school', 'other'
+  ];
 
   @override
   void initState() {

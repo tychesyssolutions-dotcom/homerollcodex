@@ -70,6 +70,7 @@ Future<void> editDay(
               DayStatus.came,
               DayStatus.skipped,
               DayStatus.halfDay,
+              DayStatus.unpaidLeave,
               DayStatus.paidLeave,
               DayStatus.holiday,
             ]
@@ -78,6 +79,7 @@ Future<void> editDay(
         DayStatus.skipped => vendor.kind == VendorKind.staff ? 'absent' : 'skip',
         DayStatus.halfDay => 'halfDay',
         DayStatus.paidLeave => 'paidLeave',
+        DayStatus.unpaidLeave => 'unpaidLeave',
         DayStatus.holiday => offDay ? 'weeklyOff' : 'holiday',
         _ => offDay ? 'workedOnOff' : 'came',
       });
@@ -88,6 +90,7 @@ Future<void> editDay(
         DayStatus.skipped => (c: AppColors.warn, i: Icons.cancel),
         DayStatus.halfDay => (c: const Color(0xFFD9822B), i: Icons.timelapse),
         DayStatus.paidLeave => (c: const Color(0xFF2F6DB5), i: Icons.beach_access),
+        DayStatus.unpaidLeave => (c: const Color(0xFF8E2A1C), i: Icons.money_off),
         _ => (c: AppColors.muted, i: Icons.event_busy),
       };
 
@@ -158,6 +161,12 @@ Future<void> editDay(
                   ],
                 ),
               ),
+              if (vendor.kind == VendorKind.staff && !offDay)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(l('unpaidLeaveHelp'),
+                      style: TextStyle(fontSize: 13, color: AppColors.muted, height: 1.45)),
+                ),
               // Milk / water: how much that day.
               if (vendor.kind == VendorKind.delivery) ...[
                 const SizedBox(height: 18),

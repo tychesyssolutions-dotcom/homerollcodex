@@ -26,6 +26,7 @@ enum DayStatus {
   skipped, // not delivered / absent
   halfDay, // staff only
   paidLeave, // staff only: absent but paid
+  unpaidLeave, // staff only: absent and always cut (agreed unpaid)
   holiday, // staff only: off, paid (festival etc.)
   given, // dhobi: clothes given (qty = pieces)
   returned, // dhobi: clothes returned (qty = pieces)

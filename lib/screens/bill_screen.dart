@@ -261,6 +261,39 @@ class _BillScreenState extends State<BillScreen> {
               ),
             ),
           ),
+          // The bill in plain words (in the app's language; the shared
+          // picture stays short).
+          Builder(builder: (_) {
+            final why = billExplain(bill, s.lang, previous: previous, wholeRupees: s.wholeRupees);
+            if (why.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                decoration: AppDecor.card(radius: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('🔍 ${tr(s.lang, 'howWorkedOut')}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    for (final w in why)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('•  ', style: TextStyle(color: AppColors.primary, fontSize: 15)),
+                            Expanded(
+                                child: Text(w, style: const TextStyle(fontSize: 15, height: 1.45))),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }),
           const SizedBox(height: 16),
           FilledButton.icon(
             style: FilledButton.styleFrom(

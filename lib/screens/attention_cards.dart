@@ -70,16 +70,21 @@ class _Row {
 enum _Btn { saffron, green, plain }
 
 /// Everything that needs doing, in one card. [big]: the Simple version.
+/// On Today it shows the 2 most urgent rows (so marking today stays on the
+/// first screen); "See all" opens [NeedsAttentionScreen] with everything.
 class NeedsAttentionCard extends StatefulWidget {
-  const NeedsAttentionCard({super.key, this.big = false});
+  const NeedsAttentionCard({super.key, this.big = false, this.all = false});
   final bool big;
+
+  /// The full list (its own page).
+  final bool all;
 
   @override
   State<NeedsAttentionCard> createState() => _NeedsAttentionCardState();
 }
 
 class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
-  bool _all = false;
+  bool get _all => widget.all;
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +150,7 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
     }
     if (rows.isEmpty) return const SizedBox.shrink();
 
-    final shown = _all ? rows : rows.take(big ? 3 : 4).toList();
+    final shown = _all ? rows : rows.take(2).toList();
     final hidden = rows.length - shown.length;
 
     Widget button(_Row r) {
@@ -189,8 +194,12 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
           children: [
             Row(
               children: [
-                Text(l('needsAttention'),
-                    style: TextStyle(fontSize: big ? 19 : 15, fontWeight: FontWeight.w800)),
+                Flexible(
+                  child: Text(l('needsAttention'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: big ? 19 : 15, fontWeight: FontWeight.w800)),
+                ),
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
@@ -202,6 +211,18 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800)),
                 ),
+                const Spacer(),
+                if (hidden > 0)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8)),
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => NeedsAttentionScreen(big: big))),
+                    child: Text('${l('attnSeeAll')} ›',
+                        style: TextStyle(
+                            fontSize: big ? 16 : 13.5, fontWeight: FontWeight.w700)),
+                  ),
               ],
             ),
             for (var i = 0; i < shown.length; i++) ...[
@@ -253,15 +274,6 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
                 ),
               ),
             ],
-            if (hidden > 0 || _all && rows.length > (big ? 3 : 4))
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => setState(() => _all = !_all),
-                  child: Text(_all ? l('attnLess') : l('attnMore').replaceAll('{n}', '$hidden'),
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
           ],
         ),
       ),
@@ -269,7 +281,26 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
   }
 }
 
-/// Bills and pay days in the next 7 days, with the dates in small boxes.
+/// Everything that needs doing, on its own page ("See all").
+class NeedsAttentionScreen extends StatelessWidget {
+  const NeedsAttentionScreen({super.key, this.big = false});
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: Text(tr(s.lang, 'needsAttention'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        children: [NeedsAttentionCard(big: big, all: true)],
+      ),
+    );
+  }
+}
+
+/// Bills and pay days in the next 7 days: one swipeable row of small date
+/// cards (one line however busy the week); › opens them as a list.
 class UpcomingCard extends StatelessWidget {
   const UpcomingCard({super.key});
 
@@ -281,73 +312,152 @@ class UpcomingCard extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final total = items.fold(0.0, (a, u) => a + u.amount);
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-        decoration: AppDecor.card(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const UpcomingScreen())),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(l('next7'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                  if (total > 0)
+                    Text('${l('aboutX').replaceAll('{x}', rupees(total))} ›',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final u = items[i];
+                return Container(
+                  width: 128,
+                  padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
+                  decoration: AppDecor.card(radius: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${weekdayNames[s.lang]![u.date.weekday - 1]} ${u.date.day}',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary)),
+                      const SizedBox(height: 2),
+                      Text(u.emoji.isEmpty ? u.title : '${u.emoji} ${u.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      Text(
+                          [
+                            if (u.emoji.isEmpty) l('payDayLabel'),
+                            if (u.amount > 0) u.approx ? '~${rupees(u.amount)}' : rupees(u.amount),
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The next 7 days as a list (from "Next 7 days ›").
+class UpcomingScreen extends StatelessWidget {
+  const UpcomingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final items = s.upcoming;
+    final total = items.fold(0.0, (a, u) => a + u.amount);
+    return Scaffold(
+      appBar: AppBar(title: Text(l('next7'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        children: [
+          if (total > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(l('aboutX').replaceAll('{x}', rupees(total)),
+                  style: TextStyle(fontSize: 15, color: AppColors.muted)),
+            ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: AppDecor.card(radius: 18),
+            child: Column(
               children: [
-                Expanded(
-                  child: Text(l('next7'),
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                ),
-                if (total > 0)
-                  Text(l('aboutX').replaceAll('{x}', rupees(total)),
-                      style: TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                for (final u in items)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          decoration: BoxDecoration(
+                              color: AppColors.primarySoft,
+                              borderRadius: BorderRadius.circular(12)),
+                          child: Column(
+                            children: [
+                              Text('${u.date.day}',
+                                  style: const TextStyle(
+                                      fontFamily: amountFont,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.1)),
+                              Text(weekdayNames[s.lang]![u.date.weekday - 1],
+                                  maxLines: 1,
+                                  style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(u.emoji.isEmpty ? u.title : '${u.emoji} ${u.title}',
+                                  style: const TextStyle(
+                                      fontSize: 15, fontWeight: FontWeight.w700)),
+                              Text(
+                                  [
+                                    if (u.emoji.isEmpty) l('payDayLabel'),
+                                    if (u.amount > 0)
+                                      u.approx ? '~${rupees(u.amount)}' : rupees(u.amount),
+                                  ].join(' · '),
+                                  style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
-            for (final u in items)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      decoration: BoxDecoration(
-                          color: AppColors.primarySoft,
-                          borderRadius: BorderRadius.circular(12)),
-                      child: Column(
-                        children: [
-                          Text('${u.date.day}',
-                              style: const TextStyle(
-                                  fontFamily: amountFont,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.1)),
-                          Text(weekdayNames[s.lang]![u.date.weekday - 1],
-                              maxLines: 1,
-                              overflow: TextOverflow.clip,
-                              style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(u.emoji.isEmpty ? u.title : '${u.emoji} ${u.title}',
-                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
-                          Text(
-                              [
-                                if (u.emoji.isEmpty) l('payDayLabel'),
-                                if (u.amount > 0)
-                                  u.approx ? '~${rupees(u.amount)}' : rupees(u.amount),
-                              ].join(' · '),
-                              style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

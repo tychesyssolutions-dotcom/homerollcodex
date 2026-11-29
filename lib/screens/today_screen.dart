@@ -112,7 +112,6 @@ class _TodayScreenState extends State<TodayScreen> {
             const SizedBox(height: 12),
             const ExpenseActionsRow(),
             const NeedsAttentionCard(),
-            const UpcomingCard(),
             if (s.backupNudge) ...[
               const SizedBox(height: 12),
               const BackupNudge(),
@@ -169,6 +168,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   ),
                 ),
             ],
+            // After the helpers: marking today stays on the first screen.
+            const UpcomingCard(),
           ],
         ),
       ),
@@ -673,7 +674,9 @@ class _VendorCard extends StatelessWidget {
           );
         }
 
-        final extra = status == DayStatus.paidLeave || status == DayStatus.holiday;
+        final extra = status == DayStatus.paidLeave ||
+            status == DayStatus.holiday ||
+            status == DayStatus.unpaidLeave;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -692,6 +695,8 @@ class _VendorCard extends StatelessWidget {
                   onSelected: (st) => record(st),
                   itemBuilder: (_) => [
                     PopupMenuItem(
+                        value: DayStatus.unpaidLeave, child: Text(l('unpaidLeave'))),
+                    PopupMenuItem(
                         value: DayStatus.paidLeave, child: Text(l('paidLeave'))),
                     PopupMenuItem(value: DayStatus.holiday, child: Text(l('holiday'))),
                   ],
@@ -703,7 +708,7 @@ class _VendorCard extends StatelessWidget {
             if (extra) ...[
               const SizedBox(height: 6),
               Text(
-                  '${l(status == DayStatus.paidLeave ? 'paidLeave' : 'holiday')}${isOff ? ' · ${l('weeklyOffLabel')}' : ''}',
+                  '${l(switch (status) { DayStatus.paidLeave => 'paidLeave', DayStatus.unpaidLeave => 'unpaidLeave', _ => 'holiday' })}${isOff ? ' · ${l('weeklyOffLabel')}' : ''}',
                   style: TextStyle(fontSize: 13, color: AppColors.muted)),
             ],
           ],

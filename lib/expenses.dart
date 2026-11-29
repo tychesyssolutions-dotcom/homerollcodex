@@ -39,6 +39,10 @@ const expenseCats = [
       ['repair', 'plumber', 'electrician', 'service', 'రిపేర్', 'ప్లంబర్', 'मरम्मत', 'रिपेयर', 'प्लंबर']),
   ExpenseCat('emi', '🏦', {'en': 'EMI, insurance', 'te': 'EMI, ఇన్సూరెన్స్', 'hi': 'EMI, बीमा'},
       ['emi', 'loan', 'insurance', 'లోన్', 'ఇన్సూరెన్స్', 'बीमा', 'लोन']),
+  ExpenseCat('society', '🏢', {'en': 'Society maintenance', 'te': 'సొసైటీ మెయింటెనెన్స్', 'hi': 'सोसाइटी मेंटेनेंस'},
+      ['society', 'maintenance', 'apartment', 'association', 'సొసైటీ', 'మెయింటెనెన్స్', 'అపార్ట్‌మెంట్', 'सोसाइटी', 'मेंटेनेंस']),
+  ExpenseCat('water', '💧', {'en': 'Water bill', 'te': 'నీటి బిల్లు', 'hi': 'पानी का बिल'},
+      ['water bill', 'municipal', 'నీటి బిల్లు', 'నల్లా', 'पानी का बिल', 'नल']),
   ExpenseCat('other', '🧾', {'en': 'Other', 'te': 'ఇతరాలు', 'hi': 'और'}, []),
 ];
 

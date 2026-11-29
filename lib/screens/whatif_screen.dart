@@ -500,7 +500,7 @@ class _ChangeSheetState extends State<_ChangeSheet> {
                 final c = result();
                 return FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                  onPressed: c == null ? null : () => Navigator.pop(context, c),
+                  onPressed: c == null ? null : () => Navigator.pop(context, result() ?? c),
                   child: Text(l('add'), style: const TextStyle(fontSize: 18)),
                 );
               },

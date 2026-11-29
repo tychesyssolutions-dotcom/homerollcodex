@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../bill_scan.dart';
+import '../billing.dart' show roundRupees;
 import '../expenses.dart';
 import '../models.dart' show ymd;
 import '../numbers.dart';
@@ -15,6 +16,7 @@ import '../strings.dart';
 import '../theme.dart';
 import '../voice_parse.dart' show parseNumber;
 import 'bills_screen.dart';
+import 'add_sheet.dart';
 import 'grocery_screen.dart' show openGroceries;
 import 'voice_screen.dart' show MicInField;
 import 'widgets.dart';
@@ -33,20 +35,151 @@ Future<void> openAddExpense(BuildContext context, {Expense? edit}) =>
 /// Asks the amount actually paid, marks the bill paid, offers undo.
 Future<void> payBillFlow(BuildContext context, RecurringBill b) async {
   final s = context.read<AppState>();
-  final r = await askNumber(context,
-      lang: s.lang,
-      title: '${expenseCat(b.category).emoji} ${b.title(s.lang)}',
-      label: tr(s.lang, 'expHowMuchPaid'),
-      initial: b.amount > 0 ? b.amount : null);
-  if (r == null || r.value <= 0 || !context.mounted) return;
-  final oldAmount = b.amount;
-  final e = await s.payBill(b, r.value);
+  final r = await showModalBottomSheet<({double paid, double total})>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _PayBillSheet(bill: b),
+  );
+  if (r == null || r.paid <= 0 || !context.mounted) return;
+  final e = await s.payBill(b, r.paid, billTotal: r.total);
   if (!context.mounted) return;
-  showSaved(context, s.lang, text: _fill(tr(s.lang, 'expBillPaid'), {'x': rupees(r.value)}),
-      onUndo: () async {
-    await s.undoPayBill(b, e);
-    b.amount = oldAmount;
-  });
+  final left = s.billLeft(b);
+  showSaved(context, s.lang,
+      text: left > 0
+          ? _fill(tr(s.lang, 'partSaved'), {'x': rupees(r.paid), 'y': rupees(left)})
+          : _fill(tr(s.lang, 'expBillPaid'), {'x': rupees(r.paid)}),
+      onUndo: () => s.undoPayBill(b, e));
+}
+
+/// "Paid all" or "Paid part" for a monthly bill. For a bill already paid
+/// in part, just how much more was paid.
+class _PayBillSheet extends StatefulWidget {
+  const _PayBillSheet({required this.bill});
+  final RecurringBill bill;
+
+  @override
+  State<_PayBillSheet> createState() => _PayBillSheetState();
+}
+
+class _PayBillSheetState extends State<_PayBillSheet> {
+  late final TextEditingController _total;
+  late final TextEditingController _now;
+  bool _part = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = context.read<AppState>();
+    final b = widget.bill;
+    final usual = b.partTotal > 0 ? b.partTotal : b.amount;
+    _total = TextEditingController(text: usual > 0 ? qtyText(usual) : '');
+    _now = TextEditingController(text: b.partTotal > 0 ? qtyText(s.billLeft(b)) : '');
+  }
+
+  @override
+  void dispose() {
+    _total.dispose();
+    _now.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final b = widget.bill;
+    final inParts = b.partTotal > 0;
+    final paidSoFar = s.billPaidSoFar(b);
+
+    ({double paid, double total})? result() {
+      final total = parseAmount(_total.text);
+      if (total == null || total <= 0) return null;
+      if (!inParts && !_part) return (paid: total, total: total);
+      final now = parseAmount(_now.text);
+      if (now == null || now <= 0) return null;
+      return (paid: now, total: total);
+    }
+
+    Widget choice(String text, bool on, VoidCallback tap) => Expanded(
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              backgroundColor: on ? AppColors.primarySoft : AppColors.card,
+              side: BorderSide(color: on ? AppColors.primary : AppColors.line, width: on ? 2.5 : 1.5),
+            ),
+            onPressed: tap,
+            child: Text(text,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          ),
+        );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_total, _now]),
+          builder: (context, _) {
+            final r = result();
+            final total = parseAmount(_total.text) ?? 0;
+            final now = parseAmount(_now.text) ?? 0;
+            final left = total - paidSoFar - (inParts || _part ? now : total);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('${expenseCat(b.category).emoji} ${b.title(s.lang)}',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                if (inParts) ...[
+                  Text(
+                      _fill(l('partSoFar'),
+                          {'x': rupees(paidSoFar), 'y': rupees(b.partTotal)}),
+                      style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                  const SizedBox(height: 10),
+                  AmountBox(question: l('partHowMuchNow'), controller: _now),
+                ] else ...[
+                  AmountBox(question: l('partBillAmount'), controller: _total),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    choice(l('partAll'), !_part, () => setState(() => _part = false)),
+                    const SizedBox(width: 10),
+                    choice(l('partSome'), _part, () => setState(() => _part = true)),
+                  ]),
+                  if (_part) ...[
+                    const SizedBox(height: 12),
+                    AmountBox(question: l('partHowMuchNow'), controller: _now),
+                  ],
+                ],
+                if ((inParts || _part) && r != null) ...[
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: Text(l('partLeft'), style: const TextStyle(fontSize: 16))),
+                    Text(left > 0.005 ? rupees(roundRupees(left)) : '✓',
+                        style: TextStyle(
+                            fontFamily: amountFont,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: left > 0.005 ? AppColors.warn : AppColors.success)),
+                  ]),
+                ],
+                const SizedBox(height: 18),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(58),
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white),
+                  // Read the boxes at the moment of the tap.
+                  onPressed: r == null ? null : () => Navigator.pop(context, result() ?? r),
+                  child: Text(l('save'), style: const TextStyle(fontSize: 18)),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 // ─────────────────────────────── Today pieces ───────────────────────────────
@@ -69,10 +202,10 @@ class ExpenseActionsRow extends StatelessWidget {
                 backgroundColor: AppColors.success,
                 foregroundColor: AppColors.onStrong,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-            onPressed: () => openAddExpense(context),
+            onPressed: () => showAddSheet(context),
             child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('＋ ${l('expAddShort')}', style: text, maxLines: 1)),
+                child: Text('＋ ${l('addAny')}', style: text, maxLines: 1)),
           ),
         ),
         const SizedBox(width: 10),
@@ -254,19 +387,15 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     );
     if (yes != true || !mounted) return;
     final e = widget.edit!;
-    await s.deleteExpense(e);
+    final binId = await s.deleteExpense(e);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(SnackBar(
-      content: Text(tr(s.lang, 'expDeleted')),
+      content: Text(tr(s.lang, 'movedToBin')),
       persist: false,
       action: SnackBarAction(
-          label: tr(s.lang, 'undo'),
-          onPressed: () {
-            e.id = null;
-            s.saveExpense(e);
-          }),
+          label: tr(s.lang, 'undo'), onPressed: () => s.restoreFromBin(binId)),
     ));
   }
 
@@ -549,8 +678,15 @@ class _AddBillScreenState extends State<AddBillScreen> {
       ),
     );
     if (yes != true) return;
-    await s.deleteBill(widget.edit!);
+    final messenger = ScaffoldMessenger.of(context);
+    final binId = await s.deleteBill(widget.edit!);
     if (mounted) Navigator.pop(context);
+    messenger.showSnackBar(SnackBar(
+      content: Text(tr(s.lang, 'movedToBin')),
+      persist: false,
+      action: SnackBarAction(
+          label: tr(s.lang, 'undo'), onPressed: () => s.restoreFromBin(binId)),
+    ));
   }
 
   @override
@@ -785,7 +921,15 @@ class MonthlyBillsList extends StatelessWidget {
                     subtitle: Text(when),
                     onTap: () => Navigator.push(
                         context, MaterialPageRoute(builder: (_) => AddBillScreen(edit: b))),
-                    trailing: paid > 0 && b.everyDays == 0
+                    trailing: b.partTotal > 0
+                        ? FilledButton(
+                            style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white),
+                            onPressed: () => payBillFlow(context, b),
+                            child: Text(l('partLeftShort')
+                                .replaceAll('{x}', rupees(s.billLeft(b)))))
+                        : paid > 0 && b.everyDays == 0
                         ? Text('✓ ${rupees(paid)}',
                             style: TextStyle(
                                 fontSize: 14,

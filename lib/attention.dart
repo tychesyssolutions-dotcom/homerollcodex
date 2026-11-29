@@ -40,6 +40,8 @@ List<Upcoming> upcomingEvents({
   required String lang,
   required String Function(Vendor) title,
   required double Function(Vendor) estimate,
+  /// What is left on a bill paid in part (0 when not in parts).
+  double Function(RecurringBill)? partLeft,
   int days = 7,
 }) {
   final t = DateTime(today.year, today.month, today.day);
@@ -48,12 +50,13 @@ List<Upcoming> upcomingEvents({
   for (final b in bills) {
     final d = b.nextDue(t);
     if (d.isBefore(t) || d.isAfter(last)) continue;
+    final left = b.partTotal > 0 ? (partLeft?.call(b) ?? 0) : 0.0;
     out.add(Upcoming(
         date: d,
         emoji: expenseCat(b.category).emoji,
         title: b.title(lang),
-        amount: b.amount,
-        approx: true));
+        amount: b.partTotal > 0 ? left : b.amount,
+        approx: b.partTotal <= 0));
   }
   for (final v in vendors) {
     if (!paidMonthly(v, t)) continue;

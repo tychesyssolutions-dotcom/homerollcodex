@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../app_lock.dart';
 import '../app_state.dart';
+import 'bin_screen.dart';
 import '../backup.dart';
 import '../backup_crypto.dart';
 import '../models.dart' show ymd;
@@ -283,6 +284,14 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: Text(l('wholeRupeesSub')),
                   value: s.wholeRupees,
                   onChanged: s.setWholeRupees,
+                ),
+                ListTile(
+                  leading: Icon(Icons.delete_outline, color: AppColors.primary),
+                  title: Text(l('binTitle')),
+                  subtitle: Text(l('binSub')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => const BinScreen())),
                 ),
               ],
             ),

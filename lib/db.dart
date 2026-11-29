@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -24,7 +26,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 13,
+      version: 14,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -84,6 +86,18 @@ class AppDb {
           await db.execute(
               "ALTER TABLE grocery_lists ADD COLUMN bill_date TEXT NOT NULL DEFAULT ''");
         }
+        // 14: money is kept as whole paise (₹48.50 → 4850), so sums never
+        // drift by a fraction of a paisa. Converts what is already there.
+        if (oldVersion < 14) {
+          // Part payments: the bill's real total while it is being paid in
+          // parts (bills made by _createExpenses above already have it).
+          final cols = await db.rawQuery('PRAGMA table_info(bills)');
+          if (!cols.any((c) => c['name'] == 'part_total')) {
+            await db.execute('ALTER TABLE bills ADD COLUMN part_total REAL NOT NULL DEFAULT 0');
+          }
+          await _toPaise(db);
+          await _createTrash(db);
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -136,6 +150,7 @@ class AppDb {
         await _createRates(db);
         await _createGroceries(db);
         await _createExpenses(db);
+        await _createTrash(db);
       },
     ));
     return AppDb._(db);
@@ -164,6 +179,18 @@ class AppDb {
         bill_date TEXT NOT NULL DEFAULT ''
       )''');
 
+  /// Deleted things, kept 30 days: the exact rows, as JSON.
+  static Future<void> _createTrash(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS trash(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        label TEXT NOT NULL,
+        deleted_at TEXT NOT NULL,
+        rows TEXT NOT NULL
+      )''');
+  }
+
   static Future<void> _createExpenses(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE expenses(
@@ -184,29 +211,30 @@ class AppDb {
         due_day INTEGER NOT NULL DEFAULT 0,
         every_days INTEGER NOT NULL DEFAULT 0,
         last_paid TEXT NOT NULL DEFAULT '',
-        since TEXT NOT NULL
+        since TEXT NOT NULL,
+        part_total REAL NOT NULL DEFAULT 0
       )''');
   }
 
   // ---- Expenses and monthly bills ----
 
   Future<List<Expense>> expenses() async =>
-      (await _db.query('expenses', orderBy: 'date DESC, id DESC')).map(Expense.fromMap).toList();
+      (await _db.query('expenses', orderBy: 'date DESC, id DESC')).map((r) => Expense.fromMap(_in('expenses', r))).toList();
 
   Future<int> saveExpense(Expense e) async {
-    if (e.id == null) return _db.insert('expenses', e.toMap());
-    await _db.update('expenses', e.toMap(), where: 'id = ?', whereArgs: [e.id]);
+    if (e.id == null) return _db.insert('expenses', _out('expenses', e.toMap()));
+    await _db.update('expenses', _out('expenses', e.toMap()), where: 'id = ?', whereArgs: [e.id]);
     return e.id!;
   }
 
   Future<void> deleteExpense(int id) => _db.delete('expenses', where: 'id = ?', whereArgs: [id]);
 
   Future<List<RecurringBill>> bills() async =>
-      (await _db.query('bills', orderBy: 'id')).map(RecurringBill.fromMap).toList();
+      (await _db.query('bills', orderBy: 'id')).map((r) => RecurringBill.fromMap(_in('bills', r))).toList();
 
   Future<int> saveBill(RecurringBill b) async {
-    if (b.id == null) return _db.insert('bills', b.toMap());
-    await _db.update('bills', b.toMap(), where: 'id = ?', whereArgs: [b.id]);
+    if (b.id == null) return _db.insert('bills', _out('bills', b.toMap()));
+    await _db.update('bills', _out('bills', b.toMap()), where: 'id = ?', whereArgs: [b.id]);
     return b.id!;
   }
 
@@ -216,12 +244,12 @@ class AppDb {
 
   Future<List<GroceryList>> groceryLists() async =>
       (await _db.query('grocery_lists', orderBy: 'date DESC, id DESC'))
-          .map(GroceryList.fromMap)
+          .map((r) => GroceryList.fromMap(_in('grocery_lists', r)))
           .toList();
 
   Future<int> saveGroceryList(GroceryList g) async {
-    if (g.id == null) return _db.insert('grocery_lists', g.toMap());
-    await _db.update('grocery_lists', g.toMap(), where: 'id = ?', whereArgs: [g.id]);
+    if (g.id == null) return _db.insert('grocery_lists', _out('grocery_lists', g.toMap()));
+    await _db.update('grocery_lists', _out('grocery_lists', g.toMap()), where: 'id = ?', whereArgs: [g.id]);
     return g.id!;
   }
 
@@ -237,7 +265,7 @@ class AppDb {
     return [
       for (final r in rows)
         () {
-          final v = Vendor.fromMap(r);
+          final v = Vendor.fromMap(_in('vendors', r));
           return v.copyWith(
               rateChanges: rates.where((c) => c.vendorId == v.id).toList());
         }(),
@@ -248,12 +276,12 @@ class AppDb {
 
   Future<List<RateChange>> allRates() async =>
       (await _db.query('rates', orderBy: 'from_date, id'))
-          .map(RateChange.fromMap)
+          .map((r) => RateChange.fromMap(_in('rates', r)))
           .toList();
 
   /// New price from [from] (replaces a change on the same day).
   Future<void> setRateFrom(int vendorId, String from, double value) =>
-      _db.insert('rates', {'vendor_id': vendorId, 'from_date': from, 'value': value},
+      _db.insert('rates', {'vendor_id': vendorId, 'from_date': from, 'value': _p(value)},
           conflictAlgorithm: ConflictAlgorithm.replace);
 
   Future<void> deleteRate(int id) =>
@@ -265,12 +293,12 @@ class AppDb {
       _db.delete('rates', where: 'vendor_id = ?', whereArgs: [vendorId]);
 
   Future<int> insertVendor(Vendor v) {
-    final map = v.toMap()..remove('id');
+    final map = _out('vendors', v.toMap()..remove('id'));
     return _db.insert('vendors', map);
   }
 
   Future<void> updateVendor(Vendor v) =>
-      _db.update('vendors', v.toMap(), where: 'id = ?', whereArgs: [v.id]);
+      _db.update('vendors', _out('vendors', v.toMap()), where: 'id = ?', whereArgs: [v.id]);
 
   /// Deletes a helper and returns every row that was removed, so "Undo"
   /// can put them back exactly (same ids).
@@ -384,7 +412,7 @@ class AppDb {
   Future<List<Payment>> paymentsForMonth(String monthKey) async {
     final rows = await _db
         .query('payments', where: 'month = ?', whereArgs: [monthKey]);
-    return rows.map(Payment.fromMap).toList();
+    return rows.map((r) => Payment.fromMap(_in('payments', r))).toList();
   }
 
   Future<int> paymentCount(int vendorId) async {
@@ -395,7 +423,7 @@ class AppDb {
 
   /// Saves a payment and returns its id.
   Future<int> addPayment(Payment pmt) =>
-      _db.insert('payments', pmt.toMap()..remove('id'));
+      _db.insert('payments', _out('payments', pmt.toMap())..remove('id'));
 
   Future<void> deletePayment(int id) =>
       _db.delete('payments', where: 'id = ?', whereArgs: [id]);
@@ -406,7 +434,7 @@ class AppDb {
       (await _db.query('entries', orderBy: 'id')).map(DayEntry.fromMap).toList();
 
   Future<List<Payment>> allPayments() async =>
-      (await _db.query('payments', orderBy: 'id')).map(Payment.fromMap).toList();
+      (await _db.query('payments', orderBy: 'id')).map((r) => Payment.fromMap(_in('payments', r))).toList();
 
   /// Replaces every helper, entry and payment in ONE transaction. Ids are
   /// kept so entries and payments still point at their helpers. If any
@@ -421,22 +449,24 @@ class AppDb {
     List<RecurringBill>? bills,
   }) async {
     await _db.transaction((txn) async {
+      // The bin refers to the old data: start it afresh.
+      await txn.delete('trash');
       if (expenses != null) {
         await txn.delete('expenses');
         for (final e in expenses) {
-          await txn.insert('expenses', e.toMap(), conflictAlgorithm: ConflictAlgorithm.abort);
+          await txn.insert('expenses', _out('expenses', e.toMap()), conflictAlgorithm: ConflictAlgorithm.abort);
         }
       }
       if (bills != null) {
         await txn.delete('bills');
         for (final b in bills) {
-          await txn.insert('bills', b.toMap(), conflictAlgorithm: ConflictAlgorithm.abort);
+          await txn.insert('bills', _out('bills', b.toMap()), conflictAlgorithm: ConflictAlgorithm.abort);
         }
       }
       if (groceries != null) {
         await txn.delete('grocery_lists');
         for (final g in groceries) {
-          await txn.insert('grocery_lists', g.toMap(),
+          await txn.insert('grocery_lists', _out('grocery_lists', g.toMap()),
               conflictAlgorithm: ConflictAlgorithm.abort);
         }
       }
@@ -445,7 +475,7 @@ class AppDb {
       await txn.delete('rates');
       await txn.delete('vendors');
       for (final v in vendors) {
-        await txn.insert('vendors', v.toMap(),
+        await txn.insert('vendors', _out('vendors', v.toMap()),
             conflictAlgorithm: ConflictAlgorithm.abort);
       }
       for (final e in entries) {
@@ -453,15 +483,160 @@ class AppDb {
             conflictAlgorithm: ConflictAlgorithm.abort);
       }
       for (final pmt in payments) {
-        await txn.insert('payments', pmt.toMap(),
+        await txn.insert('payments', _out('payments', pmt.toMap()),
             conflictAlgorithm: ConflictAlgorithm.abort);
       }
       for (final r in rates) {
-        await txn.insert('rates', r.toMap(),
+        await txn.insert('rates', _out('rates', r.toMap()),
             conflictAlgorithm: ConflictAlgorithm.abort);
       }
     });
   }
 
   Future<void> close() => _db.close();
+
+  // ---- Money in paise ----
+
+  /// Money columns, stored as whole paise. The app works in rupees: the
+  /// conversion happens only here, going in and coming out.
+  static const _money = {
+    'vendors': ['rate', 'salary'],
+    'payments': ['amount'],
+    'rates': ['value'],
+    'grocery_lists': ['total'],
+    'expenses': ['amount'],
+    'bills': ['amount', 'part_total'],
+  };
+
+  static num _p(Object? v) => v is num ? (v * 100).round() : 0;
+  static double _r(Object? v) => v is num ? v / 100 : 0;
+
+  /// JSON text holding money: a helper's per-item prices, a grocery list's
+  /// item prices. [f] converts each amount.
+  static String _jsonMoney(String table, Object? text, num Function(num) f) {
+    if (text is! String || text.isEmpty) return text is String ? text : '';
+    final data = jsonDecode(text);
+    if (table == 'vendors' && data is Map) {
+      return jsonEncode({for (final e in data.entries) e.key: f(e.value as num)});
+    }
+    if (table == 'grocery_lists' && data is List) {
+      return jsonEncode([
+        for (final l in data)
+          if (l is Map && l['price'] is num) {...l, 'price': f(l['price'] as num)} else l
+      ]);
+    }
+    return text;
+  }
+
+  static String? _jsonKey(String table) => switch (table) {
+        'vendors' => 'item_rates',
+        'grocery_lists' => 'items',
+        _ => null,
+      };
+
+  /// A row about to be written: rupees → paise.
+  static Map<String, Object?> _out(String table, Map<String, Object?> m) {
+    final out = Map<String, Object?>.of(m);
+    for (final k in _money[table] ?? const <String>[]) {
+      if (out.containsKey(k)) out[k] = _p(out[k]);
+    }
+    final j = _jsonKey(table);
+    if (j != null && out.containsKey(j)) {
+      out[j] = _jsonMoney(table, out[j], (x) => (x * 100).round());
+    }
+    return out;
+  }
+
+  /// A row just read: paise → rupees.
+  static Map<String, Object?> _in(String table, Map<String, Object?> m) {
+    final out = Map<String, Object?>.of(m);
+    for (final k in _money[table] ?? const <String>[]) {
+      if (out.containsKey(k)) out[k] = _r(out[k]);
+    }
+    final j = _jsonKey(table);
+    if (j != null && out.containsKey(j)) {
+      out[j] = _jsonMoney(table, out[j], (x) => x / 100);
+    }
+    return out;
+  }
+
+  /// One-time upgrade of an existing database from rupees to paise.
+  static Future<void> _toPaise(DatabaseExecutor db) async {
+    for (final e in _money.entries) {
+      for (final col in e.value) {
+        await db.execute('UPDATE ${e.key} SET $col = ROUND($col * 100)');
+      }
+    }
+    for (final t in ['vendors', 'grocery_lists']) {
+      final j = _jsonKey(t)!;
+      for (final row in await db.query(t, columns: ['id', j])) {
+        final now = _jsonMoney(t, row[j], (x) => (x * 100).round());
+        if (now != row[j]) {
+          await db.update(t, {j: now}, where: 'id = ?', whereArgs: [row['id']]);
+        }
+      }
+    }
+  }
+
+  // ---- Recycle bin ----
+
+  /// Restore order: helpers before their days and payments.
+  static const _trashOrder = [
+    'vendors', 'entries', 'payments', 'rates', 'bills', 'expenses', 'grocery_lists'
+  ];
+
+  /// Moves the rows matched by [parts] (table, where, args) into the bin as
+  /// one item. Returns the bin item's id.
+  Future<int> trashRows(String kind, String label,
+      List<(String, String, List<Object?>)> parts, {DateTime? at}) async {
+    late int id;
+    await _db.transaction((txn) async {
+      final snap = <String, List<Map<String, Object?>>>{};
+      for (final (t, where, args) in parts) {
+        snap[t] = [...?snap[t], ...await txn.query(t, where: where, whereArgs: args)];
+        await txn.delete(t, where: where, whereArgs: args);
+      }
+      id = await txn.insert('trash', {
+        'kind': kind,
+        'label': label,
+        'deleted_at': (at ?? DateTime.now()).toIso8601String(),
+        'rows': jsonEncode(snap),
+      });
+    });
+    return id;
+  }
+
+  /// Puts a bin item back exactly as it was (same ids).
+  Future<void> restoreTrash(int id) async {
+    await _db.transaction((txn) async {
+      final rows = await txn.query('trash', where: 'id = ?', whereArgs: [id]);
+      if (rows.isEmpty) return;
+      final snap = jsonDecode(rows.first['rows'] as String) as Map<String, dynamic>;
+      for (final t in _trashOrder) {
+        for (final r in (snap[t] as List?) ?? const []) {
+          await txn.insert(t, Map<String, Object?>.from(r as Map),
+              conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+      await txn.delete('trash', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
+  /// The bin, newest first: (id, kind, label, deleted at).
+  Future<List<({int id, String kind, String label, DateTime at})>> trashItems() async => [
+        for (final r in await _db.query('trash', orderBy: 'deleted_at DESC, id DESC'))
+          (
+            id: r['id'] as int,
+            kind: r['kind'] as String,
+            label: r['label'] as String,
+            at: DateTime.parse(r['deleted_at'] as String),
+          ),
+      ];
+
+  /// Removes items deleted before [before] (or all, when null).
+  Future<int> purgeTrash([DateTime? before]) => before == null
+      ? _db.delete('trash')
+      : _db.delete('trash', where: 'deleted_at < ?', whereArgs: [before.toIso8601String()]);
+
+  Future<void> deleteTrash(int id) => _db.delete('trash', where: 'id = ?', whereArgs: [id]);
 }

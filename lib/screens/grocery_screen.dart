@@ -669,16 +669,15 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
     );
     if (ok != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    await s.deleteGroceryList(g);
+    final binId = await s.deleteGroceryList(g);
     if (mounted) Navigator.pop(context);
     messenger.showSnackBar(SnackBar(
-      content: Text(l('grDeleted')),
+      content: Text(l('movedToBin')),
       persist: false,
       action: SnackBarAction(
         label: l('undo'),
         onPressed: () {
-          g.id = null; // put it back as it was
-          s.saveGroceryList(g);
+          if (binId != null) s.restoreFromBin(binId);
         },
       ),
     ));

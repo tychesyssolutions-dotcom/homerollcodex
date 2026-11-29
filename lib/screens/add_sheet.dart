@@ -1,0 +1,133 @@
+// The one "＋ Add" on Today: a sheet with everything that can be added.
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../grocery.dart';
+import '../models.dart';
+import '../strings.dart';
+import '../theme.dart';
+import 'days_flow_screen.dart';
+import 'expenses_screen.dart' show AddBillScreen, openAddExpense;
+import 'grocery_screen.dart' show GroceryPickScreen;
+import 'pay_screen.dart';
+import 'vendor_form_screen.dart';
+import 'voice_screen.dart';
+import 'whatif_screen.dart';
+
+Future<void> showAddSheet(BuildContext context) async {
+  final s = context.read<AppState>();
+  String l(String k) => tr(s.lang, k);
+  void go(Widget w) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+
+  // "I paid someone": straight to the helper when there is only one.
+  Future<void> paid() async {
+    final helpers = s.activeVendors;
+    if (helpers.isEmpty) {
+      go(const VendorFormScreen());
+      return;
+    }
+    final v = helpers.length == 1
+        ? helpers.single
+        : await showModalBottomSheet<Vendor>(
+            context: context,
+            showDragHandle: true,
+            builder: (ctx) => SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Text(l('addWhoPaid'),
+                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                  ),
+                  for (final h in helpers)
+                    ListTile(
+                      leading: Text(workPicture(h.presetKey, h.kind),
+                          style: const TextStyle(fontSize: 26)),
+                      title: Text(h.fullName(s.lang),
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                      onTap: () => Navigator.pop(ctx, h),
+                    ),
+                ],
+              ),
+            ),
+          );
+    if (v != null && context.mounted) go(PayScreen(vendorId: v.id!));
+  }
+
+  final tiles = <(String, String, VoidCallback)>[
+    ('🧾', 'addExpenseTile', () => openAddExpense(context)),
+    ('⚡', 'addBillTile', () => go(const AddBillScreen())),
+    ('💵', 'addPaidTile', paid),
+    ('👥', 'addHelperTile', () => go(const VendorFormScreen())),
+    ('🛒', 'groceries', () => go(GroceryPickScreen(list: GroceryList(date: ymd(s.now()), lines: [])))),
+    ('🥕', 'vegList', () => go(GroceryPickScreen(list: GroceryList(kind: 'veg', date: ymd(s.now()), lines: [])))),
+    ('📅', 'severalDays', () => go(const DaysFlowScreen())),
+    ('🎤', 'speakToTell', () => go(const VoiceScreen())),
+    ('🧮', 'whatIf', () => go(const WhatIfScreen())),
+  ];
+
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l('addWhat'),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.95,
+              children: [
+                for (final (emoji, key, onTap) in tiles)
+                  Material(
+                    color: AppColors.card,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: BorderSide(color: AppColors.line, width: 1.5)),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onTap();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(emoji, style: const TextStyle(fontSize: 30)),
+                            const SizedBox(height: 6),
+                            Text(l(key),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 14, fontWeight: FontWeight.w700, height: 1.25)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

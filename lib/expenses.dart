@@ -98,6 +98,7 @@ class RecurringBill {
     this.everyDays = 0,
     this.lastPaid = '',
     required this.since,
+    this.partTotal = 0,
   });
   int? id;
   String category;
@@ -107,6 +108,10 @@ class RecurringBill {
   int everyDays; // e.g. 45, or 0
   String lastPaid; // yyyy-MM-dd or ''
   String since; // yyyy-MM-dd: first day it counts from
+
+  /// Being paid in parts: this time's real total (0 = not in parts). What
+  /// is paid so far comes from the bill's expenses after [lastPaid].
+  double partTotal;
 
   String title(String lang) => name.isNotEmpty ? name : expenseCat(category).name(lang);
 
@@ -119,6 +124,7 @@ class RecurringBill {
         'every_days': everyDays,
         'last_paid': lastPaid,
         'since': since,
+        'part_total': partTotal,
       };
 
   factory RecurringBill.fromMap(Map<String, Object?> m) => RecurringBill(
@@ -130,6 +136,7 @@ class RecurringBill {
         everyDays: (m['every_days'] as int?) ?? 0,
         lastPaid: (m['last_paid'] as String?) ?? '',
         since: m['since'] as String,
+        partTotal: ((m['part_total'] as num?) ?? 0).toDouble(),
       );
 
   /// The next day this bill is due, given [today].

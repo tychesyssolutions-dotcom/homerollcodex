@@ -48,7 +48,9 @@ void main() {
     expect(find.text('Due in 3 days · ~₹1,200'), findsOneWidget);
     expect(find.text('Payments'), findsOneWidget);
 
-    await t.tap(find.text('＋ Add expense'));
+    await t.tap(find.text('＋ Add'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Expense')); // the one Add sheet
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextFormField).first, '500');
     await t.tap(find.text('Save'));
@@ -66,7 +68,7 @@ void main() {
     await t.enterText(find.byType(TextFormField).last, '1240');
     await t.tap(find.text('Save'));
     await settle(t);
-    expect(s.expenses.length, 2);
+    expect(s.expenses.length, 2); expect(s.expenses.map((e) => e.amount).toList()..sort(), [500, 1240]);
     expect(find.text('Needs attention'), findsNothing);
 
     await t.tap(find.text('Payments'));

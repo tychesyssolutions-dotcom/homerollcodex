@@ -91,12 +91,24 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
 
     for (final b in billsDueSoon(s.bills, today, days: 3)) {
       final d = b.daysLeft(today);
+      final part = b.partTotal > 0;
       rows.add(_Row(
         expenseCat(b.category).emoji,
         const Color(0xFFFFF3E0),
-        b.title(s.lang),
-        [_dueWhen(s.lang, d), if (b.amount > 0) '~${rupees(b.amount)}'].join(' · '),
-        l(big ? 'expPaidBig' : 'expPaid'),
+        part
+            ? l('partRowTitle')
+                .replaceAll('{name}', b.title(s.lang))
+                .replaceAll('{x}', rupees(s.billLeft(b)))
+            : b.title(s.lang),
+        part
+            ? [
+                l('partRowSub')
+                    .replaceAll('{a}', rupees(s.billPaidSoFar(b)))
+                    .replaceAll('{b}', rupees(b.partTotal)),
+                _dueWhen(s.lang, d),
+              ].join(' · ')
+            : [_dueWhen(s.lang, d), if (b.amount > 0) '~${rupees(b.amount)}'].join(' · '),
+        l(part ? 'partPayRest' : big ? 'expPaidBig' : 'expPaid'),
         () => payBillFlow(context, b),
         subColor: d <= 1 ? AppColors.warn : null,
       ));

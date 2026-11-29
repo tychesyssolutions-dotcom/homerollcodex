@@ -209,6 +209,7 @@ class AppState extends ChangeNotifier {
     // and the time follows the current timezone.
     if (s.onboarded) s._syncReminder();
     s.autoBackupIfDue(); // weekly, in the background
+    unawaited(s.purgeOldBin());
     if (s.lockEnabled) setScreenPrivacy(true);
     if (s._prefs.getString('firstUse') == null) {
       await s._prefs.setString('firstUse', s.now().toIso8601String());
@@ -590,12 +591,23 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteExpense(Expense e) async {
-    await _db.deleteExpense(e.id!);
+  /// Moves [e] to the bin (Deleted items). Returns the bin item's id, for
+  /// Undo.
+  Future<int> deleteExpense(Expense e) async {
+    final c = expenseCat(e.category);
+    final binId = await _db.trashRows(
+        'expense', '${c.emoji} ${c.name(lang)} ${rupees(e.amount)}', [('expenses', 'id = ?', [e.id])],
+        at: now());
     expenses = await _db.expenses();
     // A bill's payment deleted: the bill goes back to its last other payment
     // (or unpaid), so it reminds again.
     final bill = bills.where((b) => b.id != null && b.id == e.billId).firstOrNull;
+    // Every part of a part-paid bill deleted: a plain unpaid bill again.
+    if (bill != null && bill.partTotal > 0 && billPaidSoFar(bill) == 0) {
+      bill.partTotal = 0;
+      await _db.saveBill(bill);
+      bills = await _db.bills();
+    }
     if (bill != null && bill.lastPaid == e.date) {
       final others = [for (final x in expenses) if (x.billId == bill.id) x.date]..sort();
       bill.lastPaid = others.isEmpty ? '' : others.last;
@@ -603,6 +615,7 @@ class AppState extends ChangeNotifier {
       bills = await _db.bills();
     }
     notifyListeners();
+    return binId;
   }
 
   Future<void> saveBill(RecurringBill b) async {
@@ -612,22 +625,50 @@ class AppState extends ChangeNotifier {
     unawaited(syncAlerts());
   }
 
-  Future<void> deleteBill(RecurringBill b) async {
-    await _db.deleteBill(b.id!);
+  Future<int> deleteBill(RecurringBill b) async {
+    final binId = await _db.trashRows(
+        'bill', '${expenseCat(b.category).emoji} ${b.title(lang)}', [('bills', 'id = ?', [b.id])],
+        at: now());
     bills = await _db.bills();
     notifyListeners();
     unawaited(syncAlerts());
+    return binId;
   }
 
-  /// Pays a monthly bill: records the expense (the real amount) and moves
-  /// the bill to its next due date. Returns the expense (for undo).
-  Future<Expense> payBill(RecurringBill b, double amount, {String method = 'cash'}) async {
+  /// What has been paid towards [b] this time (part payments), or 0.
+  double billPaidSoFar(RecurringBill b) {
+    if (b.partTotal <= 0) return 0;
+    return roundRupees(expenses
+        .where((e) => e.billId == b.id && e.date.compareTo(b.lastPaid) > 0)
+        .fold(0.0, (a, e) => a + e.amount));
+  }
+
+  /// Still to pay on a bill being paid in parts (0 when not in parts).
+  double billLeft(RecurringBill b) {
+    if (b.partTotal <= 0) return 0;
+    final left = roundRupees(b.partTotal - billPaidSoFar(b));
+    return left > 0 ? left : 0;
+  }
+
+  /// Pays a monthly bill, all or part: records the expense (the real
+  /// amount). With [billTotal] larger than what is paid so far plus
+  /// [amount], the bill stays due with the rest left; otherwise it moves to
+  /// its next due date. Returns the expense (for undo).
+  Future<Expense> payBill(RecurringBill b, double amount,
+      {String method = 'cash', double? billTotal}) async {
     final t = ymd(now());
+    final before = (b.lastPaid, b.partTotal);
+    final total = billTotal ?? (b.partTotal > 0 ? b.partTotal : amount);
+    final paidBefore = billPaidSoFar(b);
     final e = Expense(date: t, category: b.category, amount: amount, method: method,
         note: b.name, billId: b.id);
     e.id = await _db.saveExpense(e);
-    final before = b.lastPaid;
-    b.lastPaid = t;
+    if (paidBefore + amount >= total - 0.005) {
+      b.lastPaid = t; // fully paid: next time
+      b.partTotal = 0;
+    } else {
+      b.partTotal = total; // a part: the rest stays due
+    }
     await _db.saveBill(b);
     expenses = await _db.expenses();
     bills = await _db.bills();
@@ -637,15 +678,16 @@ class AppState extends ChangeNotifier {
     return e;
   }
 
-  final _undoBill = <int, String>{};
+  final _undoBill = <int, (String, double)>{};
 
-  /// Undoes [payBill]: removes the expense and puts the bill back as due.
+  /// Undoes [payBill]: removes the expense and puts the bill back as it was.
   Future<void> undoPayBill(RecurringBill b, Expense e) async {
     await _db.deleteExpense(e.id!);
-    final before = _undoBill.remove(e.id) ?? '';
+    final before = _undoBill.remove(e.id) ?? ('', 0.0);
     // Deleted in the meantime: don't bring the bill back.
     if (bills.any((x) => x.id == b.id)) {
-      b.lastPaid = before;
+      b.lastPaid = before.$1;
+      b.partTotal = before.$2;
       await _db.saveBill(b);
     }
     expenses = await _db.expenses();
@@ -742,6 +784,7 @@ class AppState extends ChangeNotifier {
           final o = outstandingFor(v);
           return o > 0 ? o : 0;
         },
+        partLeft: billLeft,
       );
 
   // ---- Groceries ----
@@ -765,11 +808,51 @@ class AppState extends ChangeNotifier {
     return g;
   }
 
-  Future<void> deleteGroceryList(GroceryList g) async {
-    if (g.id == null) return;
-    await _db.deleteGroceryList(g.id!);
+  Future<int?> deleteGroceryList(GroceryList g) async {
+    if (g.id == null) return null;
+    final d = DateTime.parse(g.date);
+    final binId = await _db.trashRows(
+        'grocery',
+        '${g.isVeg ? '🥕' : '🛒'} ${tr(lang, g.isVeg ? 'vegList' : 'groceries')} · ${shortDate(lang, d)}',
+        [('grocery_lists', 'id = ?', [g.id])],
+        at: now());
     groceries = await _db.groceryLists();
     notifyListeners();
+    return binId;
+  }
+
+  // ---- Recycle bin (Deleted items) ----
+
+  /// Items stay this long, then go for good.
+  static const binDays = 30;
+
+  Future<List<({int id, String kind, String label, DateTime at})>> binItems() =>
+      _db.trashItems();
+
+  /// Puts a deleted thing back, with everything that belonged to it.
+  Future<void> restoreFromBin(int id) async {
+    await _db.restoreTrash(id);
+    _months.clear();
+    await _reloadVendors();
+    await ensureMonth(now());
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
+
+  Future<void> deleteFromBin(int id) async {
+    await _db.deleteTrash(id);
+    notifyListeners();
+  }
+
+  Future<void> emptyBin() async {
+    await _db.purgeTrash();
+    notifyListeners();
+  }
+
+  /// Clears what has been in the bin longer than [binDays].
+  Future<void> purgeOldBin() async {
+    final t = now();
+    await _db.purgeTrash(DateTime(t.year, t.month, t.day - binDays));
   }
 
   // ---- Helpers ----
@@ -973,22 +1056,29 @@ class AppState extends ChangeNotifier {
 
   /// Deletes [v]; returns a function that undoes it (everything comes back).
   Future<Future<void> Function()> deleteVendorUndoable(Vendor v) async {
-    final snap = await _db.deleteVendorWithUndo(v.id!);
+    final binId = await _trashVendor(v);
     _months.clear();
     await _reloadVendors();
     await ensureMonth(now());
     notifyListeners();
-    return () async {
-      await _db.undoDeleteVendor(snap);
-      _months.clear();
-      await _reloadVendors();
-      await ensureMonth(now());
-      notifyListeners();
-    };
+    return () => restoreFromBin(binId);
   }
 
+  /// A helper goes to the bin with their days, payments and price history.
+  Future<int> _trashVendor(Vendor v) => _db.trashRows(
+        'helper',
+        '${workPicture(v.presetKey, v.kind)} ${v.fullName(lang)}',
+        [
+          ('entries', 'vendor_id = ?', [v.id]),
+          ('payments', 'vendor_id = ?', [v.id]),
+          ('rates', 'vendor_id = ?', [v.id]),
+          ('vendors', 'id = ?', [v.id]),
+        ],
+        at: now(),
+      );
+
   Future<void> deleteVendor(Vendor v) async {
-    await _db.deleteVendor(v.id!);
+    await _trashVendor(v);
     _months.clear();
     await _reloadVendors();
     await ensureMonth(now());

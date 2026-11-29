@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../billing.dart';
@@ -41,12 +40,11 @@ List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
         add('${l('leaves')}: ${qtyText(b.absences)}', rupees(0));
       }
       if (b.unpaidLeaveDays > 0) {
-        add('${l('unpaidLeave')}: ${qtyText(b.unpaidLeaveDays)}',
-            '− ${rupees(b.unpaidLeaveCut)}', -1);
+        add('${l('unpaidLeave')}: ${qtyText(b.unpaidLeaveDays)}', '− ${rupees(b.unpaidLeaveCut)}',
+            -1);
       }
       final full = b.priceParts.fold(0.0, (a, p) => a + p.amount);
-      if (multi || roundRupees(full - b.deduction) != b.gross ||
-          b.daysCounted < b.period.days) {
+      if (multi || roundRupees(full - b.deduction) != b.gross || b.daysCounted < b.period.days) {
         add(l('earned'), rupees(b.gross));
       }
       break;
@@ -161,7 +159,8 @@ List<String> billExplain(MonthBill b, String lang,
       out.add(l('whyFixed'));
   }
   for (final e in b.extras) {
-    out.add(f('whyExtra', {'what': e.note.isEmpty ? l('extraLabel') : e.note, 'x': rupees(e.amount)}));
+    out.add(
+        f('whyExtra', {'what': e.note.isEmpty ? l('extraLabel') : e.note, 'x': rupees(e.amount)}));
   }
   if (b.paidDaily > 0) out.add(f('whyPaidDaily', {'x': rupees(b.paidDaily)}));
   if (b.advances > 0) out.add(f('whyAdvance', {'x': rupees(b.advances)}));
@@ -176,8 +175,7 @@ List<String> billExplain(MonthBill b, String lang,
 /// A bill designed to be shared as a picture (WhatsApp etc.). Fixed width so
 /// the image looks the same on every phone; always light colours.
 class BillCard extends StatelessWidget {
-  const BillCard(
-      {super.key, required this.bill, required this.lang, this.previous = 0});
+  const BillCard({super.key, required this.bill, required this.lang, this.previous = 0});
   final MonthBill bill;
   final String lang;
 
@@ -204,9 +202,8 @@ class BillCard extends StatelessWidget {
     final total = roundRupees(bill.due + previous);
     final due = total < 0 ? 0.0 : total;
     final paid = total <= 0 && (bill.gross > 0 || previous != 0);
-    final skipped = bill.vendor.kind == VendorKind.delivery
-        ? bill.skippedDates
-        : const <DateTime>[];
+    final skipped =
+        bill.vendor.kind == VendorKind.delivery ? bill.skippedDates : const <DateTime>[];
 
     // MediaQuery with text scale 1, so "large text" doesn't stretch the image.
     return MediaQuery(
@@ -298,8 +295,7 @@ class BillCard extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         decoration: const BoxDecoration(
-                            border: Border(
-                                bottom: BorderSide(color: LightColors.divider))),
+                            border: Border(bottom: BorderSide(color: LightColors.divider))),
                         child: Row(
                           children: [
                             Expanded(child: Text(r.label, style: t(14))),

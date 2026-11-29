@@ -34,6 +34,7 @@ class _PayScreenState extends State<PayScreen> {
   String _step = 'choose'; // choose → other → confirm → done
   final _amount = TextEditingController();
   Payment? _saved;
+
   /// The helper's signature for this payment, once taken.
   File? _signature;
   double _left = 0;
@@ -54,7 +55,12 @@ class _PayScreenState extends State<PayScreen> {
     if (matches.isEmpty) return const Scaffold();
     final v = matches.first;
     final name = v.whoIn(s.lang);
-    final owed = s.outstandingFor(v);
+    // Opened for a particular bill (the "earlier bill not paid" reminder):
+    // what that bill and the ones before it still owe, not the month that is
+    // still running.
+    final pm = widget.periodMonth;
+    final owed =
+        pm == null ? s.outstandingFor(v) : s.previousBalanceFor(v, DateTime(pm.year, pm.month + 1));
 
     Widget title(String t) => Padding(
           padding: const EdgeInsets.only(bottom: 14),
@@ -62,7 +68,9 @@ class _PayScreenState extends State<PayScreen> {
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.5)),
         );
     ButtonStyle bigGreen() => FilledButton.styleFrom(
-        backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(64));
+        backgroundColor: AppColors.success,
+        foregroundColor: AppColors.onStrong,
+        minimumSize: const Size.fromHeight(64));
 
     Widget body;
     Future<void> record({String note = ''}) async {
@@ -73,7 +81,9 @@ class _PayScreenState extends State<PayScreen> {
         _left = s.outstandingFor(s.vendors.firstWhere((x) => x.id == v.id));
         _step = 'done';
       });
-      s.say(l('paySentence').split('\n').first
+      s.say(l('paySentence')
+          .split('\n')
+          .first
           .replaceAll('{name}', name)
           .replaceAll('{x}', rupees(_value)));
     }
@@ -96,8 +106,7 @@ class _PayScreenState extends State<PayScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l('payFull'),
-                        style: TextStyle(fontSize: 18, color: AppColors.success)),
+                    Text(l('payFull'), style: TextStyle(fontSize: 18, color: AppColors.success)),
                     Text(rupees(owed),
                         style: TextStyle(
                             fontFamily: amountFont,
@@ -122,8 +131,7 @@ class _PayScreenState extends State<PayScreen> {
                   style: const TextStyle(fontSize: 20)),
             ),
             const SizedBox(height: 16),
-            Text(l('payHint'),
-                style: TextStyle(fontSize: 15, color: AppColors.muted, height: 1.6)),
+            Text(l('payHint'), style: TextStyle(fontSize: 15, color: AppColors.muted, height: 1.6)),
           ],
         );
       case 'other':
@@ -137,8 +145,8 @@ class _PayScreenState extends State<PayScreen> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: const TextStyle(
                   fontFamily: amountFont, fontSize: 36, fontWeight: FontWeight.w700),
-              decoration: InputDecoration(
-                  prefixText: '₹ ', errorText: amountError(s.lang, _amount.text)),
+              decoration:
+                  InputDecoration(prefixText: '₹ ', errorText: amountError(s.lang, _amount.text)),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 20),
@@ -162,9 +170,7 @@ class _PayScreenState extends State<PayScreen> {
                 boxShadow: AppDecor.shadow,
               ),
               child: Text(
-                  l('paySentence')
-                      .replaceAll('{name}', name)
-                      .replaceAll('{x}', rupees(_value)),
+                  l('paySentence').replaceAll('{name}', name).replaceAll('{x}', rupees(_value)),
                   style: const TextStyle(fontSize: 22, height: 1.6)),
             ),
             const SizedBox(height: 20),
@@ -172,19 +178,19 @@ class _PayScreenState extends State<PayScreen> {
             if (isValidUpiId(v.upiId)) ...[
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    minimumSize: const Size.fromHeight(64)),
+                    backgroundColor: AppColors.primary, minimumSize: const Size.fromHeight(64)),
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
                   var ok = false;
                   try {
                     ok = await launchUrl(
-                        upiPayUri(upiId: v.upiId, name: name, amount: _value,
-                            note: 'Homeroll'),
+                        upiPayUri(upiId: v.upiId, name: name, amount: _value, note: 'Homeroll'),
                         mode: LaunchMode.externalApplication);
                   } catch (_) {}
                   if (!ok) {
-                    messenger.showSnackBar(SnackBar(content: Text(l('noUpiApp'))));
+                    messenger
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(content: Text(l('noUpiApp'))));
                     return;
                   }
                   if (!context.mounted) return;
@@ -196,11 +202,9 @@ class _PayScreenState extends State<PayScreen> {
                           style: const TextStyle(fontSize: 18)),
                       actions: [
                         TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: Text(l('notYet'))),
+                            onPressed: () => Navigator.pop(ctx, false), child: Text(l('notYet'))),
                         FilledButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: Text(l('yesPaid'))),
+                            onPressed: () => Navigator.pop(ctx, true), child: Text(l('yesPaid'))),
                       ],
                     ),
                   );
@@ -232,13 +236,11 @@ class _PayScreenState extends State<PayScreen> {
             Container(
               width: 96,
               height: 96,
-              decoration: BoxDecoration(
-                  color: AppColors.successSoft, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppColors.successSoft, shape: BoxShape.circle),
               child: Icon(Icons.check, size: 56, color: AppColors.success),
             ),
             const SizedBox(height: 14),
-            Text(l('saved'),
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+            Text(l('saved'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(
                 _left > 0
@@ -278,15 +280,15 @@ class _PayScreenState extends State<PayScreen> {
             ],
             // Send it: straight to the helper's chat when we have their number.
             FilledButton.icon(
-                style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.whatsapp, foregroundColor: AppColors.onStrong,
-                    minimumSize: const Size.fromHeight(64)),
-                onPressed: () => _sendReceipt(s, v, name),
-                icon: const Icon(Icons.send),
-                label: Text(
-                    l(whatsappNumber(v.phone) != null ? 'sendReceipt' : 'shareReceipt'),
-                    style: const TextStyle(fontSize: 19)),
-              ),
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.whatsapp,
+                  foregroundColor: AppColors.onStrong,
+                  minimumSize: const Size.fromHeight(64)),
+              onPressed: () => _sendReceipt(s, v, name),
+              icon: const Icon(Icons.send),
+              label: Text(l(whatsappNumber(v.phone) != null ? 'sendReceipt' : 'shareReceipt'),
+                  style: const TextStyle(fontSize: 19)),
+            ),
             const SizedBox(height: 10),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(220, 60)),
@@ -328,8 +330,7 @@ class _PayScreenState extends State<PayScreen> {
           number: whatsappNumber(v.phone));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l('shareFailed'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l('shareFailed'))));
     }
   }
 
@@ -340,12 +341,13 @@ class _PayScreenState extends State<PayScreen> {
     final pm = widget.periodMonth ?? s.currentPeriodMonth(v);
     final bill = s.billFor(v, pm);
     final previous = s.previousBalanceFor(v, pm);
-    TextStyle t(double size, {FontWeight w = FontWeight.w400, Color c = LightColors.ink, String? f}) =>
+    TextStyle t(double size,
+            {FontWeight w = FontWeight.w400, Color c = LightColors.ink, String? f}) =>
         BrandCard.text(lang, size, w: w, c: c, f: f);
     Widget row(String a, String b, {Color c = LightColors.ink}) => Container(
           padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: LightColors.divider))),
+          decoration:
+              const BoxDecoration(border: Border(bottom: BorderSide(color: LightColors.divider))),
           child: Row(children: [
             Expanded(child: Text(a, style: t(14))),
             Text(b, style: t(14, w: FontWeight.w600, f: amountFont, c: c)),
@@ -355,7 +357,8 @@ class _PayScreenState extends State<PayScreen> {
       lang: lang,
       emoji: '🧾',
       title: l('receiptTitle'),
-      subtitle: '${v.fullName(lang)} · ${l('paidOnDate').replaceAll('{d}', shortDate(lang, s.now()))}',
+      subtitle:
+          '${v.fullName(lang)} · ${l('paidOnDate').replaceAll('{d}', shortDate(lang, s.now()))}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -393,7 +396,8 @@ class _PayScreenState extends State<PayScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('${l('bill')[0].toUpperCase()}${l('bill').substring(1)} · ${billTitle(bill, lang)}',
+                Text(
+                    '${l('bill')[0].toUpperCase()}${l('bill').substring(1)} · ${billTitle(bill, lang)}',
                     style: t(13, w: FontWeight.w700, c: LightColors.muted)),
                 for (final r in billRows(bill, lang, previous: previous))
                   row(r.label, r.value,
@@ -426,14 +430,16 @@ class _PayScreenState extends State<PayScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l('signedBy').replaceAll('{name}', name), style: t(12, c: LightColors.muted)),
+                  Text(l('signedBy').replaceAll('{name}', name),
+                      style: t(12, c: LightColors.muted)),
                   const SizedBox(height: 4),
                   Container(
                     height: 70,
                     decoration: const BoxDecoration(
                       border: Border(bottom: BorderSide(color: LightColors.border)),
                     ),
-                    child: Image.file(_signature!, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+                    child: Image.file(_signature!,
+                        fit: BoxFit.contain, alignment: Alignment.centerLeft),
                   ),
                 ],
               ),

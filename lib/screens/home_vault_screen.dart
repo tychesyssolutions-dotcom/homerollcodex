@@ -114,14 +114,26 @@ class MyHomeScreen extends StatelessWidget {
     // Coming up: services, warranties ending, renewals (next 30 days).
     final soon = <(DateTime, String, String, VoidCallback?)>[
       for (final (a, d) in s.servicesDue(days: 30))
-        (d, '${a.emoji} ${a.name} · ${l('serviceWord')}', _when(s.lang, d, today),
-            () => logServiceFlow(context, a, isService: true)),
+        (
+          d,
+          '${a.emoji} ${a.name} · ${l('serviceWord')}',
+          _when(s.lang, d, today),
+          () => logServiceFlow(context, a, isService: true)
+        ),
       for (final a in s.warrantiesEnding())
-        (DateTime.parse(a.warrantyUntil), '${a.emoji} ${a.name} · ${l('warrantyEnds')}',
-            _when(s.lang, DateTime.parse(a.warrantyUntil), today), null),
+        (
+          DateTime.parse(a.warrantyUntil),
+          '${a.emoji} ${a.name} · ${l('warrantyEnds')}',
+          _when(s.lang, DateTime.parse(a.warrantyUntil), today),
+          null
+        ),
       for (final d in s.renewalsDue())
-        (DateTime.parse(d.renewDate), '${d.emoji} ${d.title} · ${l('renewWord')}',
-            _when(s.lang, DateTime.parse(d.renewDate), today), null),
+        (
+          DateTime.parse(d.renewDate),
+          '${d.emoji} ${d.title} · ${l('renewWord')}',
+          _when(s.lang, DateTime.parse(d.renewDate), today),
+          null
+        ),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
 
     return Scaffold(
@@ -137,9 +149,12 @@ class MyHomeScreen extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 0.95 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
+            childAspectRatio: 0.95 /
+                MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
             children: [
-              tile('🧊', l('appliances'),
+              tile(
+                  '🧊',
+                  l('appliances'),
                   _f(l('appliancesSub'), {'n': '${s.appliances.length}', 'w': '$inWarranty'}),
                   () => go(const AppliancesScreen())),
               tile('📄', l('documents'), _f(l('documentsSub'), {'n': '${s.documents.length}'}),
@@ -152,7 +167,9 @@ class MyHomeScreen extends StatelessWidget {
                       : '${next.first.$1.name}: ${_when(s.lang, next.first.$2, today)}',
                   () => go(const AppliancesScreen(scheduledOnly: true))),
               tile('📞', l('contactsTitle'), l('contactsTile'), () => go(const ContactsScreen())),
-              tile('✓', l('todos'),
+              tile(
+                  '✓',
+                  l('todos'),
                   s.todosDue.isEmpty
                       ? _f(l('todosTile'), {'n': '${s.todos.where((x) => !x.done).length}'})
                       : _f(l('todosToday'), {'n': '${s.todosDue.length}'}),
@@ -180,7 +197,8 @@ class MyHomeScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(soon[i].$2,
-                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                                    style:
+                                        const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                                 Text(soon[i].$3,
                                     style: TextStyle(fontSize: 13, color: AppColors.muted)),
                               ],
@@ -215,9 +233,7 @@ class AppliancesScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     final today = s.now();
-    final list = scheduledOnly
-        ? [for (final (a, _) in s.servicesDue(days: 3650)) a]
-        : s.appliances;
+    final list = scheduledOnly ? [for (final (a, _) in s.servicesDue(days: 3650)) a] : s.appliances;
     return Scaffold(
       appBar: AppBar(
         title: Text(l(scheduledOnly ? 'upkeep' : 'appliances')),
@@ -230,8 +246,8 @@ class AppliancesScreen extends StatelessWidget {
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 42),
                   elevation: 0),
-              onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const ApplianceForm())),
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplianceForm())),
               icon: const Icon(Icons.add),
               label: Text(l('add')),
             ),
@@ -270,7 +286,8 @@ class AppliancesScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(list[i].name,
-                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                                      style: const TextStyle(
+                                          fontSize: 16, fontWeight: FontWeight.w700)),
                                   Text(_applianceLine(s.lang, list[i], today),
                                       style: TextStyle(fontSize: 13, color: AppColors.muted)),
                                 ],
@@ -325,8 +342,8 @@ class ApplianceScreen extends StatelessWidget {
         title: Text('${a.emoji} ${a.name}'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => ApplianceForm(edit: a))),
+            onPressed: () =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => ApplianceForm(edit: a))),
             child: Text(l('edit')),
           ),
         ],
@@ -343,8 +360,10 @@ class ApplianceScreen extends StatelessWidget {
                 GestureDetector(
                   onTap: a.photo.isEmpty
                       ? null
-                      : () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => PhotoView(path: a.photo, title: a.name))),
+                      : () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => PhotoView(path: a.photo, title: a.name))),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
                     child: SizedBox(width: 92, height: 92, child: _photo(a.photo)),
@@ -356,12 +375,14 @@ class ApplianceScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (a.brand.isNotEmpty)
-                        Text(a.brand, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        Text(a.brand,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                       if (a.bought.isNotEmpty || a.price > 0)
                         Text(
                             [
                               if (a.bought.isNotEmpty)
-                                _f(l('boughtOn'), {'d': shortDate(s.lang, DateTime.parse(a.bought))}),
+                                _f(l('boughtOn'),
+                                    {'d': shortDate(s.lang, DateTime.parse(a.bought))}),
                               if (a.price > 0) rupees(a.price),
                             ].join(' · '),
                             style: TextStyle(fontSize: 13, color: AppColors.muted)),
@@ -370,8 +391,8 @@ class ApplianceScreen extends StatelessWidget {
                       if (a.brand.isEmpty && a.bought.isEmpty && a.price <= 0 && w == null)
                         TextButton.icon(
                           style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                          onPressed: () => Navigator.push(context,
-                              MaterialPageRoute(builder: (_) => ApplianceForm(edit: a))),
+                          onPressed: () => Navigator.push(
+                              context, MaterialPageRoute(builder: (_) => ApplianceForm(edit: a))),
                           icon: const Icon(Icons.add_a_photo_outlined, size: 20),
                           label: Text(l('applianceDetailsHint'),
                               style: const TextStyle(fontSize: 14.5, height: 1.4)),
@@ -393,10 +414,7 @@ class ApplianceScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                            w >= 0
-                                ? _f(l('warrantyLeft'), {'n': '$w'})
-                                : l('warrantyOver'),
+                        Text(w >= 0 ? _f(l('warrantyLeft'), {'n': '$w'}) : l('warrantyOver'),
                             style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -414,7 +432,8 @@ class ApplianceScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
               // Orange only when it's close; a calm card otherwise.
               decoration: next.difference(today).inDays <= 7
-                  ? BoxDecoration(color: AppColors.warnSoft, borderRadius: BorderRadius.circular(18))
+                  ? BoxDecoration(
+                      color: AppColors.warnSoft, borderRadius: BorderRadius.circular(18))
                   : AppDecor.card(radius: 18),
               child: Row(
                 children: [
@@ -478,10 +497,13 @@ class ApplianceScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(g.what.isEmpty ? l('serviceWord') : g.what,
-                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                                    style:
+                                        const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                                 Text(
-                                    [shortDate(s.lang, DateTime.parse(g.date)), if (g.by.isNotEmpty) g.by]
-                                        .join(' · '),
+                                    [
+                                      shortDate(s.lang, DateTime.parse(g.date)),
+                                      if (g.by.isNotEmpty) g.by
+                                    ].join(' · '),
                                     style: TextStyle(fontSize: 13, color: AppColors.muted)),
                               ],
                             ),
@@ -591,8 +613,7 @@ class _LogSheetState extends State<_LogSheet> {
                 Expanded(
                   child: ChoiceChip(
                     label: SizedBox(
-                        width: double.infinity,
-                        child: Text(l(k), textAlign: TextAlign.center)),
+                        width: double.infinity, child: Text(l(k), textAlign: TextAlign.center)),
                     selected: _service == v,
                     showCheckmark: false,
                     onSelected: (_) => setState(() => _service = v),
@@ -633,7 +654,8 @@ class _LogSheetState extends State<_LogSheet> {
                   onPressed: cost == null
                       ? null
                       : () async {
-                          final c = _cost.text.trim().isEmpty ? 0.0 : (parseAmount(_cost.text) ?? 0);
+                          final c =
+                              _cost.text.trim().isEmpty ? 0.0 : (parseAmount(_cost.text) ?? 0);
                           await s.logService(
                               a,
                               ApplianceLog(
@@ -675,9 +697,7 @@ class _ApplianceFormState extends State<ApplianceForm> {
     super.initState();
     final s = context.read<AppState>();
     final e = widget.edit;
-    _a = e == null
-        ? Appliance(name: '', since: ymd(s.now()))
-        : Appliance.fromMap(e.toMap());
+    _a = e == null ? Appliance(name: '', since: ymd(s.now())) : Appliance.fromMap(e.toMap());
     _name = TextEditingController(text: _a.name);
     _brand = TextEditingController(text: _a.brand);
     _price = TextEditingController(text: _a.price > 0 ? qtyText(_a.price) : '');
@@ -694,8 +714,7 @@ class _ApplianceFormState extends State<ApplianceForm> {
 
   Future<void> _save(AppState s) async {
     if (_name.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr(s.lang, 'nameNeeded'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, 'nameNeeded'))));
       return;
     }
     if (amountError(s.lang, _price.text) != null) return;
@@ -715,7 +734,8 @@ class _ApplianceFormState extends State<ApplianceForm> {
     String dateText(String d) => d.isEmpty ? l('notSet') : shortDate(s.lang, DateTime.parse(d));
     final boughtOrToday = DateTime.tryParse(_a.bought) ?? s.now();
 
-    Widget dateRow(String label, String value, Future<void> Function() pick, {VoidCallback? clear}) =>
+    Widget dateRow(String label, String value, Future<void> Function() pick,
+            {VoidCallback? clear}) =>
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(label),
@@ -742,11 +762,15 @@ class _ApplianceFormState extends State<ApplianceForm> {
                 // Close the form and the (now deleted) appliance's page.
                 nav.pop();
                 if (nav.canPop()) nav.pop();
-                messenger.showSnackBar(SnackBar(
-                  content: Text(l('movedToBin')),
-                  persist: false,
-                  action: SnackBarAction(label: l('undo'), onPressed: () => s.restoreFromBin(binId)),
-                ));
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(
+                    content: Text(l('movedToBin')),
+          duration: const Duration(seconds: 8), // time to notice and undo
+                    persist: false,
+                    action:
+                        SnackBarAction(label: l('undo'), onPressed: () => s.restoreFromBin(binId)),
+                  ));
               },
             ),
         ],
@@ -779,7 +803,14 @@ class _ApplianceFormState extends State<ApplianceForm> {
                     if (_name.text.trim().isEmpty) _name.text = l('ak_${e.key}');
                     // The usual service for the kind, when not set yet.
                     if (_a.serviceMonths == 0) {
-                      _a.serviceMonths = const {'ac': 6, 'purifier': 3, 'geyser': 12, 'car': 6, 'bike': 3}[e.key] ?? 0;
+                      _a.serviceMonths = const {
+                            'ac': 6,
+                            'purifier': 3,
+                            'geyser': 12,
+                            'car': 6,
+                            'bike': 3
+                          }[e.key] ??
+                          0;
                     }
                   }),
                 ),
@@ -789,7 +820,8 @@ class _ApplianceFormState extends State<ApplianceForm> {
           TextField(
             controller: _name,
             maxLength: 40,
-            decoration: InputDecoration(labelText: l('applianceName'), hintText: l('applianceNameHint')),
+            decoration:
+                InputDecoration(labelText: l('applianceName'), hintText: l('applianceNameHint')),
           ),
           TextField(
             controller: _brand,
@@ -835,7 +867,8 @@ class _ApplianceFormState extends State<ApplianceForm> {
           ]),
           if (_a.serviceMonths > 0)
             dateRow(l('lastServiceLabel'), dateText(_a.lastService), () async {
-              final d = await _pickDate(context, DateTime.tryParse(_a.lastService) ?? s.now(), last: s.now());
+              final d = await _pickDate(context, DateTime.tryParse(_a.lastService) ?? s.now(),
+                  last: s.now());
               if (d != null) setState(() => _a.lastService = ymd(d));
             }),
           const SizedBox(height: 8),
@@ -872,9 +905,7 @@ class PhotoView extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(
-            title: Text(title),
-            backgroundColor: Colors.black,
-            foregroundColor: Colors.white),
+            title: Text(title), backgroundColor: Colors.black, foregroundColor: Colors.white),
         body: InteractiveViewer(
           maxScale: 5,
           child: Center(child: _photo(path, fit: BoxFit.contain)),
@@ -904,8 +935,8 @@ class DocumentsScreen extends StatelessWidget {
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 42),
                   elevation: 0),
-              onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const DocForm())),
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const DocForm())),
               icon: const Icon(Icons.add),
               label: Text(l('add')),
             ),
@@ -937,7 +968,10 @@ class DocumentsScreen extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 0.95 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
+              childAspectRatio: 0.95 /
+                  MediaQuery.textScalerOf(context)
+                      .scale(1)
+                      .clamp(1.0, 2.0), // taller with large text
               children: [
                 for (final d in s.documents)
                   Material(
@@ -968,7 +1002,8 @@ class DocumentsScreen extends StatelessWidget {
                                 Text('${d.emoji} ${d.title}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                                    style:
+                                        const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                                 if (d.renewDate.isNotEmpty)
                                   Text(
                                       _f(l('renewsOn'),
@@ -1031,11 +1066,15 @@ class _DocFormState extends State<DocForm> {
                 final nav = Navigator.of(context);
                 final binId = await s.deleteDocument(widget.edit!);
                 nav.pop();
-                messenger.showSnackBar(SnackBar(
-                  content: Text(l('movedToBin')),
-                  persist: false,
-                  action: SnackBarAction(label: l('undo'), onPressed: () => s.restoreFromBin(binId)),
-                ));
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(
+                    content: Text(l('movedToBin')),
+          duration: const Duration(seconds: 8), // time to notice and undo
+                    persist: false,
+                    action:
+                        SnackBarAction(label: l('undo'), onPressed: () => s.restoreFromBin(binId)),
+                  ));
               },
             ),
         ],
@@ -1110,11 +1149,15 @@ class _DocFormState extends State<DocForm> {
             contentPadding: EdgeInsets.zero,
             title: Text(l('renewLabel')),
             subtitle: Text(
-                _d.renewDate.isEmpty ? l('notSet') : shortDate(s.lang, DateTime.parse(_d.renewDate)),
+                _d.renewDate.isEmpty
+                    ? l('notSet')
+                    : shortDate(s.lang, DateTime.parse(_d.renewDate)),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               if (_d.renewDate.isNotEmpty)
-                IconButton(onPressed: () => setState(() => _d.renewDate = ''), icon: const Icon(Icons.close)),
+                IconButton(
+                    onPressed: () => setState(() => _d.renewDate = ''),
+                    icon: const Icon(Icons.close)),
               TextButton(
                 onPressed: () async {
                   final d = await _pickDate(context, DateTime.tryParse(_d.renewDate) ?? s.now());

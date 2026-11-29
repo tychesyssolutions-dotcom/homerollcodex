@@ -675,6 +675,7 @@ class AppState extends ChangeNotifier {
     if (bill != null && bill.lastPaid == e.date) {
       final others = [for (final x in expenses) if (x.billId == bill.id) x.date]..sort();
       bill.lastPaid = others.isEmpty ? '' : others.last;
+      bill.paidDue = ''; // worked out again from the remaining payment
       await _db.saveBill(bill);
       bills = await _db.bills();
     }
@@ -721,7 +722,9 @@ class AppState extends ChangeNotifier {
   Future<Expense> payBill(RecurringBill b, double amount,
       {String method = 'cash', double? billTotal}) async {
     final t = ymd(now());
-    final before = (b.lastPaid, b.partTotal);
+    final before = (b.lastPaid, b.partTotal, b.paidDue);
+    // The due date this payment is for: the one the user sees as due.
+    final dueNow = b.everyDays > 0 ? null : b.nextDue(now());
     final total = billTotal ?? (b.partTotal > 0 ? b.partTotal : amount);
     final paidBefore = billPaidSoFar(b);
     final e = Expense(date: t, category: b.category, amount: amount, method: method,
@@ -729,6 +732,7 @@ class AppState extends ChangeNotifier {
     e.id = await _db.saveExpense(e);
     if (paidBefore + amount >= total - 0.005) {
       b.lastPaid = t; // fully paid: next time
+      if (dueNow != null) b.paidDue = ymd(dueNow);
       b.partTotal = 0;
     } else {
       b.partTotal = total; // a part: the rest stays due
@@ -742,16 +746,17 @@ class AppState extends ChangeNotifier {
     return e;
   }
 
-  final _undoBill = <int, (String, double)>{};
+  final _undoBill = <int, (String, double, String)>{};
 
   /// Undoes [payBill]: removes the expense and puts the bill back as it was.
   Future<void> undoPayBill(RecurringBill b, Expense e) async {
     await _db.deleteExpense(e.id!);
-    final before = _undoBill.remove(e.id) ?? ('', 0.0);
+    final before = _undoBill.remove(e.id) ?? ('', 0.0, '');
     // Deleted in the meantime: don't bring the bill back.
     if (bills.any((x) => x.id == b.id)) {
       b.lastPaid = before.$1;
       b.partTotal = before.$2;
+      b.paidDue = before.$3;
       await _db.saveBill(b);
     }
     expenses = await _db.expenses();
@@ -947,6 +952,7 @@ class AppState extends ChangeNotifier {
       final b = bills.where((x) => x.id == e.billId).firstOrNull;
       if (b != null && b.partTotal <= 0 && e.date.compareTo(b.lastPaid) > 0) {
         b.lastPaid = e.date;
+        b.paidDue = '';
         await _db.saveBill(b);
         bills = await _db.bills();
       }
@@ -1049,21 +1055,29 @@ class AppState extends ChangeNotifier {
 
     final today = DateTime(now().year, now().month, now().day);
     for (final b in bills) {
-      // This month's due date; for "every N days", each one in the month.
+      // Only the bill that is due now can be paid; earlier ones show as
+      // paid, later ones just as coming.
+      final next = b.nextDue(today);
+      CalEvent ev(DateTime d) {
+        final emoji = expenseCat(b.category).emoji;
+        final usual = b.amount > 0 ? '~${rupees(b.amount)}' : '';
+        if (d.isBefore(next)) return CalEvent('billPaid', emoji, b.title(lang), '✓ ${tr(lang, 'paidWord')}', b);
+        if (d == next) return CalEvent('bill', emoji, b.title(lang), usual, b);
+        return CalEvent('billLater', emoji, b.title(lang), usual, b);
+      }
+
       if (b.everyDays > 0) {
-        var d = b.nextDue(today);
+        var d = next;
         while (d.isAfter(first)) {
           d = DateTime(d.year, d.month, d.day - b.everyDays);
         }
         for (; !d.isAfter(last); d = DateTime(d.year, d.month, d.day + b.everyDays)) {
-          add(d, CalEvent('bill', expenseCat(b.category).emoji, b.title(lang),
-              b.amount > 0 ? '~${rupees(b.amount)}' : '', b));
+          add(d, ev(d));
         }
       } else if (b.dueDay > 0) {
         final ld = last.day;
-        add(DateTime(month.year, month.month, b.dueDay > ld ? ld : b.dueDay),
-            CalEvent('bill', expenseCat(b.category).emoji, b.title(lang),
-                b.amount > 0 ? '~${rupees(b.amount)}' : '', b));
+        final d = DateTime(month.year, month.month, b.dueDay > ld ? ld : b.dueDay);
+        if (!d.isBefore(DateTime.parse(b.since)) || !next.isAfter(d)) add(d, ev(d));
       }
     }
     for (final v in vendors) {

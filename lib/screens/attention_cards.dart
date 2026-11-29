@@ -42,8 +42,7 @@ Future<void> runNudge(BuildContext context, AppState s, Nudge n) async {
       await s.dismissNudge(n.id);
       if (context.mounted) showSaved(context, s.lang);
     case NudgeAction.openGroceries:
-      await Navigator.push(
-          context, MaterialPageRoute(builder: (_) => const GroceryHomeScreen()));
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const GroceryHomeScreen()));
     case NudgeAction.none:
       break;
   }
@@ -117,7 +116,11 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
                 _dueWhen(s.lang, d),
               ].join(' · ')
             : [_dueWhen(s.lang, d), if (b.amount > 0) '~${rupees(b.amount)}'].join(' · '),
-        l(part ? 'partPayRest' : big ? 'expPaidBig' : 'expPaid'),
+        l(part
+            ? 'partPayRest'
+            : big
+                ? 'expPaidBig'
+                : 'expPaid'),
         () => payBillFlow(context, b),
         subColor: d <= 1 ? AppColors.warn : null,
       ));
@@ -174,8 +177,8 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
         '${a.name} · ${l('warrantyEnds')}',
         l('expDueIn').replaceAll('{n}', '$n'),
         l('open'),
-        () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => ApplianceScreen(id: a.id!))),
+        () =>
+            Navigator.push(context, MaterialPageRoute(builder: (_) => ApplianceScreen(id: a.id!))),
         button: _Btn.plain,
         onDismiss: () => s.dismissNudge('warranty-${a.id}-${a.warrantyUntil}'),
       ));
@@ -204,8 +207,8 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
           Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) => PayScreen(
-                      vendorId: v.id!, periodMonth: DateTime(pm.year, pm.month - 1))));
+                  builder: (_) =>
+                      PayScreen(vendorId: v.id!, periodMonth: DateTime(pm.year, pm.month - 1))));
         },
         button: _Btn.green,
       ));
@@ -229,8 +232,8 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
 
     Widget button(_Row r) {
       final style = switch (r.button) {
-        _Btn.saffron => FilledButton.styleFrom(
-            backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+        _Btn.saffron =>
+          FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
         _Btn.green => FilledButton.styleFrom(
             backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong),
         _Btn.plain => FilledButton.styleFrom(
@@ -246,8 +249,8 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         ),
         onPressed: r.onAction,
-        child: Text(r.action,
-            style: TextStyle(fontSize: big ? 17 : 14, fontWeight: FontWeight.w700)),
+        child:
+            Text(r.action, style: TextStyle(fontSize: big ? 17 : 14, fontWeight: FontWeight.w700)),
       );
     }
 
@@ -298,8 +301,8 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text('${l('attnSeeAll')} ›',
-                            style: TextStyle(
-                                fontSize: big ? 16 : 13.5, fontWeight: FontWeight.w700)),
+                            style:
+                                TextStyle(fontSize: big ? 16 : 13.5, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ),
@@ -319,8 +322,7 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
                           color: big ? AppColors.card : shown[i].tint,
                           borderRadius: BorderRadius.circular(12)),
                       child: ExcludeSemantics(
-                          child: Text(shown[i].emoji,
-                              style: TextStyle(fontSize: big ? 28 : 20))),
+                          child: Text(shown[i].emoji, style: TextStyle(fontSize: big ? 28 : 20))),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -398,8 +400,8 @@ class UpcomingCard extends StatelessWidget {
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(10),
-            onTap: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => const UpcomingScreen())),
+            onTap: () =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const UpcomingScreen())),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Row(
@@ -519,8 +521,8 @@ class UpcomingScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(u.emoji.isEmpty ? u.title : '${u.emoji} ${u.title}',
-                                  style: const TextStyle(
-                                      fontSize: 15, fontWeight: FontWeight.w700)),
+                                  style:
+                                      const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                               Text(
                                   [
                                     if (u.emoji.isEmpty) l('payDayLabel'),

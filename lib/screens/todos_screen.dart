@@ -61,21 +61,36 @@ class TodosScreen extends StatelessWidget {
     final weekEnd = ymd(DateTime(today.year, today.month, today.day + 7));
     final open = s.todos.where((x) => !x.done).toList();
     final groups = <(String, List<Todo>)>[
-      (l('today'), [for (final x in open) if (x.date.isNotEmpty && x.date.compareTo(t0) <= 0) x]),
-      (l('thisWeek'), [
-        for (final x in open)
-          if (x.date.compareTo(t0) > 0 && x.date.compareTo(weekEnd) <= 0) x
-      ]),
-      (l('later'), [
-        for (final x in open)
-          if (x.date.isEmpty || x.date.compareTo(weekEnd) > 0) x
-      ]),
-      (l('doneWord'), [
-        for (final x in s.todos)
-          if (x.done &&
-              DateTime.parse(x.doneAt).isAfter(today.subtract(const Duration(days: 30))))
-            x
-      ]),
+      (
+        l('today'),
+        [
+          for (final x in open)
+            if (x.date.isNotEmpty && x.date.compareTo(t0) <= 0) x
+        ]
+      ),
+      (
+        l('thisWeek'),
+        [
+          for (final x in open)
+            if (x.date.compareTo(t0) > 0 && x.date.compareTo(weekEnd) <= 0) x
+        ]
+      ),
+      (
+        l('later'),
+        [
+          for (final x in open)
+            if (x.date.isEmpty || x.date.compareTo(weekEnd) > 0) x
+        ]
+      ),
+      (
+        l('doneWord'),
+        [
+          for (final x in s.todos)
+            if (x.done &&
+                DateTime.parse(x.doneAt).isAfter(today.subtract(const Duration(days: 30))))
+              x
+        ]
+      ),
     ];
 
     Widget row(Todo x) => InkWell(
@@ -102,7 +117,8 @@ class TodosScreen extends StatelessWidget {
                       if (todoLine(s.lang, x, today).isNotEmpty || x.done)
                         Text(
                             x.done
-                                ? l('doneOn').replaceAll('{d}', shortDate(s.lang, DateTime.parse(x.doneAt)))
+                                ? l('doneOn')
+                                    .replaceAll('{d}', shortDate(s.lang, DateTime.parse(x.doneAt)))
                                 : todoLine(s.lang, x, today),
                             style: TextStyle(
                                 fontSize: 13,
@@ -249,9 +265,8 @@ class _TodoSheetState extends State<_TodoSheet> {
               style: const TextStyle(fontSize: 17),
               decoration: InputDecoration(
                 hintText: l('todoHint'),
-                suffixIcon: s.voiceIn
-                    ? MicInField(onText: (x) => setState(() => _title.text = x))
-                    : null,
+                suffixIcon:
+                    s.voiceIn ? MicInField(onText: (x) => setState(() => _title.text = x)) : null,
               ),
             ),
             SectionLabel(l('whenQ')),
@@ -270,11 +285,14 @@ class _TodoSheetState extends State<_TodoSheet> {
                     lastDate: DateTime(today.year + 5));
                 if (d != null) setState(() => _t.date = ymd(d));
               }),
-              chip(l('noDate'), picked == null, () => setState(() {
-                    _t.date = '';
-                    _t.minutes = -1;
-                    _t.repeat = 'none';
-                  })),
+              chip(
+                  l('noDate'),
+                  picked == null,
+                  () => setState(() {
+                        _t.date = '';
+                        _t.minutes = -1;
+                        _t.repeat = 'none';
+                      })),
             ]),
             if (picked != null) ...[
               const SizedBox(height: 6),
@@ -315,7 +333,8 @@ class _TodoSheetState extends State<_TodoSheet> {
                         await s.saveTodo(_t);
                         if (context.mounted) {
                           Navigator.pop(context);
-                          if (widget.draft != null) showSaved(context, s.lang, text: l('todoSaved'));
+                          if (widget.draft != null)
+                            showSaved(context, s.lang, text: l('todoSaved'));
                         }
                       },
                 child: Text(l('save'), style: const TextStyle(fontSize: 18)),
@@ -327,11 +346,15 @@ class _TodoSheetState extends State<_TodoSheet> {
                   final messenger = ScaffoldMessenger.of(context);
                   Navigator.pop(context);
                   final binId = await s.deleteTodo(widget.todo!);
-                  messenger.showSnackBar(SnackBar(
-                    content: Text(l('movedToBin')),
-                    persist: false,
-                    action: SnackBarAction(label: l('undo'), onPressed: () => s.restoreFromBin(binId)),
-                  ));
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(
+                      content: Text(l('movedToBin')),
+          duration: const Duration(seconds: 8), // time to notice and undo
+                      persist: false,
+                      action: SnackBarAction(
+                          label: l('undo'), onPressed: () => s.restoreFromBin(binId)),
+                    ));
                 },
                 icon: Icon(Icons.delete_outline, color: AppColors.warn),
                 label: Text(l('delete'), style: TextStyle(color: AppColors.warn)),

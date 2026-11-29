@@ -1,0 +1,345 @@
+// Real-user journeys, done through the screens (taps, not function calls),
+// then checked the way a user would: does the reminder go away, is it saved
+// once, do the totals agree?
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghar_hisab/app_state.dart';
+import 'package:ghar_hisab/db.dart';
+import 'package:ghar_hisab/expenses.dart';
+import 'package:ghar_hisab/models.dart';
+import 'package:ghar_hisab/screens/home_shell.dart';
+import 'package:ghar_hisab/theme.dart';
+import 'package:ghar_hisab/vault.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+final today = DateTime(2026, 11, 30, 10);
+
+void main() {
+  sqfliteFfiInit();
+
+  Future<AppState> start(WidgetTester t, Future<void> Function(AppState s) seed,
+      {bool simple = false, String lang = 'en'}) async {
+    t.view.physicalSize = const Size(1080, 4000);
+    t.view.devicePixelRatio = 2.5;
+    addTearDown(t.view.reset);
+    late AppState s;
+    await t.runAsync(() async {
+      SharedPreferences.setMockInitialValues(
+          {'onboarded': true, 'lang': lang, 'simpleMode': simple, 'userName': 'Lakshmi'});
+      final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+          singleInstance: false);
+      s = AppState(db, await SharedPreferences.getInstance());
+      s.now = () => today;
+      await seed(s);
+      await s.ensureMonths([DateTime(2026, 10), DateTime(2026, 11)]);
+    });
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s, child: MaterialApp(theme: buildTheme(lang), home: const HomeShell())));
+    await t.pump();
+    return s;
+  }
+
+  // Tap, let the database write finish, and redraw.
+  Future<void> tap(WidgetTester t, Finder f) async {
+    await t.tap(f, warnIfMissed: false);
+    await t.pump();
+    // Let the database write finish (real time), then redraw.
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await t.pump();
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> finish(WidgetTester t) async {
+    await t.pump(const Duration(seconds: 10)); // let messages time out first
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
+  }
+
+  const maid = Vendor(name: 'Maid', presetKey: 'maid', kind: VendorKind.staff, salary: 3000,
+      startDate: '2026-10-01');
+
+  testWidgets('pay the maid an earlier bill from the reminder: it goes, the total drops', (t) async {
+    final s = await start(t, (s) => s.addVendor(maid));
+    final before = s.totalDueNow();
+    expect(find.text('Maid: earlier bill not paid'), findsOneWidget);
+    await tap(t, find.text('Pay'));
+    await tap(t, find.text('Gave the full amount'));
+    await tap(t, find.text('Yes, save'));
+    await tap(t, find.text('Done'));
+    expect(find.text('Maid: earlier bill not paid'), findsNothing);
+    expect(s.totalDueNow(), before - 3000);
+    expect(s.payDue, isEmpty);
+    await finish(t);
+  });
+
+  testWidgets('mark the maid absent, then came again: today and the total follow', (t) async {
+    final s = await start(t, (s) => s.addVendor(maid));
+    final v = s.vendors.single;
+    final total = s.totalDueNow();
+    await tap(t, find.text('Absent'));
+    expect(s.entryFor(v, today)?.status, DayStatus.skipped);
+    expect(s.totalDueNow(), lessThan(total));
+    await tap(t, find.text('Came'));
+    expect(s.totalDueNow(), total);
+    await finish(t);
+  });
+
+  testWidgets('a to-do: Done takes it away, Undo brings it back', (t) async {
+    final s = await start(t, (s) => s.saveTodo(Todo(title: 'Book gas', date: '2026-11-30')));
+    expect(find.text('Book gas'), findsOneWidget);
+    await tap(t, find.text('Done'));
+    expect(find.text('Book gas'), findsNothing);
+    expect(s.todos.single.done, isTrue);
+    await tap(t, find.text('Undo'));
+    expect(find.text('Book gas'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('AC service due: Done with a cost → gone, one Repairs expense', (t) async {
+    final s = await start(t, (s) => s.saveAppliance(Appliance(name: 'AC', kind: 'ac',
+        serviceMonths: 6, lastService: '2026-06-02', since: '2026-01-01')));
+    expect(find.text('AC · service'), findsOneWidget);
+    await tap(t, find.text('Done'));
+    await t.enterText(find.byType(TextFormField).first, '650');
+    await tap(t, find.text('Save'));
+    expect(find.text('AC · service'), findsNothing);
+    expect(s.expenses.single.amount, 650);
+    expect(s.expenses.single.category, 'repairs');
+    await finish(t);
+  });
+
+  testWidgets('warranty and renewal reminders: ✕ hides them', (t) async {
+    await start(t, (s) async {
+      await s.saveAppliance(Appliance(name: 'Washer', warrantyUntil: '2026-12-20', since: '2026-01-01'));
+      await s.saveDocument(HomeDoc(title: 'Insurance', renewDate: '2026-12-05'));
+    });
+    expect(find.text('Washer · warranty ends'), findsOneWidget);
+    expect(find.text('Insurance · renew'), findsOneWidget);
+    await tap(t, find.byTooltip('Cancel').first);
+    await tap(t, find.byTooltip('Cancel').first);
+    expect(find.text('Washer · warranty ends'), findsNothing);
+    expect(find.text('Insurance · renew'), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('budget at 80%: shows, ✕ hides it for the month', (t) async {
+    await start(t, (s) async {
+      await s.setCategoryBudget('food', 1000);
+      await s.saveExpense(Expense(date: '2026-11-20', category: 'food', amount: 850));
+    });
+    expect(find.textContaining('Eating out: 85% of the budget'), findsOneWidget);
+    await tap(t, find.byTooltip('Cancel').first);
+    expect(find.textContaining('Eating out'), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('bill paid in part, then Pay rest: gone, two expenses that add up', (t) async {
+    final s = await start(t, (s) => s.saveBill(
+        RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
+    await tap(t, find.text('Paid'));
+    await t.enterText(find.byType(TextFormField).first, '1240');
+    await tap(t, find.text('Paid part'));
+    await t.enterText(find.byType(TextFormField).last, '600');
+    await t.pump();
+    await tap(t, find.text('Save'));
+    expect(find.text('Electricity · ₹640 left'), findsOneWidget);
+    await tap(t, find.text('Pay rest'));
+    await tap(t, find.text('Save')); // the rest is filled in
+    expect(find.textContaining('Electricity'), findsNothing);
+    expect(s.expenses.map((e) => e.amount).fold(0.0, (a, x) => a + x), 1240);
+    await finish(t);
+  });
+
+  testWidgets('expense: add, change the amount, delete, undo — always one, never two', (t) async {
+    final s = await start(t, (_) async {});
+    await tap(t, find.text('＋ Add'));
+    await tap(t, find.text('Expense'));
+    await t.enterText(find.byType(TextFormField).first, '500');
+    await tap(t, find.text('Petrol'));
+    await tap(t, find.text('Save'));
+    expect(s.expenses.single.amount, 500);
+    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Expenses'));
+    await tap(t, find.text('Petrol'));
+    await t.enterText(find.byType(TextFormField).first, '600');
+    await tap(t, find.text('Save'));
+    expect(s.expenses.single.amount, 600);
+    await tap(t, find.text('Petrol'));
+    await tap(t, find.byTooltip('Delete'));
+    await tap(t, find.text('Delete').last);
+    expect(s.expenses, isEmpty);
+    await tap(t, find.text('Undo'));
+    expect(s.expenses.single.amount, 600);
+    await finish(t);
+  });
+
+  testWidgets('rent paid from its bill, then added as an expense too: asked, not saved twice',
+      (t) async {
+    final s = await start(t, (s) async {
+      await s.saveBill(RecurringBill(category: 'rent', amount: 25000, dueDay: 1, since: '2026-11-29'));
+      await s.payBill(s.bills.single, 25000);
+    });
+    for (final (answer, count) in [('No, it\'s the same', 1), ('Add again', 2)]) {
+      await tap(t, find.text('＋ Add'));
+      await tap(t, find.text('Expense'));
+      await t.enterText(find.byType(TextFormField).first, '25000');
+      await tap(t, find.text('Rent'));
+      await tap(t, find.text('Save'));
+      expect(find.text('Already paid?'), findsOneWidget);
+      await tap(t, find.text(answer));
+      expect(s.expenses, hasLength(count), reason: answer);
+      expect(find.text('Save'), findsNothing); // back where they started
+      await t.pump(const Duration(seconds: 10));
+    }
+    await finish(t);
+  });
+
+  testWidgets('Simple mode: the bill reminder, Paid it → gone', (t) async {
+    final s = await start(t, (s) => s.saveBill(
+            RecurringBill(category: 'rent', amount: 15000, dueDay: 1, since: '2026-11-29')),
+        simple: true);
+    expect(find.text('Rent'), findsOneWidget);
+    await tap(t, find.text('Paid it'));
+    await tap(t, find.text('Save'));
+    expect(find.text('Rent'), findsNothing);
+    expect(s.expenses.single.amount, 15000);
+    await finish(t);
+  });
+
+  testWidgets('a nudge: ✕ hides it', (t) async {
+    final s = await start(t, (s) async {
+      await s.addVendor(maid);
+      final v = s.vendors.single;
+      for (final d in [27, 28, 29, 30]) {
+        await s.setDay(v, DateTime(2026, 11, d), DayStatus.skipped);
+      }
+    });
+    expect(s.nudges, isNotEmpty);
+    final n = s.nudges.length;
+    await tap(t, find.byTooltip('Cancel').first);
+    expect(s.nudges.length, n - 1);
+    await finish(t);
+  });
+
+  testWidgets('switching to Telugu changes the screen at once', (t) async {
+    final s = await start(t, (s) => s.addVendor(maid));
+    await t.runAsync(() => s.setLang('te'));
+    await t.pumpAndSettle();
+    expect(find.text('ఈరోజు'), findsWidgets);
+    await finish(t);
+  });
+
+  testWidgets('add a helper with a salary: shows on Today; delete, Undo brings it back', (t) async {
+    final s = await start(t, (_) async {});
+    await tap(t, find.text('Add helper').first);
+    await tap(t, find.text('Maid'));
+    final fields = find.byType(TextFormField);
+    // The salary box is the first ₹ box on the form.
+    await t.enterText(fields.at(1), '4000');
+    await tap(t, find.text('Save'));
+    expect(s.vendors.single.salary, 4000);
+    expect(find.text('Maid'), findsWidgets);
+    await tap(t, find.byTooltip('Edit details'));
+    await tap(t, find.byTooltip('Delete'));
+    await tap(t, find.text('Delete').last);
+    expect(s.vendors, isEmpty);
+    await tap(t, find.text('Undo'));
+    expect(s.vendors.single.salary, 4000);
+    await finish(t);
+  });
+
+  testWidgets('a monthly bill from Payments: add it, Paid there → it moves to next month', (t) async {
+    final s = await start(t, (_) async {});
+    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Add a bill'));
+    await tap(t, find.text('🏢 Society maintenance'));
+    await t.enterText(find.byType(TextField).at(1), '3500');
+    await tap(t, find.textContaining('Every month, on the'));
+    await tap(t, find.text('1st of the month'));
+    await tap(t, find.text('Save'));
+    final b = s.bills.single;
+    expect(b.category, 'society');
+    expect(b.nextDue(today), DateTime(2026, 12, 1));
+    await tap(t, find.text('Paid'));
+    await tap(t, find.text('Save'));
+    expect(s.expenses.single.amount, 3500);
+    expect(s.bills.single.nextDue(today), DateTime(2027, 1, 1));
+    expect(find.text('Paid'), findsNothing); // shows the next date now
+    await finish(t);
+  });
+
+  testWidgets('Calendar: pay the bill on its date; the date then shows it paid', (t) async {
+    final s = await start(t, (s) => s.saveBill(
+        RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
+    await tap(t, find.text('Calendar'));
+    await tap(t, find.byIcon(Icons.chevron_right));
+    await tap(t, find.text('Paid'));
+    await tap(t, find.text('Save'));
+    expect(s.expenses, hasLength(1));
+    expect(find.text('Paid'), findsNothing);
+    expect(find.textContaining('✓ paid'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('"same every month": written again on the 1st, marked 🔁', (t) async {
+    final s = await start(t, (_) async {});
+    await tap(t, find.text('＋ Add'));
+    await tap(t, find.text('Expense'));
+    await t.enterText(find.byType(TextFormField).first, '1500');
+    await tap(t, find.text('Travel'));
+    await t.scrollUntilVisible(find.text('Same every month'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tap(t, find.text('Same every month'));
+    await tap(t, find.text('Save'));
+    expect(s.repeats, hasLength(1));
+    s.now = () => DateTime(2026, 12, 2, 10);
+    await t.runAsync(() => s.reloadFromDb());
+    await t.pump();
+    expect(s.expenses.map((e) => e.date), containsAll(['2026-11-30', '2026-12-01']));
+    await finish(t);
+  });
+
+  testWidgets('a budget: spending past 80% through the screens shows the warning', (t) async {
+    final s = await start(t, (s) => s.setCategoryBudget('petrol', 1000));
+    expect(find.textContaining('Petrol'), findsNothing);
+    await tap(t, find.text('＋ Add'));
+    await tap(t, find.text('Expense'));
+    await t.enterText(find.byType(TextFormField).first, '900');
+    await tap(t, find.text('Petrol'));
+    await tap(t, find.text('Save'));
+    expect(s.budgetsNearLimit.single.$1, 'petrol');
+    expect(find.textContaining('Petrol: 90% of the budget'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('contacts: add one from My home, it shows with a call button', (t) async {
+    final s = await start(t, (_) async {});
+    await tap(t, find.text('Helpers'));
+    await tap(t, find.text('My home'));
+    await tap(t, find.text('Contacts'));
+    await tap(t, find.text('Add'));
+    await t.enterText(find.byType(TextField).at(0), 'Ramesh');
+    await t.enterText(find.byType(TextField).at(2), '98480 12345');
+    await t.pump();
+    await tap(t, find.text('Save'));
+    expect(s.contacts.single.name, 'Ramesh');
+    expect(find.text('Ramesh'), findsOneWidget);
+    expect(find.byTooltip('Call'), findsWidgets);
+    await finish(t);
+  });
+
+  testWidgets('switch Full → Simple → Full from Today', (t) async {
+    final s = await start(t, (s) => s.addVendor(maid));
+    await tap(t, find.text('Simple'));
+    expect(s.simpleMode, isTrue);
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
+    await tap(t, find.text('Full'));
+    expect(s.simpleMode, isFalse);
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    await finish(t);
+  });
+}

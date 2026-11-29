@@ -109,6 +109,7 @@ class RecurringBill {
     this.lastPaid = '',
     required this.since,
     this.partTotal = 0,
+    this.paidDue = '',
   });
   int? id;
   String category;
@@ -123,6 +124,12 @@ class RecurringBill {
   /// is paid so far comes from the bill's expenses after [lastPaid].
   double partTotal;
 
+  /// Monthly bills: the due date the last full payment was for
+  /// (yyyy-MM-dd). Paying on 30 Nov for the bill due 1 Dec records 1 Dec, so
+  /// the next one is 1 Jan. '' when not known (older data: worked out from
+  /// [lastPaid]).
+  String paidDue;
+
   String title(String lang) => name.isNotEmpty ? name : expenseCat(category).name(lang);
 
   Map<String, Object?> toMap() => {
@@ -135,6 +142,7 @@ class RecurringBill {
         'last_paid': lastPaid,
         'since': since,
         'part_total': partTotal,
+        'paid_due': paidDue,
       };
 
   factory RecurringBill.fromMap(Map<String, Object?> m) => RecurringBill(
@@ -147,6 +155,7 @@ class RecurringBill {
         lastPaid: (m['last_paid'] as String?) ?? '',
         since: m['since'] as String,
         partTotal: ((m['part_total'] as num?) ?? 0).toDouble(),
+        paidDue: (m['paid_due'] as String?) ?? '',
       );
 
   /// The next day this bill is due, given [today].
@@ -158,22 +167,35 @@ class RecurringBill {
       final from = DateTime.parse(lastPaid.isNotEmpty ? lastPaid : since);
       return DateTime(from.year, from.month, from.day + everyDays);
     }
-    final paid = lastPaid.isEmpty ? null : DateTime.parse(lastPaid);
-    final paidThisMonth = paid != null && paid.year == t.year && paid.month == t.month;
     // Due on the 31st: in a shorter month, its last day (not the 1st of next).
     DateTime on(int y, int m) {
       final last = DateTime(y, m + 1, 0).day;
       return DateTime(y, m, dueDay > last ? last : dueDay);
     }
-    if (paidThisMonth) return on(t.year, t.month + 1);
-    // Added after this month's due day (e.g. on the 29th for a bill due on
-    // the 1st): the first one is next month's, not "28 days late".
+
+    // Paid: the one after the due date that payment was for.
+    final pd = DateTime.tryParse(paidDue);
+    if (pd != null) return on(pd.year, pd.month + 1);
+    // Older data (only the payment day known): a payment covers the due date
+    // within half a month of it, before or after (paid 30 Nov → the 1 Dec
+    // bill; paid 3 Nov → the 1 Nov bill).
+    final paid = DateTime.tryParse(lastPaid);
+    if (paid != null) {
+      final from = DateTime(paid.year, paid.month, paid.day - 15);
+      final covered = on(from.year, from.month).isBefore(from)
+          ? on(from.year, from.month + 1)
+          : on(from.year, from.month);
+      return on(covered.year, covered.month + 1);
+    }
+    // Never paid: this month's, unless the bill was added after it (added on
+    // the 29th for a bill due on the 1st: the first one is next month's).
     final first = DateTime.parse(since);
     final thisOne = on(t.year, t.month);
     return thisOne.isBefore(DateTime(first.year, first.month, first.day))
         ? on(t.year, t.month + 1)
         : thisOne;
   }
+
 
   /// Days until due (negative = late).
   int daysLeft(DateTime today) =>

@@ -28,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 17,
+      version: 18,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -109,6 +109,12 @@ class AppDb {
           }
         }
         if (oldVersion < 17) await _createTodos(db);
+        if (oldVersion < 18) {
+          final cols = await db.rawQuery('PRAGMA table_info(bills)');
+          if (!cols.any((c) => c['name'] == 'paid_due')) {
+            await db.execute("ALTER TABLE bills ADD COLUMN paid_due TEXT NOT NULL DEFAULT ''");
+          }
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -389,7 +395,8 @@ class AppDb {
         every_days INTEGER NOT NULL DEFAULT 0,
         last_paid TEXT NOT NULL DEFAULT '',
         since TEXT NOT NULL,
-        part_total REAL NOT NULL DEFAULT 0
+        part_total REAL NOT NULL DEFAULT 0,
+        paid_due TEXT NOT NULL DEFAULT ''
       )''');
   }
 

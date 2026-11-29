@@ -24,8 +24,7 @@ Future<({double value, String note})?> askNumber(
   bool withNote = false,
   String? noteHint,
 }) {
-  final ctrl = TextEditingController(
-      text: initial == null ? '' : qtyText(initial));
+  final ctrl = TextEditingController(text: initial == null ? '' : qtyText(initial));
   final noteCtrl = TextEditingController();
   final formKey = GlobalKey<FormState>();
   return showDialog<({double value, String note})>(
@@ -40,8 +39,7 @@ Future<({double value, String note})?> askNumber(
             TextFormField(
               controller: ctrl,
               autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: label),
               validator: (v) {
                 final n = parseNum((v ?? '').trim());
@@ -54,16 +52,14 @@ Future<({double value, String note})?> askNumber(
               const SizedBox(height: 12),
               TextFormField(
                 controller: noteCtrl,
-                decoration: InputDecoration(
-                    labelText: tr(lang, 'note'), hintText: noteHint),
+                decoration: InputDecoration(labelText: tr(lang, 'note'), hintText: noteHint),
               ),
             ],
           ],
         ),
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'cancel'))),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'cancel'))),
         FilledButton(
           onPressed: () {
             if (!formKey.currentState!.validate()) return;
@@ -88,17 +84,13 @@ class SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8, top: 4),
         child: Text(text.toUpperCase(),
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.muted)),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
       );
 }
 
 /// One label/value row inside a summary card.
 class SummaryRow extends StatelessWidget {
-  const SummaryRow(this.label, this.value,
-      {super.key, this.highlight = false, this.last = false});
+  const SummaryRow(this.label, this.value, {super.key, this.highlight = false, this.last = false});
   final String label;
   final String value;
   final bool highlight;
@@ -109,32 +101,26 @@ class SummaryRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         decoration: BoxDecoration(
           color: highlight ? AppColors.primarySoft : null,
-          border: last
-              ? null
-              : Border(bottom: BorderSide(color: AppColors.divider)),
+          border: last ? null : Border(bottom: BorderSide(color: AppColors.divider)),
         ),
         child: Row(
           children: [
             Expanded(
               child: Text(label,
                   style: TextStyle(
-                      fontSize: 15,
-                      fontWeight:
-                          highlight ? FontWeight.w700 : FontWeight.normal)),
+                      fontSize: 15, fontWeight: highlight ? FontWeight.w700 : FontWeight.normal)),
             ),
             Text(value,
-                style: TextStyle(
-                    fontSize: highlight ? 19 : 15,
-                    fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: highlight ? 19 : 15, fontWeight: FontWeight.w700)),
           ],
         ),
       );
 }
 
 void showSaved(BuildContext context, String lang,
-    {VoidCallback? onUndo,
-    String? text,
-    Duration duration = const Duration(seconds: 3)}) {
+    {VoidCallback? onUndo, String? text, Duration? duration}) {
+  // With Undo: long enough to notice a mistake and reach the button.
+  duration ??= Duration(seconds: onUndo == null ? 3 : 6);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
@@ -142,9 +128,7 @@ void showSaved(BuildContext context, String lang,
       duration: duration,
       // With an action Flutter keeps the bar until tapped; let it go away.
       persist: false,
-      action: onUndo == null
-          ? null
-          : SnackBarAction(label: tr(lang, 'undo'), onPressed: onUndo),
+      action: onUndo == null ? null : SnackBarAction(label: tr(lang, 'undo'), onPressed: onUndo),
     ));
 }
 
@@ -161,6 +145,7 @@ class BigChoice extends StatelessWidget {
   });
   final VoidCallback? onTap;
   final Widget child;
+
   /// Null: the card colour / the usual line colour (light or dark).
   final Color? background;
   final Color? border;
@@ -207,8 +192,7 @@ class AmountBox extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(question,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text(question, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             TextFormField(
               controller: controller,
@@ -282,8 +266,7 @@ Future<int?> pickBillDay(BuildContext context, String lang, int current,
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l(titleKey),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            Text(l(titleKey), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -326,8 +309,7 @@ Future<int?> pickBillDay(BuildContext context, String lang, int current,
             ),
             if (maxDay > 28) ...[
               const SizedBox(height: 10),
-              Text(l('dueDayShortMonth'),
-                  style: TextStyle(fontSize: 13.5, color: AppColors.muted)),
+              Text(l('dueDayShortMonth'), style: TextStyle(fontSize: 13.5, color: AppColors.muted)),
             ],
           ],
         ),
@@ -339,7 +321,12 @@ Future<int?> pickBillDay(BuildContext context, String lang, int current,
 /// A coloured action button: soft tinted background, coloured icon, dark
 /// text. Each kind of action has its own colour (works in dark mode too).
 class ActionTile extends StatelessWidget {
-  const ActionTile({super.key, required this.icon, required this.label, required this.tint, required this.onTap});
+  const ActionTile(
+      {super.key,
+      required this.icon,
+      required this.label,
+      required this.tint,
+      required this.onTap});
   final IconData icon;
   final String label;
   final Color tint;
@@ -376,7 +363,6 @@ class ActionTile extends StatelessWidget {
       );
 }
 
-
 /// "Good evening, Lakshmi": the name in saffron (warm orange at night).
 class GreetingText extends StatelessWidget {
   const GreetingText({super.key, required this.greeting, required this.name, required this.style});
@@ -391,8 +377,8 @@ class GreetingText extends StatelessWidget {
           if (name.isNotEmpty)
             TextSpan(
                 text: name,
-                style: TextStyle(
-                    color: AppColors.dark ? const Color(0xFFF0A766) : AppColors.primary)),
+                style:
+                    TextStyle(color: AppColors.dark ? const Color(0xFFF0A766) : AppColors.primary)),
         ]),
       );
 }

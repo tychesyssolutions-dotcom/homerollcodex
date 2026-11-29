@@ -30,8 +30,10 @@ enum _What { absent, paidLeave, came, awayAll, awayDeliveries }
 class _DaysFlowScreenState extends State<DaysFlowScreen> {
   String _step = 'pick'; // pick → who → what → confirm → done
   late DateTime _month;
+
   /// The chosen days.
   final Set<DateTime> _picked = {};
+
   /// "From – to" mode: the first day tapped, waiting for the last.
   DateTime? _a;
   bool _rangeMode = false;
@@ -141,7 +143,11 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
       }
     }
     final undo = await s.markDays(plan);
-    if (mounted) setState(() { _undo = undo; _step = 'done'; });
+    if (mounted)
+      setState(() {
+        _undo = undo;
+        _step = 'done';
+      });
     if (undo.slots.isNotEmpty) s.say(_sentence(s));
   }
 
@@ -161,8 +167,8 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
           child: BigChoice(
             onTap: onTap,
             background: bg ?? AppColors.card,
-            child: Text(text,
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: fg)),
+            child:
+                Text(text, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: fg)),
           ),
         );
 
@@ -178,17 +184,21 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             title(l('daysWho').replaceAll('{when}', _rangeText(s.lang))),
-            bigChoice(l('daysEveryone'), () => setState(() {
-                  _everyone = true;
-                  _vendorId = null;
-                  _step = 'what';
-                })),
+            bigChoice(
+                l('daysEveryone'),
+                () => setState(() {
+                      _everyone = true;
+                      _vendorId = null;
+                      _step = 'what';
+                    })),
             for (final h in helpers)
-              bigChoice(h.displayName(s.lang), () => setState(() {
-                    _everyone = false;
-                    _vendorId = h.id;
-                    _step = 'what';
-                  })),
+              bigChoice(
+                  h.displayName(s.lang),
+                  () => setState(() {
+                        _everyone = false;
+                        _vendorId = h.id;
+                        _step = 'what';
+                      })),
           ],
         );
       case 'what':
@@ -210,8 +220,14 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
           children: [
             title(l('daysWhat').replaceAll('{when}', _rangeText(s.lang))),
             for (final (w, text, bg, fg) in opts)
-              bigChoice(text, () => setState(() { _what = w; _step = 'confirm'; }),
-                  bg: bg, fg: fg),
+              bigChoice(
+                  text,
+                  () => setState(() {
+                        _what = w;
+                        _step = 'confirm';
+                      }),
+                  bg: bg,
+                  fg: fg),
           ],
         );
       case 'confirm':
@@ -232,14 +248,20 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
             const SizedBox(height: 20),
             FilledButton(
               style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(64)),
+                  backgroundColor: AppColors.success,
+                  foregroundColor: AppColors.onStrong,
+                  minimumSize: const Size.fromHeight(64)),
               onPressed: () => _save(s),
               child: Text(l('yesSave'), style: const TextStyle(fontSize: 20)),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              onPressed: () => setState(() { _step = 'pick'; _a = null; _picked.clear(); }),
+              onPressed: () => setState(() {
+                _step = 'pick';
+                _a = null;
+                _picked.clear();
+              }),
               child: Text(l('pickAgain')),
             ),
           ],
@@ -255,8 +277,7 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
             const SizedBox(height: 8),
             if (!none)
               Text(_sentence(s),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 19, height: 1.6)),
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, height: 1.6)),
             const SizedBox(height: 24),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(220, 60)),
@@ -310,8 +331,8 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
           height: 92,
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          decoration: BoxDecoration(
-              color: AppColors.primarySoft, borderRadius: BorderRadius.circular(18)),
+          decoration:
+              BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(18)),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -355,8 +376,8 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
                   children: [
                     IconButton(
                       iconSize: 30,
-                      onPressed: () => setState(
-                          () => _month = DateTime(_month.year, _month.month - 1)),
+                      onPressed: () =>
+                          setState(() => _month = DateTime(_month.year, _month.month - 1)),
                       icon: const Icon(Icons.chevron_left),
                     ),
                     Expanded(
@@ -368,8 +389,7 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
                       iconSize: 30,
                       onPressed: isCurrent
                           ? null
-                          : () => setState(
-                              () => _month = DateTime(_month.year, _month.month + 1)),
+                          : () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
                       icon: const Icon(Icons.chevron_right),
                     ),
                   ],
@@ -406,8 +426,8 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
                               : anchor
                                   ? AppColors.primarySoft
                                   : future
-                                  ? Colors.transparent
-                                  : AppColors.ground,
+                                      ? Colors.transparent
+                                      : AppColors.ground,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                             side: anchor
@@ -416,9 +436,7 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
                           ),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: future
-                                ? null
-                                : () => _tap(date),
+                            onTap: future ? null : () => _tap(date),
                             child: Center(
                               child: Text('$d',
                                   style: TextStyle(
@@ -444,9 +462,9 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
         if (_picked.isNotEmpty) ...[
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-            onPressed: () => setState(
-                () => _step = widget.vendorId == null ? 'who' : 'what'),
-            child: Text('${l('next')} · ${(_days == 1 ? l('oneDay') : l('nDays').replaceAll('{n}', '$_days'))}',
+            onPressed: () => setState(() => _step = widget.vendorId == null ? 'who' : 'what'),
+            child: Text(
+                '${l('next')} · ${(_days == 1 ? l('oneDay') : l('nDays').replaceAll('{n}', '$_days'))}',
                 style: const TextStyle(fontSize: 20)),
           ),
           const SizedBox(height: 8),

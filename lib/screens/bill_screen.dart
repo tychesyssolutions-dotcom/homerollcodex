@@ -81,8 +81,7 @@ class _BillScreenState extends State<BillScreen> {
   bool _sharing = false;
 
   /// Shares the card as a picture with a one-line caption.
-  Future<void> _shareCard(
-      AppState s, MonthBill bill, String lang, double due) async {
+  Future<void> _shareCard(AppState s, MonthBill bill, String lang, double due) async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _sharing = true);
     try {
@@ -92,10 +91,13 @@ class _BillScreenState extends State<BillScreen> {
         number: whatsappNumber(bill.vendor.phone),
         caption: '${bill.vendor.fullName(lang)} · ${billTitle(bill, lang)} ${tr(lang, 'bill')}'
             ' · ${tr(lang, 'toPay')}: ${rupees(due)}',
-        fileName: 'bill_${bill.vendor.displayName('en').replaceAll(RegExp(r'[^A-Za-z0-9]'), '_')}_${bill.period.key}',
+        fileName:
+            'bill_${bill.vendor.displayName('en').replaceAll(RegExp(r'[^A-Za-z0-9]'), '_')}_${bill.period.key}',
       );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(tr(s.lang, 'shareFailed'))));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr(s.lang, 'shareFailed'))));
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -120,8 +122,7 @@ class _BillScreenState extends State<BillScreen> {
     final rows = <Widget>[];
     void row(String label, String value, {Color? color}) => rows.add(Container(
           padding: const EdgeInsets.symmetric(vertical: 11),
-          decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.divider))),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
           child: Row(
             children: [
               Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
@@ -172,8 +173,7 @@ class _BillScreenState extends State<BillScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l('toPay'),
-                          style: TextStyle(fontSize: 14, color: AppColors.muted)),
+                      Text(l('toPay'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
                       Text(rupees(due),
                           style: TextStyle(
                               fontFamily: amountFont,
@@ -184,8 +184,7 @@ class _BillScreenState extends State<BillScreen> {
                       if (total < 0)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                              l('creditLeft').replaceAll('{x}', rupees(-total)),
+                          child: Text(l('creditLeft').replaceAll('{x}', rupees(-total)),
                               style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -214,9 +213,7 @@ class _BillScreenState extends State<BillScreen> {
                     child: TextButton.icon(
                       onPressed: () => _settlePrevious(context, s, v, previous),
                       icon: const Icon(Icons.done_all, size: 18),
-                      label: Text(l(previous > 0
-                          ? 'settlePreviousDue'
-                          : 'settlePreviousCredit')),
+                      label: Text(l(previous > 0 ? 'settlePreviousDue' : 'settlePreviousCredit')),
                     ),
                   ),
               ],
@@ -231,9 +228,7 @@ class _BillScreenState extends State<BillScreen> {
                 children: [
                   Text(l('messageLang'),
                       style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.muted)),
+                          fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.muted)),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
                     showSelectedIcon: false,
@@ -242,8 +237,7 @@ class _BillScreenState extends State<BillScreen> {
                         ButtonSegment(value: code, label: Text(langNames[code]!)),
                     ],
                     selected: {msgLang},
-                    onSelectionChanged: (sel) =>
-                        setState(() => _msgLang = sel.first),
+                    onSelectionChanged: (sel) => setState(() => _msgLang = sel.first),
                   ),
                   const SizedBox(height: 12),
                   // What gets shared: a picture of this card.
@@ -252,8 +246,7 @@ class _BillScreenState extends State<BillScreen> {
                       fit: BoxFit.scaleDown,
                       child: RepaintBoundary(
                         key: _cardKey,
-                        child: BillCard(
-                            bill: bill, lang: msgLang, previous: previous),
+                        child: BillCard(bill: bill, lang: msgLang, previous: previous),
                       ),
                     ),
                   ),
@@ -297,7 +290,8 @@ class _BillScreenState extends State<BillScreen> {
           const SizedBox(height: 16),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.whatsapp, foregroundColor: AppColors.onStrong,
+                backgroundColor: AppColors.whatsapp,
+                foregroundColor: AppColors.onStrong,
                 minimumSize: const Size.fromHeight(56)),
             onPressed: _sharing ? null : () => _shareCard(s, bill, msgLang, due),
             icon: const Icon(Icons.image_outlined),
@@ -315,29 +309,24 @@ class _BillScreenState extends State<BillScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.card,
-                      minimumSize: const Size.fromHeight(56)),
+                      backgroundColor: AppColors.card, minimumSize: const Size.fromHeight(56)),
                   onPressed: due <= 0 ? null : () => _payUpi(context, s, v, due),
                   icon: const Icon(Icons.currency_rupee),
-                  label: FittedBox(
-                      fit: BoxFit.scaleDown, child: Text(l('payUpi'))),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(l('payUpi'))),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.card,
-                      minimumSize: const Size.fromHeight(56)),
+                      backgroundColor: AppColors.card, minimumSize: const Size.fromHeight(56)),
                   // The one "I paid" flow, for this bill.
                   onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) =>
-                              PayScreen(vendorId: v.id!, periodMonth: month))),
+                          builder: (_) => PayScreen(vendorId: v.id!, periodMonth: month))),
                   icon: const Icon(Icons.check),
-                  label: FittedBox(
-                      fit: BoxFit.scaleDown, child: Text(l('iPaid'))),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(l('iPaid'))),
                 ),
               ),
             ],
@@ -351,32 +340,31 @@ class _BillScreenState extends State<BillScreen> {
       BuildContext context, String lang, String phone, String message) async {
     final number = whatsappNumber(phone);
     final text = Uri.encodeComponent(message);
-    final uri = Uri.parse(number == null
-        ? 'https://wa.me/?text=$text'
-        : 'https://wa.me/$number?text=$text');
+    final uri = Uri.parse(
+        number == null ? 'https://wa.me/?text=$text' : 'https://wa.me/$number?text=$text');
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr(lang, 'noWhatsApp'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(lang, 'noWhatsApp'))));
     }
   }
 
   /// Opens a UPI app with the amount filled in, then asks whether the
   /// payment went through (UPI apps don't reliably report back).
-  Future<void> _payUpi(
-      BuildContext context, AppState s, Vendor v, double due) async {
+  Future<void> _payUpi(BuildContext context, AppState s, Vendor v, double due) async {
     String l(String k) => tr(s.lang, k);
     final messenger = ScaffoldMessenger.of(context);
     if (!isValidUpiId(v.upiId)) {
-      messenger.showSnackBar(SnackBar(
-        content: Text(l('addUpiFirst')),
-        persist: false,
-        action: SnackBarAction(
-          label: l('edit'),
-          onPressed: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: v))),
-        ),
-      ));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(l('addUpiFirst')),
+          persist: false,
+          action: SnackBarAction(
+            label: l('edit'),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: v))),
+          ),
+        ));
       return;
     }
     final month = widget.month;
@@ -391,7 +379,9 @@ class _BillScreenState extends State<BillScreen> {
       ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {}
     if (!ok) {
-      messenger.showSnackBar(SnackBar(content: Text(l('noUpiApp'))));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l('noUpiApp'))));
       return;
     }
     if (!context.mounted) return;
@@ -400,10 +390,8 @@ class _BillScreenState extends State<BillScreen> {
       builder: (ctx) => AlertDialog(
         content: Text('${l('didYouPay')}\n${rupees(due)} → ${v.displayName(s.lang)}'),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false), child: Text(l('notYet'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true), child: Text(l('yesPaid'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('notYet'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('yesPaid'))),
         ],
       ),
     );
@@ -413,8 +401,7 @@ class _BillScreenState extends State<BillScreen> {
   }
 
   /// Records the earlier balance as settled after asking.
-  Future<void> _settlePrevious(
-      BuildContext context, AppState s, Vendor v, double previous) async {
+  Future<void> _settlePrevious(BuildContext context, AppState s, Vendor v, double previous) async {
     String l(String k) => tr(s.lang, k);
     final ok = await showDialog<bool>(
       context: context,
@@ -422,10 +409,8 @@ class _BillScreenState extends State<BillScreen> {
         content: Text(l(previous > 0 ? 'settleDueBody' : 'settleCreditBody')
             .replaceAll('{x}', rupees(previous.abs()))),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true), child: Text(l('yesPaid'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('yesPaid'))),
         ],
       ),
     );
@@ -433,5 +418,4 @@ class _BillScreenState extends State<BillScreen> {
     await s.settlePrevious(v, widget.month);
     if (context.mounted) showSaved(context, s.lang);
   }
-
 }

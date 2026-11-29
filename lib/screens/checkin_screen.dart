@@ -83,7 +83,10 @@ class _CheckInScreenState extends State<CheckInScreen> {
     final v = _list[_i];
     await Voice.sayAndWait(_question(s, v), s.lang);
     if (!mounted || !_useMic) return;
-    setState(() { _listening = true; _hint = ''; });
+    setState(() {
+      _listening = true;
+      _hint = '';
+    });
     // Short listen: a yes / no takes a second or two.
     var r = await Voice.listen(s.lang, maxListen: const Duration(seconds: 6));
     if (!mounted) return;
@@ -117,13 +120,23 @@ class _CheckInScreenState extends State<CheckInScreen> {
     await s.setDay(v, s.now(), came ? DayStatus.came : DayStatus.skipped,
         qty: came && v.kind == VendorKind.delivery ? v.defaultQty : null);
     _answers.add((v: v, came: came));
-    setState(() { _i++; _listening = false; _hint = ''; _retried = false; });
+    setState(() {
+      _i++;
+      _listening = false;
+      _hint = '';
+      _retried = false;
+    });
     await _ask();
   }
 
   Future<void> _skip() async {
     await Voice.stopListening();
-    setState(() { _i++; _listening = false; _hint = ''; _retried = false; });
+    setState(() {
+      _i++;
+      _listening = false;
+      _hint = '';
+      _retried = false;
+    });
     await _ask();
   }
 
@@ -163,7 +176,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
         children: [
           Icon(Icons.check_circle, size: 88, color: AppColors.success),
           const SizedBox(height: 12),
-          Text(l('ciDone').replaceAll('{a}', '$came').replaceAll('{b}', '${_answers.length - came}'),
+          Text(
+              l('ciDone').replaceAll('{a}', '$came').replaceAll('{b}', '${_answers.length - came}'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.5)),
           const SizedBox(height: 24),
@@ -211,15 +225,16 @@ class _CheckInScreenState extends State<CheckInScreen> {
                       ? _hint
                       : (_useMic ? l('ciSayYesNo') : ''),
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 17, color: _listening ? AppColors.success : AppColors.muted)),
+              style:
+                  TextStyle(fontSize: 17, color: _listening ? AppColors.success : AppColors.muted)),
           const Spacer(),
           Row(
             children: [
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong,
+                      backgroundColor: AppColors.success,
+                      foregroundColor: AppColors.onStrong,
                       minimumSize: const Size.fromHeight(72)),
                   onPressed: () => _answer(true),
                   child: Text('${l('came')} ✓', style: const TextStyle(fontSize: 22)),
@@ -229,7 +244,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.warn, foregroundColor: AppColors.onStrong,
+                      backgroundColor: AppColors.warn,
+                      foregroundColor: AppColors.onStrong,
                       minimumSize: const Size.fromHeight(72)),
                   onPressed: () => _answer(false),
                   child: Text(l(v.kind == VendorKind.staff ? 'absent' : 'skip'),
@@ -276,8 +292,8 @@ class CheckInButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: BigChoice(
-        onTap: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const CheckInScreen())),
+        onTap: () =>
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const CheckInScreen())),
         background: AppColors.successSoft,
         border: AppColors.success,
         child: Row(

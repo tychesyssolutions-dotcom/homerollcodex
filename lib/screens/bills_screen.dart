@@ -9,6 +9,7 @@ import 'bill_screen.dart';
 
 class BillsScreen extends StatefulWidget {
   const BillsScreen({super.key, this.embedded = false});
+
   /// Inside the Payments tab: no own title bar.
   final bool embedded;
 
@@ -43,18 +44,18 @@ class _BillsScreenState extends State<BillsScreen> {
     final vendors = s.vendors;
 
     return Scaffold(
-      appBar: widget.embedded ? null : AppBar(
-        title: Text(l('bills'),
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: Text(l('bills'),
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+            ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           Row(
             children: [
-              IconButton(
-                  onPressed: () => _change(s, -1),
-                  icon: const Icon(Icons.chevron_left)),
+              IconButton(onPressed: () => _change(s, -1), icon: const Icon(Icons.chevron_left)),
               Expanded(
                 child: Text(
                   '${monthNames[s.lang]![_month.month - 1]} ${_month.year}',
@@ -74,13 +75,15 @@ class _BillsScreenState extends State<BillsScreen> {
               children: [
                 Expanded(
                   child: Text(l('payable').toUpperCase(),
-                      style: TextStyle(color: AppColors.gold, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+                      style: TextStyle(
+                          color: AppColors.gold,
+                          fontSize: 12,
+                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.w700)),
                 ),
                 Text(rupees(s.totalDue(_month)),
                     style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700)),
+                        color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -100,12 +103,10 @@ class _BillsScreenState extends State<BillsScreen> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
                   child: ListTile(
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     title: Text(v.fullName(s.lang),
                         style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(
-                        '${periodText(s.lang, bill.period.start, bill.period.end)} · '
+                    subtitle: Text('${periodText(s.lang, bill.period.start, bill.period.end)} · '
                         '${paid ? l('paid') : '${l('earned')}: ${rupees(bill.gross)}'}'
                         '${previous > 0 ? ' · ${l('previousDue')} ${rupees(previous)}' : ''}'),
                     trailing: Text(
@@ -118,8 +119,7 @@ class _BillsScreenState extends State<BillsScreen> {
                     onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) =>
-                                BillScreen(vendorId: v.id!, month: periodMonth))),
+                            builder: (_) => BillScreen(vendorId: v.id!, month: periodMonth))),
                   ),
                 ),
               );

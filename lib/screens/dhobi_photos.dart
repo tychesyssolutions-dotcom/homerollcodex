@@ -26,8 +26,7 @@ Future<File?> bundlePhoto(int? entryId) async {
 
 /// Saves a photo of a bundle from the camera or the gallery.
 Future<bool> captureBundlePhoto(AppState s, int entryId, ImageSource source) async {
-  final shot = await ImagePicker()
-      .pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+  final shot = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 80);
   if (shot == null) return false;
   await File(shot.path).copy((await bundlePhotoFile(entryId)).path);
   // Image widgets cache by path: clear so a replaced photo shows.
@@ -233,22 +232,24 @@ class BundlePhotoStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
-    final given = s.dhobiEntriesFor(vendor).where((e) => e.status == DayStatus.given).take(12).toList();
+    final given =
+        s.dhobiEntriesFor(vendor).where((e) => e.status == DayStatus.given).take(12).toList();
     if (given.isEmpty) return const SizedBox.shrink();
     return FutureBuilder<List<(DayEntry, File?)>>(
       future: (() async => [for (final e in given) (e, await bundlePhoto(e.id))])(),
       builder: (context, snap) {
         final items = snap.data ?? const [];
         if (items.isEmpty) return const SizedBox.shrink();
-        Widget caption(DayEntry e) => Text(
-            '${shortDate(s.lang, DateTime.parse(e.date))} · ${qtyText(e.qty)}',
-            style: TextStyle(fontSize: 12, color: AppColors.muted));
+        Widget caption(DayEntry e) =>
+            Text('${shortDate(s.lang, DateTime.parse(e.date))} · ${qtyText(e.qty)}',
+                style: TextStyle(fontSize: 12, color: AppColors.muted));
         return Padding(
           padding: const EdgeInsets.only(top: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l('dhobiPhotos'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Text(l('dhobiPhotos'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               SizedBox(
                 height: 132,
@@ -271,7 +272,8 @@ class BundlePhotoStrip extends StatelessWidget {
                                     children: [
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(12),
-                                        child: Image.file(f, width: 96, height: 96, fit: BoxFit.cover),
+                                        child:
+                                            Image.file(f, width: 96, height: 96, fit: BoxFit.cover),
                                       ),
                                       // Delete right here, without opening it.
                                       Positioned(
@@ -284,7 +286,8 @@ class BundlePhotoStrip extends StatelessWidget {
                                             tooltip: l('delete'),
                                             visualDensity: VisualDensity.compact,
                                             iconSize: 20,
-                                            icon: const Icon(Icons.delete_outline, color: Colors.white),
+                                            icon: const Icon(Icons.delete_outline,
+                                                color: Colors.white),
                                             onPressed: () => _confirmDelete(context, s, f),
                                           ),
                                         ),
@@ -305,10 +308,14 @@ class BundlePhotoStrip extends StatelessWidget {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.add_a_photo_outlined, color: AppColors.primary, size: 30),
+                                      Icon(Icons.add_a_photo_outlined,
+                                          color: AppColors.primary, size: 30),
                                       const SizedBox(height: 4),
                                       Text(l('addPhoto'),
-                                          style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.primary,
+                                              fontWeight: FontWeight.w600)),
                                     ],
                                   ),
                                 ),
@@ -341,8 +348,7 @@ Future<Map<String, double>?> askGivenItems(BuildContext context, AppState s, Ven
     builder: (ctx) => SafeArea(
       child: StatefulBuilder(builder: (ctx, set) {
         final total = counts.values.fold(0.0, (a, x) => a + x);
-        final amount = counts.entries
-            .fold(0.0, (a, x) => a + x.value * dhobiRate(v, x.key, today));
+        final amount = counts.entries.fold(0.0, (a, x) => a + x.value * dhobiRate(v, x.key, today));
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
@@ -373,7 +379,8 @@ Future<Map<String, double>?> askGivenItems(BuildContext context, AppState s, Ven
                       IconButton.outlined(
                         tooltip: l('less'),
                         style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-                        onPressed: counts[t]! <= 0 ? null : () => set(() => counts[t] = counts[t]! - 1),
+                        onPressed:
+                            counts[t]! <= 0 ? null : () => set(() => counts[t] = counts[t]! - 1),
                         icon: const Icon(Icons.remove),
                       ),
                       SizedBox(
@@ -474,7 +481,8 @@ class DhobiHistory extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l('dhobiHistory'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            Text(l('dhobiHistory'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             for (final e in list)
               Row(
                 children: [
@@ -506,8 +514,12 @@ class DhobiHistory extends StatelessWidget {
                         builder: (ctx) => AlertDialog(
                           content: Text(l('deleteEntryQ')),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
-                            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('delete'))),
+                            TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: Text(l('cancel'))),
+                            FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: Text(l('delete'))),
                           ],
                         ),
                       );

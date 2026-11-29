@@ -57,8 +57,7 @@ class _TodayScreenState extends State<TodayScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Text(dateLabel,
-                      style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                  child: Text(dateLabel, style: TextStyle(fontSize: 15, color: AppColors.muted)),
                 ),
                 if (s.voiceIn)
                   IconButton.outlined(
@@ -68,8 +67,8 @@ class _TodayScreenState extends State<TodayScreen> {
                         side: BorderSide(color: AppColors.border),
                         minimumSize: const Size(48, 48)),
                     icon: Icon(Icons.mic, color: AppColors.success),
-                    onPressed: () => Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => const VoiceScreen())),
+                    onPressed: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const VoiceScreen())),
                   ),
                 if (s.voiceOut)
                   IconButton.outlined(
@@ -78,7 +77,10 @@ class _TodayScreenState extends State<TodayScreen> {
                         backgroundColor: AppColors.card,
                         side: BorderSide(color: AppColors.border),
                         minimumSize: const Size(48, 48)),
-                    icon: ValueListenableBuilder<bool>(valueListenable: Voice.speaking, builder: (_, on, __) => Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
+                    icon: ValueListenableBuilder<bool>(
+                        valueListenable: Voice.speaking,
+                        builder: (_, on, __) =>
+                            Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
                     onPressed: () => Voice.toggle(
                         l('voiceTotal').replaceAll('{x}', rupees(s.totalDueNow())), s.lang),
                   ),
@@ -91,8 +93,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       side: BorderSide(color: AppColors.border),
                       minimumSize: const Size(48, 48)),
                   icon: const Icon(Icons.settings_outlined),
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                  onPressed: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
                 ),
               ],
             ),
@@ -127,14 +129,12 @@ class _TodayScreenState extends State<TodayScreen> {
                   children: [
                     Expanded(
                       child: Text(l('today'),
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w700)),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     ),
                     Flexible(
                       child: Text(l('markToday'),
                           textAlign: TextAlign.end,
-                          style: TextStyle(
-                              fontSize: 13, color: AppColors.muted)),
+                          style: TextStyle(fontSize: 13, color: AppColors.muted)),
                     ),
                   ],
                 ),
@@ -144,7 +144,6 @@ class _TodayScreenState extends State<TodayScreen> {
                 _VendorCard(vendor: v),
                 const SizedBox(height: 10),
               ],
-
               if (pendingDhobi > 0)
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -158,11 +157,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       Icon(Icons.lightbulb_outline, color: AppColors.primary),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                            l('dhobiPendingNote')
-                                .replaceAll('{n}', qtyText(pendingDhobi)),
-                            style: TextStyle(
-                                fontSize: 14, color: AppColors.warnText)),
+                        child: Text(l('dhobiPendingNote').replaceAll('{n}', qtyText(pendingDhobi)),
+                            style: TextStyle(fontSize: 14, color: AppColors.warnText)),
                       ),
                     ],
                   ),
@@ -250,8 +246,7 @@ class _DueCard extends StatelessWidget {
           color: Colors.white.withValues(alpha: 0.18),
           borderRadius: BorderRadius.circular(999),
         ),
-        child: Text(text,
-            style: const TextStyle(color: Color(0xFFFFF8EF), fontSize: 13)),
+        child: Text(text, style: const TextStyle(color: Color(0xFFFFF8EF), fontSize: 13)),
       );
 }
 
@@ -284,8 +279,7 @@ class BackupNudge extends StatelessWidget {
                         ? l('backupNudgeNever')
                         : l('backupNudgeDays').replaceAll('{n}', '$days'),
                     style: TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w700,
-                        color: AppColors.warnText)),
+                        fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.warnText)),
               ),
             ],
           ),
@@ -326,12 +320,11 @@ class _Empty extends StatelessWidget {
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text(tr(lang, 'addFirst'),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.muted)),
+                textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 14),
             FilledButton.icon(
-              onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const VendorFormScreen())),
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const VendorFormScreen())),
               icon: const Icon(Icons.add),
               label: Text(tr(lang, 'addHelper')),
             ),
@@ -348,6 +341,7 @@ class KindIcon extends StatelessWidget {
   final VendorKind kind;
   final double size;
   final String preset;
+
   /// The helper's own colour (see [helperColor]); the kind's colour if null.
   final Color? color;
 
@@ -356,23 +350,23 @@ class KindIcon extends StatelessWidget {
     final k = kindStyle(kind);
     final soft = color == null ? k.soft : color!.withValues(alpha: 0.15);
     // A picture only: TalkBack reads the helper's name next to it instead.
-    return ExcludeSemantics(child: Container(
+    return ExcludeSemantics(
+        child: Container(
       width: size,
       height: size,
       // Tinted squircle with a light top edge and the helper's colour as a
       // soft rim (premium look; still tells helpers apart).
       decoration: BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color.alphaBlend(Colors.white.withValues(alpha: AppColors.dark ? 0.04 : 0.35), soft), soft]),
+          gradient:
+              LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+            Color.alphaBlend(Colors.white.withValues(alpha: AppColors.dark ? 0.04 : 0.35), soft),
+            soft
+          ]),
           borderRadius: BorderRadius.circular(size * 0.33),
-          border: color == null
-              ? null
-              : Border.all(color: color!.withValues(alpha: 0.55), width: 1.5)),
+          border:
+              color == null ? null : Border.all(color: color!.withValues(alpha: 0.55), width: 1.5)),
       alignment: Alignment.center,
-      child: Text(workPicture(preset, kind),
-          style: TextStyle(fontSize: size * 0.55, height: 1.1)),
+      child: Text(workPicture(preset, kind), style: TextStyle(fontSize: size * 0.55, height: 1.1)),
     ));
   }
 }
@@ -420,8 +414,7 @@ class _VendorCard extends StatelessWidget {
         break;
     }
 
-    final compact = vendor.kind == VendorKind.delivery ||
-        vendor.kind == VendorKind.fixed;
+    final compact = vendor.kind == VendorKind.delivery || vendor.kind == VendorKind.fixed;
 
     final header = Row(
       children: [
@@ -455,16 +448,14 @@ class _VendorCard extends StatelessWidget {
               ),
               if (vendor.person.isNotEmpty)
                 Text(vendor.personIn(s.lang),
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-                        color: AppColors.ink)),
-              Text(subtitle,
-                  style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink)),
+              Text(subtitle, style: TextStyle(fontSize: 13, color: AppColors.muted)),
             ],
           ),
         ),
         // Today's price, shown first (point 8).
-        if (!_needsRate &&
-            (vendor.kind == VendorKind.delivery || vendor.kind == VendorKind.staff))
+        if (!_needsRate && (vendor.kind == VendorKind.delivery || vendor.kind == VendorKind.staff))
           Padding(
             padding: const EdgeInsets.only(left: 8),
             child: Column(
@@ -486,12 +477,9 @@ class _VendorCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(l('paysDailyBadge'),
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.success)),
+                style:
+                    TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success)),
           )
-
       ],
     );
 
@@ -499,9 +487,7 @@ class _VendorCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) => VendorDetailScreen(vendorId: vendor.id!))),
+            context, MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: vendor.id!))),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -511,10 +497,8 @@ class _VendorCard extends StatelessWidget {
               if (_needsRate) ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => QuickSetupScreen(vendorId: vendor.id!))),
+                  onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => QuickSetupScreen(vendorId: vendor.id!))),
                   icon: const Icon(Icons.currency_rupee),
                   label: Text(vendor.kind == VendorKind.staff
                       ? l('salary')
@@ -536,7 +520,6 @@ class _VendorCard extends StatelessWidget {
       ),
     );
   }
-
 
   Widget _actions(BuildContext context, AppState s, DateTime today) {
     String l(String k) => tr(s.lang, k);
@@ -609,14 +592,18 @@ class _VendorCard extends StatelessWidget {
               child: Text(
                 offToday
                     ? l('notTheirDay')
-                    : qty <= 0 ? l('skip') : '${qtyLabel(qty)} ${vendor.unitText(s.lang)}',
+                    : qty <= 0
+                        ? l('skip')
+                        : '${qtyLabel(qty)} ${vendor.unitText(s.lang)}',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: offToday ? 16 : 20,
                     fontWeight: FontWeight.w700,
                     color: offToday
                         ? AppColors.muted
-                        : qty <= 0 ? AppColors.warn : AppColors.ink),
+                        : qty <= 0
+                            ? AppColors.warn
+                            : AppColors.ink),
               ),
             ),
             _RoundButton(
@@ -639,8 +626,7 @@ class _VendorCard extends StatelessWidget {
         );
 
       case VendorKind.staff:
-        final isOff = vendor.isOffDay(today) &&
-            entry == null;
+        final isOff = vendor.isOffDay(today) && entry == null;
         final status = entry?.status ?? (isOff ? DayStatus.holiday : DayStatus.came);
         Widget choice(DayStatus st, String label, Color color, Color soft) {
           final on = status == st;
@@ -650,8 +636,7 @@ class _VendorCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 backgroundColor: on ? soft : AppColors.card,
                 foregroundColor: on ? color : AppColors.ink,
-                side: BorderSide(
-                    color: on ? color : AppColors.line, width: on ? 2 : 1),
+                side: BorderSide(color: on ? color : AppColors.line, width: on ? 2 : 1),
               ),
               onPressed: on ? null : () => record(st),
               child: FittedBox(
@@ -665,8 +650,7 @@ class _VendorCard extends StatelessWidget {
 
         // Weekly off: absent / half day make no sense. Only "came on the off
         // day" (or back to off).
-        final offDay =
-            vendor.isOffDay(today);
+        final offDay = vendor.isOffDay(today);
         if (offDay) {
           final came = status == DayStatus.came;
           return Row(
@@ -674,16 +658,14 @@ class _VendorCard extends StatelessWidget {
               Expanded(
                 child: Text(l('notTheirDay'),
                     style: TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600,
-                        color: AppColors.muted)),
+                        fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.muted)),
               ),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   backgroundColor: came ? AppColors.successSoft : AppColors.card,
                   foregroundColor: came ? AppColors.success : AppColors.ink,
                   side: BorderSide(
-                      color: came ? AppColors.success : AppColors.line,
-                      width: came ? 2 : 1),
+                      color: came ? AppColors.success : AppColors.line, width: came ? 2 : 1),
                 ),
                 onPressed: () async {
                   if (came) {
@@ -706,33 +688,31 @@ class _VendorCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                choice(DayStatus.came, l('came'), AppColors.success,
-                    AppColors.successSoft),
+                choice(DayStatus.came, l('came'), AppColors.success, AppColors.successSoft),
                 const SizedBox(width: 8),
-                choice(DayStatus.skipped, l('absent'), AppColors.warn,
-                    AppColors.softRed),
+                choice(DayStatus.skipped, l('absent'), AppColors.warn, AppColors.softRed),
                 const SizedBox(width: 8),
-                choice(DayStatus.halfDay, l('halfDay'), AppColors.primary,
-                    AppColors.primarySoft),
+                choice(DayStatus.halfDay, l('halfDay'), AppColors.primary, AppColors.primarySoft),
                 PopupMenuButton<DayStatus>(
                   tooltip: l('markDay'),
                   onSelected: (st) => record(st),
                   itemBuilder: (_) => [
-                    PopupMenuItem(
-                        value: DayStatus.unpaidLeave, child: Text(l('unpaidLeave'))),
-                    PopupMenuItem(
-                        value: DayStatus.paidLeave, child: Text(l('paidLeave'))),
+                    PopupMenuItem(value: DayStatus.unpaidLeave, child: Text(l('unpaidLeave'))),
+                    PopupMenuItem(value: DayStatus.paidLeave, child: Text(l('paidLeave'))),
                     PopupMenuItem(value: DayStatus.holiday, child: Text(l('holiday'))),
                   ],
-                  child: const SizedBox(
-                      width: 40, height: 50, child: Icon(Icons.more_vert)),
+                  child: const SizedBox(width: 40, height: 50, child: Icon(Icons.more_vert)),
                 ),
               ],
             ),
             if (extra) ...[
               const SizedBox(height: 6),
               Text(
-                  '${l(switch (status) { DayStatus.paidLeave => 'paidLeave', DayStatus.unpaidLeave => 'unpaidLeave', _ => 'holiday' })}${isOff ? ' · ${l('weeklyOffLabel')}' : ''}',
+                  '${l(switch (status) {
+                    DayStatus.paidLeave => 'paidLeave',
+                    DayStatus.unpaidLeave => 'unpaidLeave',
+                    _ => 'holiday'
+                  })}${isOff ? ' · ${l('weeklyOffLabel')}' : ''}',
                   style: TextStyle(fontSize: 13, color: AppColors.muted)),
             ],
           ],
@@ -748,8 +728,7 @@ class _VendorCard extends StatelessWidget {
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton(
-      {required this.icon, required this.label, required this.onPressed});
+  const _RoundButton({required this.icon, required this.label, required this.onPressed});
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
@@ -767,7 +746,6 @@ class _RoundButton extends StatelessWidget {
       );
 }
 
-
 /// "Not needed": for a helper that was added but never set up. Removes it
 /// from Today (deleted if nothing was ever paid, otherwise stopped, so the
 /// history stays). The setup list can be added again from "Add helper".
@@ -782,8 +760,7 @@ class NotNeededButton extends StatelessWidget {
     String l(String k) => tr(s.lang, k);
     return TextButton.icon(
       style: TextButton.styleFrom(
-          foregroundColor: AppColors.muted,
-          minimumSize: Size.fromHeight(big ? 52 : 44)),
+          foregroundColor: AppColors.muted, minimumSize: Size.fromHeight(big ? 52 : 44)),
       icon: const Icon(Icons.visibility_off_outlined),
       label: Text(l('notNeeded'), style: TextStyle(fontSize: big ? 17 : 15)),
       onPressed: () async {
@@ -794,21 +771,24 @@ class NotNeededButton extends StatelessWidget {
                 style: const TextStyle(fontSize: 18, height: 1.5)),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('notNeededYes'))),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true), child: Text(l('notNeededYes'))),
             ],
           ),
         );
         if (ok != true) return;
         if (await s.paymentCount(vendor) == 0) {
           if (!context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+          final messenger = ScaffoldMessenger.of(context);
           final undo = await s.deleteVendorUndoable(vendor);
-          messenger.showSnackBar(SnackBar(
-            content: Text(tr(s.lang, 'helperDeleted')),
-            duration: const Duration(seconds: 8),
-            persist: false,
-            action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: undo),
-          ));
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text(tr(s.lang, 'helperDeleted')),
+              duration: const Duration(seconds: 8),
+              persist: false,
+              action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: undo),
+            ));
         } else {
           final t = s.now();
           await s.stopVendor(vendor, DateTime(t.year, t.month, t.day - 1));
@@ -817,7 +797,6 @@ class NotNeededButton extends StatelessWidget {
     );
   }
 }
-
 
 /// Quick switch between the Simple and Full versions, on Today.
 class ModeToggle extends StatelessWidget {
@@ -847,7 +826,6 @@ class ModeToggle extends StatelessWidget {
   }
 }
 
-
 /// Once, on Today: "Tell us your name" so the greeting can use it.
 class NameNudge extends StatelessWidget {
   const NameNudge({super.key});
@@ -875,8 +853,6 @@ class NameNudge extends StatelessWidget {
     );
   }
 }
-
-
 
 /// "Safe to spend" on the total card: this month's spending against the
 /// budget set in Settings. Nothing when no budget is set.

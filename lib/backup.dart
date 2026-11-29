@@ -277,7 +277,8 @@ BackupData parseBackup(String text) {
     unique0('bills', bills.map((b) => b.id));
     for (final b in bills) {
       if (!_date.hasMatch(b.since)) throw BackupException('bad bill date');
-      if (b.lastPaid.isNotEmpty && !_date.hasMatch(b.lastPaid)) {
+      if ((b.lastPaid.isNotEmpty && !_date.hasMatch(b.lastPaid)) ||
+          (b.paidDue.isNotEmpty && !_date.hasMatch(b.paidDue))) {
         throw BackupException('bad bill paid date');
       }
       final monthly = b.everyDays == 0 && b.dueDay >= 1 && b.dueDay <= 31;

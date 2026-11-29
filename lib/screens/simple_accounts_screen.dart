@@ -29,23 +29,21 @@ class SimpleAccountsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            Text(l('reports'),
-                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
+            Text(l('reports'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             for (final v in people)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Card(
                   child: ListTile(
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                     title: Text(v.displayName(s.lang),
                         style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
                     subtitle: Text(
                         v.worksOn(today)
                             ? l('kind_${v.kind.name}')
-                            : l('stoppedOn').replaceAll(
-                                '{d}', shortDate(s.lang, DateTime.parse(v.endDate))),
+                            : l('stoppedOn')
+                                .replaceAll('{d}', shortDate(s.lang, DateTime.parse(v.endDate))),
                         style: const TextStyle(fontSize: 15)),
                     trailing: Builder(builder: (_) {
                       final owed = s.outstandingFor(v);
@@ -56,10 +54,8 @@ class SimpleAccountsScreen extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                               color: owed > 0 ? AppColors.primary : AppColors.muted));
                     }),
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => VendorDetailScreen(vendorId: v.id!))),
+                    onTap: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!))),
                   ),
                 ),
               ),
@@ -67,8 +63,8 @@ class SimpleAccountsScreen extends StatelessWidget {
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(56), backgroundColor: AppColors.card),
-              onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const PaymentsScreen(initialPart: 2))),
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const PaymentsScreen(initialPart: 2))),
               icon: const Text('🧾', style: TextStyle(fontSize: 22)),
               label: Text(l('expBillsAndExpenses'), style: const TextStyle(fontSize: 18)),
             ),

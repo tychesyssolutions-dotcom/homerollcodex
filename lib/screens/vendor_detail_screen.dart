@@ -36,9 +36,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     final s = context.read<AppState>();
     final now = s.now();
     final v = s.vendors.where((v) => v.id == widget.vendorId);
-    _month = v.isEmpty
-        ? DateTime(now.year, now.month)
-        : s.currentPeriodMonth(v.first);
+    _month = v.isEmpty ? DateTime(now.year, now.month) : s.currentPeriodMonth(v.first);
   }
 
   /// "Stopped coming": pick their last day. Days after it are not counted;
@@ -105,7 +103,10 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
           if (s.voiceOut)
             IconButton(
               tooltip: l('readAloud'),
-              icon: ValueListenableBuilder<bool>(valueListenable: Voice.speaking, builder: (_, on, __) => Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
+              icon: ValueListenableBuilder<bool>(
+                  valueListenable: Voice.speaking,
+                  builder: (_, on, __) =>
+                      Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
               onPressed: () {
                 final owed = s.outstandingFor(v);
                 Voice.toggle(
@@ -120,15 +121,13 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
             tooltip: l('copyHelper'),
             icon: const Icon(Icons.copy_outlined),
             onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => VendorFormScreen(copyFrom: v))),
+                context, MaterialPageRoute(builder: (_) => VendorFormScreen(copyFrom: v))),
           ),
           IconButton(
             tooltip: l('edit'),
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: v))),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: v))),
           ),
           PopupMenuButton<String>(
             onSelected: (a) => a == 'stop' ? _stop(s, v) : _restart(s, v),
@@ -153,10 +152,8 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                  l('stoppedOn').replaceAll(
-                      '{d}', shortDate(s.lang, DateTime.parse(v.endDate))),
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600, color: AppColors.warnText)),
+                  l('stoppedOn').replaceAll('{d}', shortDate(s.lang, DateTime.parse(v.endDate))),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.warnText)),
             ),
           // Who, and what is still to give, in the helper's own colour.
           _HelperHeader(vendor: v),
@@ -164,13 +161,14 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
           // The three things people do here, as big buttons.
           FilledButton.icon(
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong,
+                backgroundColor: AppColors.success,
+                foregroundColor: AppColors.onStrong,
                 minimumSize: const Size.fromHeight(64)),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => PayScreen(vendorId: v.id!))),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => PayScreen(vendorId: v.id!))),
             icon: const Icon(Icons.currency_rupee),
-            label: Text(l('iPaid'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            label:
+                Text(l('iPaid'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(height: 10),
           Row(
@@ -202,8 +200,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
           Row(
             children: [
               IconButton(
-                  onPressed: () => _changeMonth(s, v, -1),
-                  icon: const Icon(Icons.chevron_left)),
+                  onPressed: () => _changeMonth(s, v, -1), icon: const Icon(Icons.chevron_left)),
               Expanded(
                 child: Text(
                   billTitle(bill, s.lang),
@@ -237,8 +234,8 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
             icon: Icons.history_edu,
             tint: const Color(0xFF16A085),
             label: l('billHistory'),
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => BillHistoryScreen(vendorId: v.id!))),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => BillHistoryScreen(vendorId: v.id!))),
           ),
           const SizedBox(height: 12),
           Row(
@@ -257,8 +254,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                         withNote: true,
                         noteHint: l('extraHint'));
                     if (res == null || res.value <= 0) return;
-                    await s.addPayment(v, _month, res.value, PaymentKind.extra,
-                        note: res.note);
+                    await s.addPayment(v, _month, res.value, PaymentKind.extra, note: res.note);
                     if (context.mounted) showSaved(context, s.lang);
                   },
                 ),
@@ -269,8 +265,10 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                   icon: Icons.receipt_long,
                   tint: const Color(0xFF8E44AD),
                   label: l('bill')[0].toUpperCase() + l('bill').substring(1),
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => BillScreen(vendorId: v.id!, month: _month))),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => BillScreen(vendorId: v.id!, month: _month))),
                 ),
               ),
             ],
@@ -286,8 +284,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
               subtitle: Text(shortDate(s.lang, DateTime.parse(v.startDate)),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               trailing: Text(l('change'),
-                  style: TextStyle(
-                      color: AppColors.primary, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
               // Straight to a calendar: pick the day, done.
               onTap: () async {
                 final t = s.now();
@@ -311,7 +308,6 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     );
   }
 }
-
 
 class _Calendar extends StatelessWidget {
   const _Calendar({required this.vendor, required this.month});
@@ -356,11 +352,12 @@ class _Calendar extends StatelessWidget {
                 for (var i = 0; i < lead; i++) const SizedBox.shrink(),
                 for (final d in dates)
                   _DayCell(
-                      vendor: vendor,
-                      date: d,
-                      // Mark where a new month begins inside the period.
-                      showMonth: d.day == 1 && d != period.start,
-                      view: days[ymd(d)],),
+                    vendor: vendor,
+                    date: d,
+                    // Mark where a new month begins inside the period.
+                    showMonth: d.day == 1 && d != period.start,
+                    view: days[ymd(d)],
+                  ),
               ],
             ),
           ],
@@ -371,11 +368,7 @@ class _Calendar extends StatelessWidget {
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell(
-      {required this.vendor,
-      required this.date,
-      this.showMonth = false,
-      this.view});
+  const _DayCell({required this.vendor, required this.date, this.showMonth = false, this.view});
   final Vendor vendor;
   final DateTime date;
   final bool showMonth;
@@ -393,8 +386,8 @@ class _DayCell extends StatelessWidget {
 
     final today = s.now();
     // Future days and days after the last day can't be marked.
-    final future = date.isAfter(DateTime(today.year, today.month, today.day)) ||
-        !vendor.worksOn(date);
+    final future =
+        date.isAfter(DateTime(today.year, today.month, today.day)) || !vendor.worksOn(date);
     final v = view;
     if (v == null && !future) sub = '+'; // not tracked yet: tap to start
     if (future) fg = AppColors.line;
@@ -443,15 +436,12 @@ class _DayCell extends StatelessWidget {
         // start date (the editor offers to start counting from there).
         onTap: future ? null : () => editDay(context, s, vendor, date),
         child: Container(
-          decoration: BoxDecoration(
-              border: border, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(border: border, borderRadius: BorderRadius.circular(12)),
           alignment: Alignment.center,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('$day',
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+              Text('$day', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
               if (sub != null)
                 Text(sub, style: TextStyle(fontSize: 9, color: fg))
               else if (showMonth)
@@ -465,7 +455,6 @@ class _DayCell extends StatelessWidget {
       ),
     );
   }
-
 }
 
 class _DhobiSummary extends StatelessWidget {
@@ -495,8 +484,7 @@ class _DhobiSummary extends StatelessWidget {
                         color: warn ? AppColors.warnText : AppColors.ink)),
                 Text(label,
                     style: TextStyle(
-                        fontSize: 12,
-                        color: warn ? AppColors.warnText : AppColors.muted)),
+                        fontSize: 12, color: warn ? AppColors.warnText : AppColors.muted)),
               ],
             ),
           ),
@@ -515,10 +503,7 @@ class _DhobiSummary extends StatelessWidget {
 
 class _Summary extends StatelessWidget {
   const _Summary(
-      {required this.vendor,
-      required this.bill,
-      required this.payments,
-      this.previous = 0});
+      {required this.vendor, required this.bill, required this.payments, this.previous = 0});
   final Vendor vendor;
   final MonthBill bill;
   final List<Payment> payments;
@@ -536,7 +521,8 @@ class _Summary extends StatelessWidget {
       case VendorKind.delivery:
         rows.add(SummaryRow(l('daysWorked'), qtyText(bill.daysWorked)));
         rows.add(SummaryRow(l('total'), '${qtyText(bill.units)} ${vendor.unitText(s.lang)}'));
-        rows.add(SummaryRow(l('rate'), '${rupees(priceOn(vendor, s.now()))} / ${vendor.unitText(s.lang)}'));
+        rows.add(SummaryRow(
+            l('rate'), '${rupees(priceOn(vendor, s.now()))} / ${vendor.unitText(s.lang)}'));
         break;
       case VendorKind.staff:
         rows.add(SummaryRow(l('salary'), rupees(vendor.salary)));
@@ -565,7 +551,11 @@ class _Summary extends StatelessWidget {
             child: const Icon(Icons.delete_outline)),
         onDismissed: (_) => s.deletePayment(p),
         child: SummaryRow(
-          '${l(switch (p.kind) { PaymentKind.advance => 'advancesLabel', PaymentKind.settlement => 'paidLabel', PaymentKind.extra => 'extraLabel' })} · ${p.date.substring(8)}/${p.date.substring(5, 7)}${p.note.isEmpty ? '' : ' · ${p.note}'}',
+          '${l(switch (p.kind) {
+            PaymentKind.advance => 'advancesLabel',
+            PaymentKind.settlement => 'paidLabel',
+            PaymentKind.extra => 'extraLabel'
+          })} · ${p.date.substring(8)}/${p.date.substring(5, 7)}${p.note.isEmpty ? '' : ' · ${p.note}'}',
           // Extras add to the bill; advances and payments take off.
           '${p.kind == PaymentKind.extra ? '+' : '−'} ${rupees(p.amount)}',
         ),
@@ -576,16 +566,13 @@ class _Summary extends StatelessWidget {
     final total = roundRupees(bill.due + previous);
     // Paid more than owed: say so (it comes off the next bill).
     if (total < 0) {
-      rows.add(SummaryRow(
-          l('creditLeft').replaceAll('{x}', rupees(-total)), ''));
+      rows.add(SummaryRow(l('creditLeft').replaceAll('{x}', rupees(-total)), ''));
     }
-    rows.add(SummaryRow(l('payable'), rupees(total < 0 ? 0 : total),
-        highlight: true, last: true));
+    rows.add(SummaryRow(l('payable'), rupees(total < 0 ? 0 : total), highlight: true, last: true));
 
     return Card(clipBehavior: Clip.antiAlias, child: Column(children: rows));
   }
 }
-
 
 class _HelperHeader extends StatelessWidget {
   const _HelperHeader({required this.vendor});

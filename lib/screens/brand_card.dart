@@ -127,8 +127,8 @@ Future<void> sendCard(GlobalKey key,
   final file = await cardToPng(key, fileName);
   if (number != null && Platform.isAndroid) {
     try {
-      final ok = await _wa.invokeMethod<bool>(
-          'sendImage', {'path': file.path, 'number': number, 'text': caption});
+      final ok = await _wa
+          .invokeMethod<bool>('sendImage', {'path': file.path, 'number': number, 'text': caption});
       if (ok == true) return;
     } catch (_) {}
   }

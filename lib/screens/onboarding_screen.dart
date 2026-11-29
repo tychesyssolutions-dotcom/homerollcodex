@@ -35,6 +35,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
+
   /// Simple (true) or Full (false); nothing chosen until the user taps.
   bool? _style0;
 
@@ -63,6 +64,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ],
     );
   }
+
   final Set<String> _picked = {'milk', 'maid'};
   bool _saving = false;
 
@@ -91,15 +93,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         const Align(alignment: Alignment.centerLeft, child: HomerollIcon(size: 64)),
         const SizedBox(height: 24),
-        Text(l('welcomeTitle'),
-            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+        Text(l('welcomeTitle'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
-        Text(l('welcomeSub'),
-            style: TextStyle(fontSize: 16, color: AppColors.muted)),
+        Text(l('welcomeSub'), style: TextStyle(fontSize: 16, color: AppColors.muted)),
         const SizedBox(height: 28),
         Text(l('chooseLanguage').toUpperCase(),
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
         const SizedBox(height: 10),
         for (final code in supportedLangs) ...[
           _LangTile(
@@ -111,8 +110,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ],
         const Spacer(),
         Text(l('noLogin'),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.muted)),
         const SizedBox(height: 10),
         FilledButton(
           onPressed: () => setState(() => _step = 1),
@@ -148,8 +146,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                 ),
-                if (_style0 == simple)
-                  Icon(Icons.check_circle, color: AppColors.primary, size: 30),
+                if (_style0 == simple) Icon(Icons.check_circle, color: AppColors.primary, size: 30),
               ],
             ),
           ),
@@ -160,20 +157,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Text(l('stepOf').replaceAll('{n}', '2'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
         const SizedBox(height: 6),
-        Text(l('chooseStyle'),
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+        Text(l('chooseStyle'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Text(l('chooseStyleSub'), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 24),
         card(true, Icons.elderly),
         card(false, Icons.dashboard_outlined),
         const Spacer(),
-        _nav(s, back: 0, next: _style0 == null
-            ? null
-            : () async {
-                await s.setSimpleMode(_style0!);
-                if (mounted) setState(() => _step = 2);
-              }),
+        _nav(s,
+            back: 0,
+            next: _style0 == null
+                ? null
+                : () async {
+                    await s.setSimpleMode(_style0!);
+                    if (mounted) setState(() => _step = 2);
+                  }),
       ],
     );
   }
@@ -186,8 +184,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Text(l('stepOf').replaceAll('{n}', '3'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
         const SizedBox(height: 6),
-        Text(l('whoComes'),
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+        Text(l('whoComes'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Text(l('tapAll'), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 18),
@@ -196,23 +193,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             crossAxisCount: 2,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 2.4 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
+            childAspectRatio: 2.4 /
+                MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
             children: [
               for (final p in _presets)
                 _PickTile(
                   label: l(p.key),
                   selected: _picked.contains(p.key),
                   onTap: () => setState(() {
-                    _picked.contains(p.key)
-                        ? _picked.remove(p.key)
-                        : _picked.add(p.key);
+                    _picked.contains(p.key) ? _picked.remove(p.key) : _picked.add(p.key);
                   }),
                 ),
             ],
           ),
         ),
-        _nav(s, back: 1, nextLabel: l('startTracking'),
-            next: _saving ? null : () => _finish(s)),
+        _nav(s, back: 1, nextLabel: l('startTracking'), next: _saving ? null : () => _finish(s)),
       ],
     );
   }
@@ -252,8 +247,7 @@ class _LangTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-            color: selected ? AppColors.primary : AppColors.border,
-            width: selected ? 2 : 1),
+            color: selected ? AppColors.primary : AppColors.border, width: selected ? 2 : 1),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -262,8 +256,7 @@ class _LangTile extends StatelessWidget {
           height: 56,
           padding: const EdgeInsets.symmetric(horizontal: 18),
           alignment: Alignment.centerLeft,
-          child: Text(label,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          child: Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         ),
       ),
     );
@@ -283,8 +276,7 @@ class _PickTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-            color: selected ? AppColors.primary : AppColors.border,
-            width: selected ? 2 : 1),
+            color: selected ? AppColors.primary : AppColors.border, width: selected ? 2 : 1),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -300,8 +292,7 @@ class _PickTile extends StatelessWidget {
               Flexible(
                 child: Text(label,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600)),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               ),
             ],
           ),

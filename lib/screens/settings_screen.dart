@@ -52,9 +52,7 @@ class SettingsScreen extends StatelessWidget {
                 for (final code in supportedLangs)
                   ListTile(
                     title: Text(langNames[code]!),
-                    trailing: s.lang == code
-                        ? Icon(Icons.check, color: AppColors.primary)
-                        : null,
+                    trailing: s.lang == code ? Icon(Icons.check, color: AppColors.primary) : null,
                     onTap: () => s.setLang(code),
                   ),
               ],
@@ -67,8 +65,7 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 for (final simple in [true, false])
                   ListTile(
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     title: Text(l(simple ? 'simpleTitle' : 'fullTitle'),
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     subtitle: Text(l(simple ? 'simpleSub' : 'fullSub')),
@@ -90,7 +87,8 @@ class SettingsScreen extends StatelessWidget {
                   Row(children: [
                     Icon(Icons.dark_mode_outlined, color: AppColors.primary),
                     const SizedBox(width: 12),
-                    Text(l('appearance'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    Text(l('appearance'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                   ]),
                   const SizedBox(height: 10),
                   SegmentedButton<String>(
@@ -167,8 +165,9 @@ class SettingsScreen extends StatelessWidget {
                     final messenger = ScaffoldMessenger.of(context);
                     final granted = await s.setReminderOn(on);
                     if (!granted) {
-                      messenger.showSnackBar(
-                          SnackBar(content: Text(l('notifDenied'))));
+                      messenger
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(SnackBar(content: Text(l('notifDenied'))));
                     }
                   },
                 ),
@@ -176,15 +175,13 @@ class SettingsScreen extends StatelessWidget {
                   enabled: s.reminderOn,
                   title: Text(l('reminderTime')),
                   trailing: Text(
-                    TimeOfDay(hour: s.reminderHour, minute: s.reminderMinute)
-                        .format(context),
+                    TimeOfDay(hour: s.reminderHour, minute: s.reminderMinute).format(context),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   onTap: () async {
                     final t = await showTimePicker(
                       context: context,
-                      initialTime: TimeOfDay(
-                          hour: s.reminderHour, minute: s.reminderMinute),
+                      initialTime: TimeOfDay(hour: s.reminderHour, minute: s.reminderMinute),
                     );
                     if (t != null) await s.setReminderTime(t.hour, t.minute);
                   },
@@ -201,15 +198,13 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Card(
             child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               leading: Icon(Icons.luggage_outlined, color: AppColors.primary),
-              title: Text(l('awayFromHome'),
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(l('awayFromHome'), style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(l('awaySub')),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const DaysFlowScreen())),
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const DaysFlowScreen())),
             ),
           ),
           const SizedBox(height: 16),
@@ -222,7 +217,9 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (on) async {
                 final messenger = ScaffoldMessenger.of(context);
                 if (on && !await AppLock.available()) {
-                  messenger.showSnackBar(SnackBar(content: Text(l('noPhoneLock'))));
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(l('noPhoneLock'))));
                   return;
                 }
                 // Unlock once to turn it on (proves it works) or off (so
@@ -280,8 +277,7 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: ExpansionTile(
               leading: Icon(Icons.tune, color: AppColors.primary),
-              title: Text(l('moreSettings'),
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(l('moreSettings'), style: const TextStyle(fontWeight: FontWeight.w600)),
               children: [
                 SwitchListTile(
                   secondary: Icon(Icons.currency_rupee, color: AppColors.primary),
@@ -295,8 +291,8 @@ class SettingsScreen extends StatelessWidget {
                   title: Text(l('binTitle')),
                   subtitle: Text(l('binSub')),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => const BinScreen())),
+                  onTap: () =>
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const BinScreen())),
                 ),
               ],
             ),
@@ -307,14 +303,13 @@ class SettingsScreen extends StatelessWidget {
               leading: Icon(Icons.info_outline, color: AppColors.primary),
               title: Text(l('aboutTitle'), style: const TextStyle(fontWeight: FontWeight.w600)),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const AboutScreen())),
+              onTap: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen())),
             ),
           ),
           const SizedBox(height: 16),
           Text(l('privacyNote'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 13)),
         ],
       ),
     );
@@ -366,7 +361,9 @@ Future<void> runBackup(BuildContext context, AppState s, {String? fromText}) asy
       await s.markBackedUp();
     }
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(tr(s.lang, 'backupFailed'))));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(tr(s.lang, 'backupFailed'))));
   }
 }
 
@@ -467,7 +464,9 @@ class _BackupCardState extends State<_BackupCard> {
   String _autoDate(String lang, File f) {
     final m = RegExp(r'(\d{4}-\d{2}-\d{2})').firstMatch(f.path);
     final d = m == null ? null : DateTime.tryParse(m.group(1)!);
-    return d == null ? f.path.split('/').last : '${d.day} ${monthNames[lang]![d.month - 1]} ${d.year}';
+    return d == null
+        ? f.path.split('/').last
+        : '${d.day} ${monthNames[lang]![d.month - 1]} ${d.year}';
   }
 
   String _dateText(String lang, DateTime d) =>
@@ -508,7 +507,9 @@ class _BackupCardState extends State<_BackupCard> {
     try {
       data = parseBackup(text);
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l('invalidBackup'))));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l('invalidBackup'))));
       return;
     }
     if (!mounted) return;
@@ -523,8 +524,7 @@ class _BackupCardState extends State<_BackupCard> {
             .replaceAll('{e}', '${data.entries.length}')
             .replaceAll('{p}', '${data.payments.length}')),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: AppColors.warn),
               onPressed: () => Navigator.pop(ctx, true),
@@ -537,9 +537,13 @@ class _BackupCardState extends State<_BackupCard> {
     setState(() => _busy = true);
     try {
       await s.restore(data);
-      messenger.showSnackBar(SnackBar(content: Text(tr(s.lang, 'restoreDone'))));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr(s.lang, 'restoreDone'))));
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l('restoreFailed'))));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l('restoreFailed'))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -572,8 +576,7 @@ class _BackupCardState extends State<_BackupCard> {
               ],
             ),
             const SizedBox(height: 6),
-            Text(l('backupHint'),
-                style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            Text(l('backupHint'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
             const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: _busy ? null : () => _backup(s),
@@ -595,15 +598,14 @@ class _BackupCardState extends State<_BackupCard> {
                 return ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   leading: Icon(Icons.history, color: AppColors.primary),
-                  title: Text(l('autoBackups'),
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title:
+                      Text(l('autoBackups'), style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(l('autoBackupsSub')),
                   children: [
                     if (files.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(8),
-                        child: Text(l('autoBackupsNone'),
-                            style: TextStyle(color: AppColors.muted)),
+                        child: Text(l('autoBackupsNone'), style: TextStyle(color: AppColors.muted)),
                       ),
                     for (final f in files)
                       ListTile(

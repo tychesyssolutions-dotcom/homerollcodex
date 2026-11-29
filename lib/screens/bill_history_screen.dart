@@ -22,9 +22,7 @@ class BillHistoryScreen extends StatelessWidget {
     final first = periodMonthOf(v, DateTime.parse(v.startDate));
     final last = s.currentPeriodMonth(v);
     final months = <DateTime>[];
-    for (var m = last;
-        !m.isBefore(first);
-        m = DateTime(m.year, m.month - 1)) {
+    for (var m = last; !m.isBefore(first); m = DateTime(m.year, m.month - 1)) {
       months.add(m);
     }
 
@@ -107,8 +105,7 @@ class _MonthCard extends StatelessWidget {
             ],
             if (paid.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text(l('paidOn'),
-                  style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              Text(l('paidOn'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
               for (final p in paid)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -117,8 +114,9 @@ class _MonthCard extends StatelessWidget {
                       Icon(Icons.check_circle, size: 18, color: AppColors.success),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(shortDate(s.lang, DateTime.parse(p.date)) +
-                            (p.note.isEmpty ? '' : ' · ${p.note}'),
+                        child: Text(
+                            shortDate(s.lang, DateTime.parse(p.date)) +
+                                (p.note.isEmpty ? '' : ' · ${p.note}'),
                             style: const TextStyle(fontSize: 16)),
                       ),
                       Text(rupees(p.amount),
@@ -129,8 +127,7 @@ class _MonthCard extends StatelessWidget {
                 ),
             ] else if (!current && amount > 0 && b.paidDaily == 0) ...[
               const SizedBox(height: 8),
-              Text(l('billNotPaid'),
-                  style: TextStyle(fontSize: 15, color: AppColors.warn)),
+              Text(l('billNotPaid'), style: TextStyle(fontSize: 15, color: AppColors.warn)),
             ],
           ],
         ),

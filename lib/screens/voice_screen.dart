@@ -41,9 +41,9 @@ class MicButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: tr(context.read<AppState>().lang, listening ? 'tapWhenDone' : 'tapAndSpeak'),
-        child: AnimatedContainer(
+      button: true,
+      label: tr(context.read<AppState>().lang, listening ? 'tapWhenDone' : 'tapAndSpeak'),
+      child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         padding: EdgeInsets.all(listening ? 10 : 0),
         decoration: BoxDecoration(
@@ -92,7 +92,10 @@ class _VoiceScreenState extends State<VoiceScreen> {
       return;
     }
     if (!await ensureMicConsent(context, s)) return;
-    setState(() { _step = 'listening'; _heard = ''; });
+    setState(() {
+      _step = 'listening';
+      _heard = '';
+    });
     final r = await Voice.listen(s.lang, onPartial: (p) {
       if (mounted) setState(() => _heard = p);
     });
@@ -106,7 +109,10 @@ class _VoiceScreenState extends State<VoiceScreen> {
       return;
     }
     final intent = parseVoice(r.text, s.vendors, today: s.now());
-    setState(() { _heard = r.text; _intent = intent; });
+    setState(() {
+      _heard = r.text;
+      _intent = intent;
+    });
 
     if (intent.action == VoiceAction.remind) {
       // "Remind me to…": say what was understood, then show it to check and
@@ -116,15 +122,20 @@ class _VoiceScreenState extends State<VoiceScreen> {
       final said = l('remindHeard')
           .replaceAll('{t}', r.title)
           .replaceAll('{d}', todoLine(s.lang, draft, s.now()));
-      setState(() { _step = 'answer'; _message = said; });
+      setState(() {
+        _step = 'answer';
+        _message = said;
+      });
       unawaited(Voice.say(said, s.lang));
       await editTodo(context, null, draft: draft);
       return;
     }
     if (intent.action == VoiceAction.askSpend || intent.action == VoiceAction.askWeek) {
-      final text =
-          intent.action == VoiceAction.askSpend ? s.answerSpent() : s.answerWeek();
-      setState(() { _step = 'answer'; _message = text; });
+      final text = intent.action == VoiceAction.askSpend ? s.answerSpent() : s.answerWeek();
+      setState(() {
+        _step = 'answer';
+        _message = text;
+      });
       await Voice.say(text, s.lang); // the user asked: always answer aloud
       return;
     }
@@ -135,12 +146,18 @@ class _VoiceScreenState extends State<VoiceScreen> {
           : l('voiceOwes')
               .replaceAll('{name}', v.displayName(s.lang))
               .replaceAll('{x}', rupees(s.outstandingFor(v) < 0 ? 0 : s.outstandingFor(v)));
-      setState(() { _step = 'answer'; _message = text; });
+      setState(() {
+        _step = 'answer';
+        _message = text;
+      });
       await Voice.say(text, s.lang); // the user asked: always answer aloud
       return;
     }
     if (intent.action == VoiceAction.unknown) {
-      setState(() { _step = 'idle'; _message = l('voiceNotUnderstood'); });
+      setState(() {
+        _step = 'idle';
+        _message = l('voiceNotUnderstood');
+      });
       await s.say(l('voiceNotUnderstood'));
       return;
     }
@@ -161,7 +178,9 @@ class _VoiceScreenState extends State<VoiceScreen> {
     final when = i.daysAgo == 1 ? l('yesterday') : l('today');
     switch (i.action) {
       case VoiceAction.paid:
-        return l('paySentence').split('\n').first
+        return l('paySentence')
+            .split('\n')
+            .first
             .replaceAll('{name}', name)
             .replaceAll('{x}', rupees(i.number!));
       case VoiceAction.qty:
@@ -185,21 +204,26 @@ class _VoiceScreenState extends State<VoiceScreen> {
       _payment = await s.recordPaid(v, i.number!);
     } else {
       if (day.isBefore(DateTime.parse(v.startDate)) || !v.worksOn(day)) {
-        setState(() { _step = 'idle'; _message = l('voiceNotThatDay'); });
+        setState(() {
+          _step = 'idle';
+          _message = l('voiceNotThatDay');
+        });
         return;
       }
       _before = s.entryFor(v, day);
       _hadEntry = _before != null;
       if (i.action == VoiceAction.qty) {
-        await s.setDay(v, day, i.number! <= 0 ? DayStatus.skipped : DayStatus.came,
-            qty: i.number);
+        await s.setDay(v, day, i.number! <= 0 ? DayStatus.skipped : DayStatus.came, qty: i.number);
       } else {
         await s.setDay(v, day, i.status!);
       }
     }
     if (!mounted) return;
     final done = '${_sentence(s)} · ${l('saved')}';
-    setState(() { _step = 'saved'; _message = done; });
+    setState(() {
+      _step = 'saved';
+      _message = done;
+    });
     await s.say(done);
   }
 
@@ -247,8 +271,8 @@ class _VoiceScreenState extends State<VoiceScreen> {
         top = [
           Text(l('listening'),
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.success)),
+              style:
+                  TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.success)),
           const SizedBox(height: 12),
           Text(_heard.isEmpty ? '…' : '“$_heard”',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 22)),
@@ -264,7 +288,9 @@ class _VoiceScreenState extends State<VoiceScreen> {
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(64)),
+                backgroundColor: AppColors.success,
+                foregroundColor: AppColors.onStrong,
+                minimumSize: const Size.fromHeight(64)),
             onPressed: () => _save(s),
             child: Text(l('yesSave'), style: const TextStyle(fontSize: 20)),
           ),
@@ -296,7 +322,15 @@ class _VoiceScreenState extends State<VoiceScreen> {
           ],
           Text(l('voiceYouCanSay'), style: TextStyle(fontSize: 18, color: AppColors.muted)),
           const SizedBox(height: 10),
-          for (final k in ['voiceEx1', 'voiceEx2', 'voiceEx3', 'voiceEx4', 'voiceEx5', 'voiceEx6', 'voiceEx7'])
+          for (final k in [
+            'voiceEx1',
+            'voiceEx2',
+            'voiceEx3',
+            'voiceEx4',
+            'voiceEx5',
+            'voiceEx6',
+            'voiceEx7'
+          ])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: card('“${l(k)}”'),
@@ -360,9 +394,11 @@ class _MicInFieldState extends State<MicInField> {
     if (!mounted) return;
     setState(() => _on = false);
     if (r.error != ListenError.none) {
-      messenger.showSnackBar(SnackBar(
-          content: Text(tr(s.lang,
-              r.error == ListenError.unavailable ? 'micUnavailable' : 'micNothing'))));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(
+                tr(s.lang, r.error == ListenError.unavailable ? 'micUnavailable' : 'micNothing'))));
       return;
     }
     widget.onText(r.text.trim());

@@ -34,8 +34,7 @@ class AboutScreen extends StatelessWidget {
                 child: Text(emoji, style: const TextStyle(fontSize: 22)),
               ),
               const SizedBox(width: 12),
-              Expanded(
-                  child: Text(text, style: const TextStyle(fontSize: 15.5, height: 1.5))),
+              Expanded(child: Text(text, style: const TextStyle(fontSize: 15.5, height: 1.5))),
             ],
           ),
         );
@@ -133,8 +132,8 @@ class AboutScreen extends StatelessWidget {
                 ),
               ),
               icon: Icon(Icons.description_outlined, size: 18, color: AppColors.muted),
-              label: Text(l('licencesLink'),
-                  style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              label:
+                  Text(l('licencesLink'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
             ),
           ),
           Center(
@@ -143,8 +142,7 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Center(
-            child: Text(l('madeFor'),
-                style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            child: Text(l('madeFor'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
           ),
         ],
       ),

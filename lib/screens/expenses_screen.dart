@@ -106,7 +106,8 @@ class _PayBillSheetState extends State<_PayBillSheet> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(54),
               backgroundColor: on ? AppColors.primarySoft : AppColors.card,
-              side: BorderSide(color: on ? AppColors.primary : AppColors.line, width: on ? 2.5 : 1.5),
+              side:
+                  BorderSide(color: on ? AppColors.primary : AppColors.line, width: on ? 2.5 : 1.5),
             ),
             onPressed: tap,
             child: Text(text,
@@ -132,9 +133,7 @@ class _PayBillSheetState extends State<_PayBillSheet> {
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
                 if (inParts) ...[
-                  Text(
-                      _fill(l('partSoFar'),
-                          {'x': rupees(paidSoFar), 'y': rupees(b.partTotal)}),
+                  Text(_fill(l('partSoFar'), {'x': rupees(paidSoFar), 'y': rupees(b.partTotal)}),
                       style: TextStyle(fontSize: 15, color: AppColors.muted)),
                   const SizedBox(height: 10),
                   AmountBox(question: l('partHowMuchNow'), controller: _now),
@@ -204,8 +203,7 @@ class ExpenseActionsRow extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
             onPressed: () => showAddSheet(context),
             child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('＋ ${l('addAny')}', style: text, maxLines: 1)),
+                fit: BoxFit.scaleDown, child: Text('＋ ${l('addAny')}', style: text, maxLines: 1)),
           ),
         ),
         const SizedBox(width: 10),
@@ -286,8 +284,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _catMissing = false;
 
   /// "Same every month" (school van, tea money): written on the 1st.
-  late bool _repeat = widget.edit?.repeatId != null &&
-      context.read<AppState>().repeatOf(widget.edit!) != null;
+  late bool _repeat =
+      widget.edit?.repeatId != null && context.read<AppState>().repeatOf(widget.edit!) != null;
 
   @override
   void initState() {
@@ -334,7 +332,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       ]);
       if (!mounted) return;
       if (total == null) {
-        messenger.showSnackBar(SnackBar(content: Text(l('scanNone'))));
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l('scanNone'))));
       } else {
         setState(() => _amount.text = qtyText(total));
         messenger
@@ -342,7 +342,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         s.say(_fill(l('scanFound'), {'x': rupees(total)}));
       }
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l('scanNone'))));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l('scanNone'))));
     } finally {
       await reader.close();
       if (mounted) setState(() => _scanning = false);
@@ -360,6 +362,40 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final ok = _form.currentState!.validate();
     if (_cat == null) setState(() => _catMissing = true);
     if (!ok || _cat == null) return;
+    if (widget.edit == null) {
+      // Paid from a bill reminder and then added here too: ask first.
+      final amt = parseNum(_amount.text.trim())!;
+      final paid = s.expenses.where((x) {
+        if (x.billId == null || x.category != _cat) return false;
+        final gap = DateTime.parse(x.date).difference(_date).inDays.abs();
+        return gap <= 3 || (gap <= 10 && (x.amount - amt).abs() < 0.5);
+      }).firstOrNull;
+      if (paid != null) {
+        final c = expenseCat(paid.category);
+        final again = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(tr(s.lang, 'dupBillQ')),
+            content: Text(_fill(tr(s.lang, 'dupBillNote'), {
+              'x': '${c.emoji} ${c.name(s.lang)} ${rupees(paid.amount)}',
+              'd': _shortDate(s.lang, DateTime.parse(paid.date)),
+            })),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'dupNo'))),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(tr(s.lang, 'dupAddAgain'))),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (again != true) {
+          if (again == false) Navigator.pop(context); // nothing to add
+          return;
+        }
+      }
+    }
     final e = widget.edit ?? Expense(date: '', category: '', amount: 0);
     e
       ..date = ymd(_date)
@@ -409,12 +445,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-    messenger.showSnackBar(SnackBar(
-      content: Text(tr(s.lang, 'movedToBin')),
-      persist: false,
-      action: SnackBarAction(
-          label: tr(s.lang, 'undo'), onPressed: () => s.restoreFromBin(binId)),
-    ));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(tr(s.lang, 'movedToBin')),
+          duration: const Duration(seconds: 8), // time to notice and undo
+        persist: false,
+        action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: () => s.restoreFromBin(binId)),
+      ));
   }
 
   @override
@@ -620,8 +658,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               clipBehavior: Clip.antiAlias,
               child: SwitchListTile(
                 secondary: const Text('🔁', style: TextStyle(fontSize: 22)),
-                title: Text(l('repeatMonthly'),
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                title:
+                    Text(l('repeatMonthly'), style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(l('repeatMonthlySub')),
                 value: _repeat,
                 onChanged: (v) => setState(() => _repeat = v),
@@ -653,7 +691,15 @@ class _AddBillScreenState extends State<AddBillScreen> {
   int _dueDay = 5;
 
   static const _billCats = [
-    'electricity', 'rent', 'society', 'phone', 'gas', 'water', 'emi', 'school', 'other'
+    'electricity',
+    'rent',
+    'society',
+    'phone',
+    'gas',
+    'water',
+    'emi',
+    'school',
+    'other'
   ];
 
   @override
@@ -684,8 +730,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
     if (!_monthly && (every < 1 || every > 366)) problem = 'expEveryBad';
     if (amountError(s.lang, _amount.text) != null) problem = 'tooBig';
     if (problem != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr(s.lang, problem))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, problem))));
       return;
     }
     final b = widget.edit ?? RecurringBill(category: _cat, since: ymd(s.now()));
@@ -720,12 +765,14 @@ class _AddBillScreenState extends State<AddBillScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final binId = await s.deleteBill(widget.edit!);
     if (mounted) Navigator.pop(context);
-    messenger.showSnackBar(SnackBar(
-      content: Text(tr(s.lang, 'movedToBin')),
-      persist: false,
-      action: SnackBarAction(
-          label: tr(s.lang, 'undo'), onPressed: () => s.restoreFromBin(binId)),
-    ));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(tr(s.lang, 'movedToBin')),
+          duration: const Duration(seconds: 8), // time to notice and undo
+        persist: false,
+        action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: () => s.restoreFromBin(binId)),
+      ));
   }
 
   @override
@@ -800,8 +847,8 @@ class _AddBillScreenState extends State<AddBillScreen> {
           BigChoice(
             onTap: () async {
               setState(() => _monthly = true);
-              final d = await pickBillDay(context, s.lang, _dueDay,
-                  maxDay: 31, titleKey: 'expWhenDue');
+              final d =
+                  await pickBillDay(context, s.lang, _dueDay, maxDay: 31, titleKey: 'expWhenDue');
               if (d != null) setState(() => _dueDay = d);
             },
             background: _monthly ? AppColors.primarySoft : null,
@@ -963,26 +1010,25 @@ class MonthlyBillsList extends StatelessWidget {
                     trailing: b.partTotal > 0
                         ? FilledButton(
                             style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white),
+                                backgroundColor: AppColors.primary, foregroundColor: Colors.white),
                             onPressed: () => payBillFlow(context, b),
-                            child: Text(l('partLeftShort')
-                                .replaceAll('{x}', rupees(s.billLeft(b)))))
+                            child:
+                                Text(l('partLeftShort').replaceAll('{x}', rupees(s.billLeft(b)))))
                         : paid > 0 && b.everyDays == 0
-                        ? Text('✓ ${rupees(paid)}',
-                            style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.success,
-                                fontWeight: FontWeight.w700))
-                        : d <= 7
-                            ? FilledButton(
-                                style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: Colors.white),
-                                onPressed: () => payBillFlow(context, b),
-                                child: Text(l('expPaid')))
-                            : Text(_shortDate(s.lang, b.nextDue(today)),
-                                style: TextStyle(fontSize: 14, color: AppColors.muted)),
+                            ? Text('✓ ${rupees(paid)}',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.success,
+                                    fontWeight: FontWeight.w700))
+                            : d <= 7
+                                ? FilledButton(
+                                    style: FilledButton.styleFrom(
+                                        backgroundColor: AppColors.primary,
+                                        foregroundColor: Colors.white),
+                                    onPressed: () => payBillFlow(context, b),
+                                    child: Text(l('expPaid')))
+                                : Text(_shortDate(s.lang, b.nextDue(today)),
+                                    style: TextStyle(fontSize: 14, color: AppColors.muted)),
                   );
                 }),
               ],
@@ -1048,12 +1094,16 @@ class _ExpensesListState extends State<ExpensesList> {
           ],
         ),
         HeroCard(
-            padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(18),
           child: Row(
             children: [
               Expanded(
                 child: Text(l('expenses').toUpperCase(),
-                    style: TextStyle(color: AppColors.gold, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+                    style: TextStyle(
+                        color: AppColors.gold,
+                        fontSize: 12,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700)),
               ),
               Text(rupees(total),
                   style: const TextStyle(

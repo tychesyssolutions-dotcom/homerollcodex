@@ -47,10 +47,7 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
         groceries: grocerySpend(s.groceries, last),
         expenses: expenseSpend(s.expenses, last));
     if (m.total > 0) return (m, monthNames[s.lang]![last.month - 1]);
-    return (
-      WiMonth(helpers: s.activeVendors.fold(0.0, (a, v) => a + usualMonthly(v, t))),
-      null
-    );
+    return (WiMonth(helpers: s.activeVendors.fold(0.0, (a, v) => a + usualMonthly(v, t))), null);
   }
 
   String _describe(AppState s, WiChange c) {
@@ -127,7 +124,11 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
                   style: TextStyle(
                       fontFamily: amountFont,
                       fontWeight: FontWeight.w800,
-                      color: d > 0 ? AppColors.warn : d < 0 ? AppColors.success : AppColors.ink)),
+                      color: d > 0
+                          ? AppColors.warn
+                          : d < 0
+                              ? AppColors.success
+                              : AppColors.ink)),
             ),
           ],
         ),
@@ -149,7 +150,8 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 2.6 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
+            childAspectRatio: 2.6 /
+                MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
             children: [
               tile(WiKind.salary, '🧹', 'wiSalary'),
               tile(WiKind.qty, '🥛', 'wiQty'),
@@ -212,7 +214,8 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
                           color: Colors.white)),
                   Text(
                       [
-                        l('wiYear').replaceAll('{x}',
+                        l('wiYear').replaceAll(
+                            '{x}',
                             '${r.perYear < 0 ? '−' : r.perYear > 0 ? '+' : ''}${rupees(r.perYear.abs())}'),
                         if (r.oneTime > 0) l('wiOnce').replaceAll('{x}', rupees(r.oneTime)),
                       ].join(' · '),
@@ -227,11 +230,15 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _BarRow(label: l('wiMonthNow'), amount: base.total,
+                  _BarRow(
+                      label: l('wiMonthNow'),
+                      amount: base.total,
                       max: [base.total, r.after.total, budget].reduce((a, b) => a > b ? a : b),
                       color: AppColors.line),
                   const SizedBox(height: 10),
-                  _BarRow(label: l('wiWithChanges'), amount: r.after.total,
+                  _BarRow(
+                      label: l('wiWithChanges'),
+                      amount: r.after.total,
                       max: [base.total, r.after.total, budget].reduce((a, b) => a > b ? a : b),
                       color: AppColors.primary),
                   if (budget > 0) ...[
@@ -270,10 +277,7 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            Text(
-                monthName == null
-                    ? l('wiBasisEst')
-                    : l('wiBasis').replaceAll('{m}', monthName),
+            Text(monthName == null ? l('wiBasisEst') : l('wiBasis').replaceAll('{m}', monthName),
                 style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
           ],
         ],
@@ -283,7 +287,8 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
 }
 
 class _BarRow extends StatelessWidget {
-  const _BarRow({required this.label, required this.amount, required this.max, required this.color});
+  const _BarRow(
+      {required this.label, required this.amount, required this.max, required this.color});
   final String label;
   final double amount;
   final double max;
@@ -295,7 +300,8 @@ class _BarRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: TextStyle(fontSize: 14.5, color: AppColors.muted))),
+              Expanded(
+                  child: Text(label, style: TextStyle(fontSize: 14.5, color: AppColors.muted))),
               Text(rupees(amount),
                   style: const TextStyle(fontFamily: amountFont, fontWeight: FontWeight.w800)),
             ],
@@ -303,14 +309,13 @@ class _BarRow extends StatelessWidget {
           const SizedBox(height: 6),
           Container(
             height: 10,
-            decoration: BoxDecoration(
-                color: AppColors.divider, borderRadius: BorderRadius.circular(6)),
+            decoration:
+                BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(6)),
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(
               widthFactor: max <= 0 ? 0 : (amount / max).clamp(0.0, 1.0),
               child: Container(
-                  decoration:
-                      BoxDecoration(color: color, borderRadius: BorderRadius.circular(6))),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6))),
             ),
           ),
         ],
@@ -351,11 +356,13 @@ class _ChangeSheetState extends State<_ChangeSheet> {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     final k = widget.kind;
-    final helpers = s.activeVendors.where((v) => switch (k) {
-          WiKind.salary => v.kind != VendorKind.dhobi && priceOn(v, s.now()) > 0,
-          WiKind.qty => v.kind == VendorKind.delivery,
-          _ => false,
-        }).toList();
+    final helpers = s.activeVendors
+        .where((v) => switch (k) {
+              WiKind.salary => v.kind != VendorKind.dhobi && priceOn(v, s.now()) > 0,
+              WiKind.qty => v.kind == VendorKind.delivery,
+              _ => false,
+            })
+        .toList();
     final needsHelper = k == WiKind.salary || k == WiKind.qty;
     final v = _v;
 
@@ -434,14 +441,15 @@ class _ChangeSheetState extends State<_ChangeSheet> {
                   ])
                     ActionChip(
                       label: Text(txt),
-                      onPressed: () => setState(() =>
-                          _amount.text = qtyText(f(priceOn(v, s.now())))),
+                      onPressed: () =>
+                          setState(() => _amount.text = qtyText(f(priceOn(v, s.now())))),
                     ),
                 ],
               ),
             ],
             if (k == WiKind.qty && v != null) ...[
-              Text(l('wiNewQty'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Text(l('wiNewQty'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Row(
                 children: [

@@ -20,8 +20,7 @@ DateTime _parse(String s) {
 /// A day before the helper's start date asks first whether to start counting
 /// from that day (the start date is otherwise the day the helper was added,
 /// so earlier days could never be filled in).
-Future<void> editDay(
-    BuildContext context, AppState s, Vendor vendor, DateTime date) async {
+Future<void> editDay(BuildContext context, AppState s, Vendor vendor, DateTime date) async {
   String l(String k) => tr(s.lang, k);
   final today = s.now();
   final day = DateTime(date.year, date.month, date.day);
@@ -40,10 +39,8 @@ Future<void> editDay(
             .replaceAll('{name}', vendor.displayName(s.lang))
             .replaceAll('{d}', shortDate(s.lang, day))),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true), child: Text(l('startFromYes'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('startFromYes'))),
         ],
       ),
     );
@@ -121,8 +118,7 @@ Future<void> editDay(
                       children: [
                         Text(vendor.fullName(s.lang),
                             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                        Text(
-                            '${weekdayNames[s.lang]![day.weekday - 1]}, ${shortDate(s.lang, day)}',
+                        Text('${weekdayNames[s.lang]![day.weekday - 1]}, ${shortDate(s.lang, day)}',
                             style: TextStyle(fontSize: 15, color: AppColors.muted)),
                       ],
                     ),
@@ -145,16 +141,14 @@ Future<void> editDay(
                             backgroundColor: v.status == st ? look(st).c : AppColors.card,
                             foregroundColor: v.status == st ? AppColors.onStrong : look(st).c,
                             side: BorderSide(color: look(st).c, width: 2),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                           ),
                           onPressed: () => Navigator.pop(ctx, st),
                           icon: Icon(look(st).i),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(label(st),
-                                style: const TextStyle(
-                                    fontSize: 17, fontWeight: FontWeight.w700)),
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                           ),
                         ),
                       ),
@@ -170,8 +164,7 @@ Future<void> editDay(
               // Milk / water: how much that day.
               if (vendor.kind == VendorKind.delivery) ...[
                 const SizedBox(height: 18),
-                Text(l('quantity'),
-                    style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                Text(l('quantity'), style: TextStyle(fontSize: 15, color: AppColors.muted)),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -200,7 +193,8 @@ Future<void> editDay(
                   const SizedBox(height: 10),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong,
+                        backgroundColor: AppColors.success,
+                        foregroundColor: AppColors.onStrong,
                         minimumSize: const Size.fromHeight(56)),
                     onPressed: () => Navigator.pop(ctx, 'qty:$qty'),
                     child: Text('${l('came')} · ${qtyLabel(qty)} ${vendor.unitText(s.lang)}',
@@ -209,8 +203,7 @@ Future<void> editDay(
                 ],
               ],
               // Paid-on-delivery helpers: was this day actually paid?
-              if (vendor.paysDaily &&
-                  (v.status == DayStatus.came || v.status == DayStatus.halfDay))
+              if (vendor.paysDaily && (v.status == DayStatus.came || v.status == DayStatus.halfDay))
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.currency_rupee),
@@ -260,8 +253,7 @@ Future<void> editDay(
         initial: v.qty > 0 ? v.qty : vendor.defaultQty,
         withNote: true);
     if (res == null) return;
-    await s.setDay(vendor, day,
-        res.value <= 0 ? DayStatus.skipped : DayStatus.came,
+    await s.setDay(vendor, day, res.value <= 0 ? DayStatus.skipped : DayStatus.came,
         qty: res.value, note: res.note);
   } else if (choice is DayStatus) {
     await s.setDay(vendor, day, choice);

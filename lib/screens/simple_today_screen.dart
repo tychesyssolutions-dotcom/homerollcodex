@@ -12,7 +12,8 @@ import '../strings.dart';
 import '../theme.dart';
 import '../widget_sync.dart' show todayStatus;
 import '../voice.dart';
-import 'today_screen.dart' show BackupNudge, BudgetBar, KindIcon, ModeToggle, NameNudge, NotNeededButton;
+import 'today_screen.dart'
+    show BackupNudge, BudgetBar, KindIcon, ModeToggle, NameNudge, NotNeededButton;
 import 'voice_screen.dart';
 import 'vendor_detail_screen.dart';
 import 'quick_setup_screen.dart';
@@ -57,14 +58,16 @@ class SimpleTodayScreen extends StatelessWidget {
                   child: Text(l('today'),
                       style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
                 ),
-
                 if (s.voiceOut)
                   IconButton.filledTonal(
                     tooltip: l('readAloud'),
                     iconSize: 30,
                     style: IconButton.styleFrom(minimumSize: const Size(60, 60)),
                     onPressed: () => Voice.toggle(_summary(s), s.lang),
-                    icon: ValueListenableBuilder<bool>(valueListenable: Voice.speaking, builder: (_, on, __) => Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
+                    icon: ValueListenableBuilder<bool>(
+                        valueListenable: Voice.speaking,
+                        builder: (_, on, __) =>
+                            Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
                   ),
               ],
             ),
@@ -113,8 +116,8 @@ class SimpleTodayScreen extends StatelessWidget {
             if (vendors.isEmpty)
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-                onPressed: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const VendorFormScreen())),
+                onPressed: () => Navigator.push(
+                    context, MaterialPageRoute(builder: (_) => const VendorFormScreen())),
                 icon: const Icon(Icons.add),
                 label: Text(l('addHelper'), style: const TextStyle(fontSize: 19)),
               )
@@ -123,14 +126,14 @@ class SimpleTodayScreen extends StatelessWidget {
                 _SimpleCard(vendor: v),
                 const SizedBox(height: 12),
               ],
-
               if (s.voiceIn) ...[
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong,
+                      backgroundColor: AppColors.success,
+                      foregroundColor: AppColors.onStrong,
                       minimumSize: const Size.fromHeight(64)),
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const VoiceScreen())),
+                  onPressed: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => const VoiceScreen())),
                   icon: const Icon(Icons.mic, size: 30),
                   label: Text(l('speakToTell'), style: const TextStyle(fontSize: 20)),
                 ),
@@ -160,7 +163,8 @@ String _summary(AppState s) {
   for (final v in s.activeVendors) {
     if (v.kind != VendorKind.delivery && v.kind != VendorKind.staff) continue;
     final st = todayStatus(v, s.entryFor(v, today), today);
-    parts.add('${v.displayName(s.lang)} ${l(st == DayStatus.came ? 'came' : (v.kind == VendorKind.staff ? 'absent' : 'skip'))}');
+    parts.add(
+        '${v.displayName(s.lang)} ${l(st == DayStatus.came ? 'came' : (v.kind == VendorKind.staff ? 'absent' : 'skip'))}');
   }
   return parts.join('. ');
 }
@@ -192,8 +196,8 @@ class _SimpleCard extends StatelessWidget {
       action = FilledButton(
         style: FilledButton.styleFrom(minimumSize: const Size(120, 60)),
         // Straight to the price, big and alone (not the whole form).
-        onPressed: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => QuickSetupScreen(vendorId: v.id!))),
+        onPressed: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => QuickSetupScreen(vendorId: v.id!))),
         child: Text(l('tellRate'), style: const TextStyle(fontSize: 17)),
       );
     }
@@ -226,13 +230,11 @@ class _SimpleCard extends StatelessWidget {
             ? (to == DayStatus.came ? '' : l('noCutLeave'))
             : l(diff > 0 ? 'totalUp' : 'totalDown').replaceAll('{x}', rupees(diff.abs()));
         final who = v.whoIn(s.lang);
-        final what = l(to == DayStatus.came
-            ? 'came'
-            : (v.kind == VendorKind.staff ? 'absent' : 'skip'));
+        final what =
+            l(to == DayStatus.came ? 'came' : (v.kind == VendorKind.staff ? 'absent' : 'skip'));
         s.say('$who $what. $change');
         if (!context.mounted) return;
-        showSaved(context, s.lang, text: change.isEmpty ? null : '✓ $change',
-            onUndo: () {
+        showSaved(context, s.lang, text: change.isEmpty ? null : '✓ $change', onUndo: () {
           if (before == null) {
             s.clearDay(v, today);
           } else {
@@ -263,8 +265,8 @@ class _SimpleCard extends StatelessWidget {
             if (off)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text(l('notTheirDay'),
-                    style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                child:
+                    Text(l('notTheirDay'), style: TextStyle(fontSize: 15, color: AppColors.muted)),
               ),
             Row(
               children: [
@@ -293,8 +295,7 @@ class _SimpleCard extends StatelessWidget {
                     await s.setDay(v, today, DayStatus.came, qty: q - step);
                   }),
                   Expanded(
-                    child: Text(
-                        '${qtyLabel(entry?.qty ?? v.defaultQty)} ${v.unitText(s.lang)}',
+                    child: Text('${qtyLabel(entry?.qty ?? v.defaultQty)} ${v.unitText(s.lang)}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                   ),
@@ -314,48 +315,48 @@ class _SimpleCard extends StatelessWidget {
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!))),
+        onTap: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!))),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-          Row(
-            children: [
-              KindIcon(v.kind, size: 56, preset: v.presetKey, color: helperColor(v.id)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(v.displayName(s.lang),
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                    if (v.person.isNotEmpty)
-                      Text(v.personIn(s.lang),
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-                    Text(sub, style: TextStyle(fontSize: 15, color: AppColors.muted)),
-                  ],
-                ),
+              Row(
+                children: [
+                  KindIcon(v.kind, size: 56, preset: v.presetKey, color: helperColor(v.id)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(v.displayName(s.lang),
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                        if (v.person.isNotEmpty)
+                          Text(v.personIn(s.lang),
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                        Text(sub, style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                      ],
+                    ),
+                  ),
+                  // Today's price at the top right, same place as the Full version.
+                  if (!noPrice && (v.kind == VendorKind.delivery || v.kind == VendorKind.staff))
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(rupees(s.todayAmount(v)),
+                            style: const TextStyle(
+                                fontFamily: amountFont, fontSize: 22, fontWeight: FontWeight.w700)),
+                        Text(l('today'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                      ],
+                    ),
+                  if (action != null) ...[const SizedBox(width: 10), action],
+                ],
               ),
-              // Today's price at the top right, same place as the Full version.
-              if (!noPrice && (v.kind == VendorKind.delivery || v.kind == VendorKind.staff))
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(rupees(s.todayAmount(v)),
-                        style: const TextStyle(
-                            fontFamily: amountFont, fontSize: 22, fontWeight: FontWeight.w700)),
-                    Text(l('today'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                  ],
-                ),
-              if (action != null) ...[const SizedBox(width: 10), action],
-            ],
-          ),
-          if (twoButtons != null) twoButtons,
-          if (!noPrice && v.kind == VendorKind.dhobi)
-            Padding(padding: const EdgeInsets.only(top: 12), child: DhobiButtons(vendor: v)),
-          if (noPrice) NotNeededButton(vendor: v, big: true),
+              if (twoButtons != null) twoButtons,
+              if (!noPrice && v.kind == VendorKind.dhobi)
+                Padding(padding: const EdgeInsets.only(top: 12), child: DhobiButtons(vendor: v)),
+              if (noPrice) NotNeededButton(vendor: v, big: true),
             ],
           ),
         ),
@@ -370,8 +371,7 @@ class _SimpleCard extends StatelessWidget {
           tooltip: label,
           iconSize: 28,
           style: IconButton.styleFrom(
-              backgroundColor: AppColors.card,
-              side: BorderSide(color: AppColors.border, width: 2)),
+              backgroundColor: AppColors.card, side: BorderSide(color: AppColors.border, width: 2)),
           onPressed: onTap,
           icon: Icon(icon),
         ),

@@ -129,10 +129,11 @@ void main() {
     await s.saveTodo(Todo(title: 'Book gas', date: '2026-12-02'));
     final dec = s.eventsIn(DateTime(2026, 12));
     expect(dec[1]!.map((e) => e.kind), contains('pay'));
-    expect(dec[28]!.single.kind, 'bill');
+    expect(dec[28]!.single.kind, 'billLater'); // November's is still unpaid: this one is next
     expect(dec[5]!.single.title, 'Gas'); // every 10 days: 5, 15, 25
-    expect(dec[15]!.map((e) => e.kind), containsAll(['bill', 'service']));
-    expect(dec[25]!.first.kind, 'bill');
+    expect(dec[15]!.map((e) => e.kind), containsAll(['billLater', 'service']));
+    expect(dec[25]!.first.kind, 'billLater');
+    expect(dec[5]!.single.kind, 'bill'); // the gas refill due now
     expect(dec[2]!.single.title, 'Book gas');
   });
 }

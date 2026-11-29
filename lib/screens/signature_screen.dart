@@ -25,7 +25,8 @@ Future<File?> existingSignature(int paymentId) async {
 /// "Sign here": the helper signs with a finger to confirm they got the
 /// cash. Pops true when saved.
 class SignatureScreen extends StatefulWidget {
-  const SignatureScreen({super.key, required this.paymentId, required this.who, required this.amount});
+  const SignatureScreen(
+      {super.key, required this.paymentId, required this.who, required this.amount});
   final int paymentId;
   final String who;
   final String amount;
@@ -66,9 +67,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
       if (s.length == 1) p.lineTo(s[0].dx + 0.1, s[0].dy);
       c.drawPath(p, pen);
     }
-    final img = await rec
-        .endRecording()
-        .toImage((box.width * k).round(), (box.height * k).round());
+    final img = await rec.endRecording().toImage((box.width * k).round(), (box.height * k).round());
     final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
     final f = await signatureFile(widget.paymentId);
     await f.writeAsBytes(bytes!.buffer.asUint8List(), flush: true);
@@ -130,7 +129,9 @@ class _SignatureScreenState extends State<SignatureScreen> {
                 Expanded(
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(56)),
+                        backgroundColor: AppColors.success,
+                        foregroundColor: AppColors.onStrong,
+                        minimumSize: const Size.fromHeight(56)),
                     onPressed: _strokes.isEmpty ? null : _save,
                     child: Text(l('save'), style: const TextStyle(fontSize: 18)),
                   ),

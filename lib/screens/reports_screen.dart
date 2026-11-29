@@ -32,10 +32,21 @@ class _Part {
 }
 
 const _expenseColors = [
-  Color(0xFF16A085), Color(0xFFD35400), Color(0xFFC0392B), Color(0xFF2F6DB5),
-  Color(0xFF8E44AD), Color(0xFFB7950B), Color(0xFF1ABC9C), Color(0xFF5D6D7E),
-  Color(0xFFE67E22), Color(0xFFAD1457), Color(0xFF6D4C41), Color(0xFF283593),
-  Color(0xFF00838F), Color(0xFF558B2F), Color(0xFF7F8C8D),
+  Color(0xFF16A085),
+  Color(0xFFD35400),
+  Color(0xFFC0392B),
+  Color(0xFF2F6DB5),
+  Color(0xFF8E44AD),
+  Color(0xFFB7950B),
+  Color(0xFF1ABC9C),
+  Color(0xFF5D6D7E),
+  Color(0xFFE67E22),
+  Color(0xFFAD1457),
+  Color(0xFF6D4C41),
+  Color(0xFF283593),
+  Color(0xFF00838F),
+  Color(0xFF558B2F),
+  Color(0xFF7F8C8D),
 ];
 
 List<_Part> _partsFor(AppState s, DateTime month) {
@@ -44,8 +55,9 @@ List<_Part> _partsFor(AppState s, DateTime month) {
     final v = s.vendors[i];
     final a = s.billFor(v, s.periodMonthInView(v, month)).gross;
     if (a > 0) {
-      parts.add(_Part('v${v.id}', v.fullName(s.lang), workPicture(v.presetKey, v.kind),
-          helperColor(v.id), a, vendor: v));
+      parts.add(_Part(
+          'v${v.id}', v.fullName(s.lang), workPicture(v.presetKey, v.kind), helperColor(v.id), a,
+          vendor: v));
     }
   }
   final groc = grocerySpend(s.groceries.where((g) => !g.isVeg).toList(), month);
@@ -57,8 +69,8 @@ List<_Part> _partsFor(AppState s, DateTime month) {
     final c = expenseCats[i];
     final a = spent[c.key] ?? 0;
     if (a > 0) {
-      parts.add(_Part('e_${c.key}', c.name(s.lang), c.emoji,
-          _expenseColors[i % _expenseColors.length], a));
+      parts.add(_Part(
+          'e_${c.key}', c.name(s.lang), c.emoji, _expenseColors[i % _expenseColors.length], a));
     }
   }
   return parts;
@@ -96,7 +108,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final stacks = [for (final m in months) s.isMonthLoaded(m) ? _partsFor(s, m) : <_Part>[]];
     final totals = [for (final p in stacks) p.fold(0.0, (a, b) => a + b.amount)];
     final maxSpend = totals.fold(0.0, (a, b) => b > a ? b : a);
-    final finished = [for (var i = 0; i < 5; i++) if (totals[i] > 0) totals[i]];
+    final finished = [
+      for (var i = 0; i < 5; i++)
+        if (totals[i] > 0) totals[i]
+    ];
     final avg = finished.isEmpty ? 0.0 : finished.reduce((a, b) => a + b) / finished.length;
     double yearTotal = 0;
     for (var m = 1; m <= now.month; m++) {
@@ -176,8 +191,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Text(l('noData'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.muted)),
+                            textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                       )
                     else
                       Semantics(
@@ -216,7 +230,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   style: const TextStyle(fontSize: 14))),
                           Text(rupees(roundRupees(yearTotal)),
                               style: const TextStyle(
-                                  fontFamily: amountFont, fontSize: 16, fontWeight: FontWeight.w700)),
+                                  fontFamily: amountFont,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700)),
                         ],
                       ),
                     ],
@@ -237,8 +253,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       children: [
                         IconButton(
                           tooltip: l('previous'),
-                          onPressed: () => setState(
-                              () => _month = DateTime(_month.year, _month.month - 1)),
+                          onPressed: () =>
+                              setState(() => _month = DateTime(_month.year, _month.month - 1)),
                           icon: const Icon(Icons.chevron_left),
                         ),
                         Expanded(
@@ -250,8 +266,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           tooltip: l('next'),
                           onPressed: isCurrent
                               ? null
-                              : () => setState(
-                                  () => _month = DateTime(_month.year, _month.month + 1)),
+                              : () =>
+                                  setState(() => _month = DateTime(_month.year, _month.month + 1)),
                           icon: const Icon(Icons.chevron_right),
                         ),
                       ],
@@ -266,8 +282,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Text(l('noData'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.muted)),
+                            textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                       )
                     else ...[
                       Center(
@@ -388,9 +403,8 @@ class _MonthTable extends StatelessWidget {
           b.paidDaily;
       final left = b.due + s.previousBalanceFor(v, pm);
       final days = switch (v.kind) {
-        VendorKind.staff => b.daysWorked == 1
-            ? l('oneDay')
-            : l('nDays').replaceAll('{n}', qtyText(b.daysWorked)),
+        VendorKind.staff =>
+          b.daysWorked == 1 ? l('oneDay') : l('nDays').replaceAll('{n}', qtyText(b.daysWorked)),
         // No unit typed (water cans): "24 💧" rather than a bare number.
         VendorKind.delivery => v.unitText(s.lang).trim().isEmpty
             ? '${qtyText(b.units)} ${p.pic}'
@@ -409,8 +423,7 @@ class _MonthTable extends StatelessWidget {
               width: 4,
               height: 44,
               margin: const EdgeInsets.only(right: 10),
-              decoration:
-                  BoxDecoration(color: p.color, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(color: p.color, borderRadius: BorderRadius.circular(2)),
             ),
             Text(p.pic, style: const TextStyle(fontSize: 24)),
             const SizedBox(width: 10),

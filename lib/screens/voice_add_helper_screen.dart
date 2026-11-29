@@ -59,7 +59,10 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
   }
 
   void _go(int step) {
-    setState(() { _step = step; _hint = ''; });
+    setState(() {
+      _step = step;
+      _hint = '';
+    });
     _ask();
   }
 
@@ -69,7 +72,10 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
       return;
     }
     if (!await ensureMicConsent(context, s)) return;
-    setState(() { _listening = true; _hint = ''; });
+    setState(() {
+      _listening = true;
+      _hint = '';
+    });
     final r = await Voice.listen(s.lang, onPartial: (p) {
       if (mounted && _step == 1) setState(() => _name.text = p);
     });
@@ -77,7 +83,8 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
     setState(() => _listening = false);
     String l(String k) => tr(s.lang, k);
     if (r.error != ListenError.none) {
-      setState(() => _hint = l(r.error == ListenError.unavailable ? 'micUnavailable' : 'micNothing'));
+      setState(
+          () => _hint = l(r.error == ListenError.unavailable ? 'micUnavailable' : 'micNothing'));
       return;
     }
     switch (_step) {
@@ -114,7 +121,13 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
       rate: kind == VendorKind.staff ? 0 : price,
       salary: kind == VendorKind.staff ? price : 0,
       defaultQty: 1,
-      unit: kind == VendorKind.dhobi ? 'pc' : (preset == 'milk' ? 'L' : preset == 'water' ? 'can' : ''),
+      unit: kind == VendorKind.dhobi
+          ? 'pc'
+          : (preset == 'milk'
+              ? 'L'
+              : preset == 'water'
+                  ? 'can'
+                  : ''),
       startDate: ymd(DateTime(now.year, now.month, 1)),
     ));
     String l(String k) => tr(s.lang, k);
@@ -138,8 +151,7 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
         if (_hint.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(_hint,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, color: AppColors.warn)),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: AppColors.warn)),
         ],
         const SizedBox(height: 18),
       ],
@@ -155,8 +167,8 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
             // Grey, light hint so it never looks like an answer already filled in.
             decoration: InputDecoration(
               hintText: l('vaNameHint'),
-              hintStyle: TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.w400, color: AppColors.muted),
+              hintStyle:
+                  TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: AppColors.muted),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -188,8 +200,8 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
           TextField(
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(
-                fontFamily: amountFont, fontSize: 34, fontWeight: FontWeight.w700),
+            style:
+                const TextStyle(fontFamily: amountFont, fontSize: 34, fontWeight: FontWeight.w700),
             decoration: const InputDecoration(prefixText: '₹ '),
             onChanged: (_) => setState(() {}),
           ),
@@ -197,8 +209,7 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
             onPressed: () => _go(4),
-            child: Text(
-                (parseAmount(_price.text.trim()) ?? 0) > 0 ? l('next') : l('vaLater'),
+            child: Text((parseAmount(_price.text.trim()) ?? 0) > 0 ? l('next') : l('vaLater'),
                 style: const TextStyle(fontSize: 20)),
           ),
         ];
@@ -220,21 +231,19 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
                 const SizedBox(height: 4),
                 Text(l('kind_${_kind!.name}'), style: const TextStyle(fontSize: 18)),
                 const SizedBox(height: 4),
-                Text(
-                    price > 0
-                        ? '${l('word_${_kind!.name}')}: ${rupees(price)}'
-                        : l('noRateYet'),
+                Text(price > 0 ? '${l('word_${_kind!.name}')}: ${rupees(price)}' : l('noRateYet'),
                     style: const TextStyle(fontSize: 18)),
                 const SizedBox(height: 4),
-                Text(l('vaFromFirst'),
-                    style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                Text(l('vaFromFirst'), style: TextStyle(fontSize: 15, color: AppColors.muted)),
               ],
             ),
           ),
           const SizedBox(height: 20),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(64)),
+                backgroundColor: AppColors.success,
+                foregroundColor: AppColors.onStrong,
+                minimumSize: const Size.fromHeight(64)),
             onPressed: () => _save(s),
             child: Text(l('yesSave'), style: const TextStyle(fontSize: 20)),
           ),

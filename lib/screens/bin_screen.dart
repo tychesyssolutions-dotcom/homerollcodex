@@ -77,8 +77,7 @@ class BinScreen extends StatelessWidget {
                                     Text(
                                         l('binDaysLeft')
                                             .replaceAll('{d}', shortDate(s.lang, items[i].at))
-                                            .replaceAll(
-                                                '{n}',
+                                            .replaceAll('{n}',
                                                 '${(AppState.binDays - DateTime(today.year, today.month, today.day).difference(DateTime(items[i].at.year, items[i].at.month, items[i].at.day)).inDays).clamp(0, AppState.binDays)}'),
                                         style: TextStyle(fontSize: 13, color: AppColors.muted)),
                                   ],
@@ -89,8 +88,9 @@ class BinScreen extends StatelessWidget {
                                 onPressed: () async {
                                   final messenger = ScaffoldMessenger.of(context);
                                   await s.restoreFromBin(items[i].id);
-                                  messenger.showSnackBar(
-                                      SnackBar(content: Text(l('binRestored'))));
+                                  messenger
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(SnackBar(content: Text(l('binRestored'))));
                                 },
                                 child: Text(l('binBring'),
                                     style: const TextStyle(fontWeight: FontWeight.w700)),

@@ -48,7 +48,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
           icon: const Icon(Icons.call),
         );
 
-    Widget row(String emoji, String name, String sub, String phone, {VoidCallback? onTap}) => InkWell(
+    Widget row(String emoji, String name, String sub, String phone, {VoidCallback? onTap}) =>
+        InkWell(
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -85,8 +86,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
             onTap: () => editContact(context, c)),
       for (final v in helpers)
         row(workPicture(v.presetKey, v.kind), v.fullName(s.lang), l('fromHelpers'), v.phone,
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!)))),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!)))),
     ];
 
     return Scaffold(
@@ -102,7 +103,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   minimumSize: const Size(0, 42),
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 14)),
-              onPressed: () => editContact(context, null, group: _group == 'all' ? 'repairs' : _group),
+              onPressed: () =>
+                  editContact(context, null, group: _group == 'all' ? 'repairs' : _group),
               icon: const Icon(Icons.add),
               label: Text(l('add')),
             ),
@@ -158,9 +160,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
             children: [
               for (final g in ['all', ...contactGroups])
                 ChoiceChip(
-                  label: Text(g == 'all'
-                      ? l('cgAll')
-                      : '${contactGroupEmoji[g]} ${l('cg_$g')}'),
+                  label: Text(g == 'all' ? l('cgAll') : '${contactGroupEmoji[g]} ${l('cg_$g')}'),
                   selected: _group == g,
                   showCheckmark: false,
                   onSelected: (_) => setState(() => _group = g),
@@ -273,8 +273,8 @@ class _ContactSheetState extends State<_ContactSheet> {
                 TextField(
                   controller: _role,
                   maxLength: 30,
-                  decoration: InputDecoration(
-                      labelText: l('contactRole'), hintText: l('contactRoleHint')),
+                  decoration:
+                      InputDecoration(labelText: l('contactRole'), hintText: l('contactRoleHint')),
                 ),
                 TextField(
                   controller: _phone,
@@ -308,12 +308,15 @@ class _ContactSheetState extends State<_ContactSheet> {
                       final messenger = ScaffoldMessenger.of(context);
                       Navigator.pop(context);
                       final binId = await s.deleteContact(c);
-                      messenger.showSnackBar(SnackBar(
-                        content: Text(l('movedToBin')),
-                        persist: false,
-                        action: SnackBarAction(
-                            label: l('undo'), onPressed: () => s.restoreFromBin(binId)),
-                      ));
+                      messenger
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(SnackBar(
+                          content: Text(l('movedToBin')),
+          duration: const Duration(seconds: 8), // time to notice and undo
+                          persist: false,
+                          action: SnackBarAction(
+                              label: l('undo'), onPressed: () => s.restoreFromBin(binId)),
+                        ));
                     },
                     icon: Icon(Icons.delete_outline, color: AppColors.warn),
                     label: Text(l('delete'), style: TextStyle(color: AppColors.warn)),

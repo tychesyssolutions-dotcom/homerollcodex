@@ -224,6 +224,14 @@ const Map<String, Map<String, String>> _t = {
   'expBillsDue': {'en': "Bills due soon", 'te': "త్వరలో కట్టాల్సిన బిల్లులు", 'hi': "जल्दी भरने वाले बिल"},
   'expPaid': {'en': "Paid", 'te': "కట్టాను", 'hi': "भर दिया"},
   'expPaidBig': {'en': "Paid it", 'te': "కట్టేశాను", 'hi': "भर दिया"},
+  'dupBillQ': {'en': "Already paid?", 'te': "ఇది ఇప్పటికే కట్టారా?", 'hi': "पहले ही भर दिया?"},
+  'dupBillNote': {
+    'en': "{x} was marked paid on {d} from your monthly bills. Add it again?",
+    'te': "{d}న నెలవారీ బిల్లుల్లో {x} కట్టినట్టు రాశారు. మళ్ళీ కలపాలా?",
+    'hi': "{d} को महीने के बिलों में {x} भरा हुआ लिखा है। फिर से जोड़ें?"
+  },
+  'dupAddAgain': {'en': "Add again", 'te': "మళ్ళీ కలపండి", 'hi': "फिर से जोड़ें"},
+  'dupNo': {'en': "No, it's the same", 'te': "వద్దు, అదే", 'hi': "नहीं, वही है"},
   'expBillPaid': {'en': "Paid {x}. Written in expenses.", 'te': "{x} కట్టారు. ఖర్చుల్లో రాశాం.", 'hi': "{x} भर दिए। खर्चों में लिख लिया।"},
   'expDueIn': {'en': "Due in {n} days", 'te': "ఇంకా {n} రోజుల్లో కట్టాలి", 'hi': "{n} दिन में भरना है"},
   'expDueToday': {'en': "Due today", 'te': "ఈరోజే కట్టాలి", 'hi': "आज भरना है"},
@@ -777,6 +785,7 @@ const Map<String, Map<String, String>> _t = {
   'addTodoThisDay': {'en': "Add a to-do on this day", 'te': "ఈ రోజుకి ఒక పని యాడ్ చేయండి", 'hi': "इस दिन के लिए काम जोड़ें"},
   'remindHeard': {'en': "I'll remind you: {t} · {d}", 'te': "గుర్తు చేస్తాను: {t} · {d}", 'hi': "याद दिलाऊँगा: {t} · {d}"},
   'voiceEx7': {'en': "Remind me to pay rent on the 5th", 'te': "రేపు గ్యాస్ బుక్ చేయాలని గుర్తు చెయ్యి", 'hi': "कल गैस बुक करना याद दिलाना"},
+  'paidWord': {'en': "paid", 'te': "కట్టారు", 'hi': "भर दिया"},
   'nDays': {'en': "{n} days", 'te': "{n} రోజులు", 'hi': "{n} दिन"},
   'fromTo': {'en': "{a} to {b}", 'te': "{a} నుంచి {b} వరకు", 'hi': "{a} से {b} तक"},
   'daysWho': {'en': "{when}: for whom?", 'te': "{when}: ఎవరి కోసం?", 'hi': "{when}: किसके लिए?"},

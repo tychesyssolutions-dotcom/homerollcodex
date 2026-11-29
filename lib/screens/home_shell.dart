@@ -155,8 +155,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(26),
-              child: MediaQuery.removePadding(
-                  context: context, removeBottom: true, child: bar),
+              child: MediaQuery.removePadding(context: context, removeBottom: true, child: bar),
             ),
           ),
         ),

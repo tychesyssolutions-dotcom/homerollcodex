@@ -63,15 +63,19 @@ class BudgetsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                    '${monthNames[s.lang]![t.month - 1]} · ${l('wholeMonth')}'.toUpperCase(),
+                Text('${monthNames[s.lang]![t.month - 1]} · ${l('wholeMonth')}'.toUpperCase(),
                     style: TextStyle(
-                        color: AppColors.gold, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+                        color: AppColors.gold,
+                        fontSize: 12,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text(
-                    monthly > 0 ? '${rupees(total)}  /  ${rupees(monthly)}' : rupees(total),
+                Text(monthly > 0 ? '${rupees(total)}  /  ${rupees(monthly)}' : rupees(total),
                     style: const TextStyle(
-                        fontFamily: amountFont, fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
+                        fontFamily: amountFont,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white)),
                 if (monthly <= 0)
                   Text(l('monthBudgetHint'),
                       style: const TextStyle(fontSize: 13, color: Color(0xFFFFF8EF))),
@@ -108,7 +112,8 @@ class BudgetsScreen extends StatelessWidget {
                               Row(children: [
                                 Expanded(
                                     child: Text(s.budgetName(e.key),
-                                        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700))),
+                                        style: const TextStyle(
+                                            fontSize: 15.5, fontWeight: FontWeight.w700))),
                                 Text('${rupees(spent)} / ${rupees(e.value)}',
                                     style: TextStyle(
                                         fontFamily: amountFont,
@@ -128,7 +133,8 @@ class BudgetsScreen extends StatelessWidget {
                               const SizedBox(height: 4),
                               Text(
                                   spent > e.value
-                                      ? l('budgetOverBy').replaceAll('{x}', rupees(roundRupees(spent - e.value)))
+                                      ? l('budgetOverBy')
+                                          .replaceAll('{x}', rupees(roundRupees(spent - e.value)))
                                       : l('budgetUsed')
                                           .replaceAll('{p}', '${(used * 100).floor()}')
                                           .replaceAll('{x}', rupees(roundRupees(e.value - spent))),
@@ -211,7 +217,8 @@ class _BudgetSheetState extends State<_BudgetSheet> {
                   ),
               ])
             else
-              Text(s.budgetName(_key!), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              Text(s.budgetName(_key!),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             if (_key != null) ...[
               const SizedBox(height: 12),
               AmountBox(

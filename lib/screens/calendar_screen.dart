@@ -66,7 +66,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final ahead = m.isAfter(DateTime(now.year, now.month));
     setState(() {
       _month = m;
-      _selected = isCurrent ? now.day : ahead ? 1 : daysInMonth(m.year, m.month);
+      _selected = isCurrent
+          ? now.day
+          : ahead
+              ? 1
+              : daysInMonth(m.year, m.month);
     });
   }
 
@@ -74,8 +78,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _selectBar(BuildContext context, AppState s) => OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
             backgroundColor: AppColors.card, minimumSize: const Size.fromHeight(56)),
-        onPressed: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const DaysFlowScreen())),
+        onPressed: () =>
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const DaysFlowScreen())),
         icon: const Icon(Icons.date_range_outlined),
         label: Text(tr(s.lang, 'severalDaysBtn')),
       );
@@ -161,12 +165,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   child: Column(
                     children: [
                       Text('${monthNames[s.lang]![_month.month - 1]} ${_month.year}',
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w600)),
-                      Text(
-                          '${rupees(s.money(monthTotal))}${isCurrent ? ' ${l('soFar')}' : ''}',
-                          style: TextStyle(
-                              fontSize: 14, color: AppColors.muted)),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                      Text('${rupees(s.money(monthTotal))}${isCurrent ? ' ${l('soFar')}' : ''}',
+                          style: TextStyle(fontSize: 14, color: AppColors.muted)),
                     ],
                   ),
                 ),
@@ -190,8 +191,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.clip,
-                                style: TextStyle(
-                                    fontSize: 12, color: AppColors.muted)),
+                                style: TextStyle(fontSize: 12, color: AppColors.muted)),
                           ),
                       ],
                     ),
@@ -218,8 +218,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               _Dot(kindStyle(k).color, 8),
                               const SizedBox(width: 4),
                               Text(_kindName(s.lang, k),
-                                  style: TextStyle(
-                                      fontSize: 12, color: AppColors.muted)),
+                                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
                             ],
                           ),
                       ],
@@ -232,14 +231,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
             _selectBar(context, s),
             const SizedBox(height: 10),
             if (!_selecting)
-            _DayPanel(
-              date: DateTime(_month.year, _month.month, _selected),
-              future: DateTime(_month.year, _month.month, _selected)
-                  .isAfter(DateTime(now.year, now.month, now.day)),
-              perVendor: perVendor,
-              total: dayTotal[_selected] ?? 0,
-              events: events[_selected] ?? const [],
-            ),
+              _DayPanel(
+                date: DateTime(_month.year, _month.month, _selected),
+                future: DateTime(_month.year, _month.month, _selected)
+                    .isAfter(DateTime(now.year, now.month, now.day)),
+                perVendor: perVendor,
+                total: dayTotal[_selected] ?? 0,
+                events: events[_selected] ?? const [],
+              ),
           ],
         ),
       ),
@@ -268,9 +267,7 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle));
+      width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
 }
 
 class _DayCell extends StatelessWidget {
@@ -306,10 +303,10 @@ class _DayCell extends StatelessWidget {
         color: inRange
             ? AppColors.primary
             : selected
-            ? AppColors.primarySoft
-            : today
-                ? AppColors.cream
-                : Colors.transparent,
+                ? AppColors.primarySoft
+                : today
+                    ? AppColors.cream
+                    : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
@@ -329,44 +326,42 @@ class _DayCell extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('$day',
-                  style: TextStyle(
-                      fontFamily: amountFont,
-                      fontSize: 14,
-                      height: 1.2,
-                      color: inRange ? Colors.white : AppColors.ink,
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              SizedBox(
-                height: 6,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final c in dots)
-                      Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 1),
-                          child: _Dot(c, 6)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                    amount == null || future ? '' : _compact(amount!),
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('$day',
                     style: TextStyle(
                         fontFamily: amountFont,
-                        fontSize: 10,
+                        fontSize: 14,
                         height: 1.2,
-                        color: inRange ? Colors.white : AppColors.muted)),
-              ),
-              if (marks.isNotEmpty)
-                Text(marks, style: const TextStyle(fontSize: 10, height: 1.2)),
-            ],
-          ),
+                        color: inRange ? Colors.white : AppColors.ink,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                SizedBox(
+                  height: 6,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final c in dots)
+                        Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 1), child: _Dot(c, 6)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(amount == null || future ? '' : _compact(amount!),
+                      style: TextStyle(
+                          fontFamily: amountFont,
+                          fontSize: 10,
+                          height: 1.2,
+                          color: inRange ? Colors.white : AppColors.muted)),
+                ),
+                if (marks.isNotEmpty)
+                  Text(marks, style: const TextStyle(fontSize: 10, height: 1.2)),
+              ],
+            ),
           ),
         ),
       ),
@@ -424,8 +419,7 @@ class _DayPanel extends StatelessWidget {
                 Expanded(
                   child: Text(
                       '${date.day} ${monthNames[s.lang]![date.month - 1]}, ${weekdayNames[s.lang]![date.weekday - 1]}',
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 ),
                 if (!future)
                   Text(rupees(s.money(total)),
@@ -443,20 +437,17 @@ class _DayPanel extends StatelessWidget {
             if (future)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(l('futureDay'),
-                    style: TextStyle(color: AppColors.muted)),
+                child: Text(l('futureDay'), style: TextStyle(color: AppColors.muted)),
               )
             else if (rows.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(l('nothingThisDay'),
-                    style: TextStyle(color: AppColors.muted)),
+                child: Text(l('nothingThisDay'), style: TextStyle(color: AppColors.muted)),
               )
             else ...[
               ...rows,
               const SizedBox(height: 4),
-              Text(l('tapToEdit'),
-                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              Text(l('tapToEdit'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ],
             Align(
               alignment: Alignment.centerLeft,
@@ -479,13 +470,22 @@ class _DayPanel extends StatelessWidget {
       final RecurringBill b when e.kind == 'bill' => (l('expPaid'), () => payBillFlow(context, b)),
       final Vendor v when e.kind == 'pay' => (
           l('attnPayBtn'),
-          () => Navigator.push(context, MaterialPageRoute(builder: (_) => PayScreen(vendorId: v.id!)))
+          () =>
+              Navigator.push(context, MaterialPageRoute(builder: (_) => PayScreen(vendorId: v.id!)))
         ),
-      final Appliance a when e.kind == 'service' => (l('doneBtn'), () => logServiceFlow(context, a, isService: true)),
-      final Appliance a => (l('open'),
-          () => Navigator.push(context, MaterialPageRoute(builder: (_) => ApplianceScreen(id: a.id!)))),
-      final HomeDoc d => (l('open'),
-          () => Navigator.push(context, MaterialPageRoute(builder: (_) => DocForm(edit: d)))),
+      final Appliance a when e.kind == 'service' => (
+          l('doneBtn'),
+          () => logServiceFlow(context, a, isService: true)
+        ),
+      final Appliance a => (
+          l('open'),
+          () =>
+              Navigator.push(context, MaterialPageRoute(builder: (_) => ApplianceScreen(id: a.id!)))
+        ),
+      final HomeDoc d => (
+          l('open'),
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) => DocForm(edit: d)))
+        ),
       final Todo t => (l('doneBtn'), () => completeTodoFlow(context, t)),
       _ => (null, null),
     };
@@ -531,15 +531,16 @@ class _DayPanel extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              Opacity(opacity: 0.5, child: KindIcon(v.kind, size: 36, preset: v.presetKey, color: helperColor(v.id))),
+              Opacity(
+                  opacity: 0.5,
+                  child: KindIcon(v.kind, size: 36, preset: v.presetKey, color: helperColor(v.id))),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(v.displayName(s.lang),
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w600)),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                     Text(tr(s.lang, 'notTrackedYet'),
                         style: TextStyle(fontSize: 13, color: AppColors.muted)),
                   ],
@@ -556,9 +557,7 @@ class _DayPanel extends StatelessWidget {
     String what;
     switch (v.kind) {
       case VendorKind.delivery:
-        what = it.status == DayStatus.came
-            ? '${qtyText(it.qty)} ${v.unitText(lang)}'
-            : l('skip');
+        what = it.status == DayStatus.came ? '${qtyText(it.qty)} ${v.unitText(lang)}' : l('skip');
         break;
       case VendorKind.staff:
         what = l(switch (it.status) {
@@ -587,9 +586,7 @@ class _DayPanel extends StatelessWidget {
       onTap: editable
           ? () => editDay(context, context.read<AppState>(), v, date)
           : () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => VendorDetailScreen(vendorId: v.id!))),
+              context, MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!))),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
@@ -601,20 +598,16 @@ class _DayPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(v.displayName(lang),
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   Text(what,
                       style: TextStyle(
-                          fontSize: 13,
-                          color: it.unusual ? AppColors.warnText : AppColors.muted)),
+                          fontSize: 13, color: it.unusual ? AppColors.warnText : AppColors.muted)),
                 ],
               ),
             ),
             Text(rupees(context.read<AppState>().money(it.amount)),
                 style: const TextStyle(
-                    fontFamily: amountFont,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600)),
+                    fontFamily: amountFont, fontSize: 15, fontWeight: FontWeight.w600)),
             Icon(editable ? Icons.edit_outlined : Icons.chevron_right,
                 color: AppColors.muted, size: 20),
           ],

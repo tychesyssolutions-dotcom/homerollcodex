@@ -21,8 +21,7 @@ import 'whatif_screen.dart';
 Future<void> showAddSheet(BuildContext context) async {
   final s = context.read<AppState>();
   String l(String k) => tr(s.lang, k);
-  void go(Widget w) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+  void go(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
 
   // "I paid someone": straight to the helper when there is only one.
   Future<void> paid() async {
@@ -66,8 +65,16 @@ Future<void> showAddSheet(BuildContext context) async {
     ('⚡', 'addBillTile', () => go(const AddBillScreen())),
     ('💵', 'addPaidTile', paid),
     ('👥', 'addHelperTile', () => go(const VendorFormScreen())),
-    ('🛒', 'groceries', () => go(GroceryPickScreen(list: GroceryList(date: ymd(s.now()), lines: [])))),
-    ('🥕', 'vegList', () => go(GroceryPickScreen(list: GroceryList(kind: 'veg', date: ymd(s.now()), lines: [])))),
+    (
+      '🛒',
+      'groceries',
+      () => go(GroceryPickScreen(list: GroceryList(date: ymd(s.now()), lines: [])))
+    ),
+    (
+      '🥕',
+      'vegList',
+      () => go(GroceryPickScreen(list: GroceryList(kind: 'veg', date: ymd(s.now()), lines: [])))
+    ),
     ('📅', 'severalDays', () => go(const DaysFlowScreen())),
     ('🎤', 'speakToTell', () => go(const VoiceScreen())),
     ('🧮', 'whatIf', () => go(const WhatIfScreen())),
@@ -86,8 +93,7 @@ Future<void> showAddSheet(BuildContext context) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l('addWhat'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(l('addWhat'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 14),
             GridView.count(
               crossAxisCount: 3,
@@ -95,7 +101,10 @@ Future<void> showAddSheet(BuildContext context) async {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 0.95 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
+              childAspectRatio: 0.95 /
+                  MediaQuery.textScalerOf(context)
+                      .scale(1)
+                      .clamp(1.0, 2.0), // taller with large text
               children: [
                 for (final (emoji, key, onTap) in tiles)
                   Material(

@@ -31,6 +31,7 @@ class VendorFormScreen extends StatefulWidget {
 class _VendorFormScreenState extends State<VendorFormScreen> {
   final _form = GlobalKey<FormState>();
   late VendorKind _kind;
+
   /// Which weekdays they come (Mon = index 0). All true = every day.
   late List<bool> _days;
   late int _billStartDay;
@@ -42,8 +43,8 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
   bool _showKind = false;
 
   /// "Per visit" pay type: a daily delivery whose unit is one visit.
-  bool get _isVisit =>
-      _kind == VendorKind.delivery && _unit.text.trim().toLowerCase() == 'visit';
+  bool get _isVisit => _kind == VendorKind.delivery && _unit.text.trim().toLowerCase() == 'visit';
+
   /// Editing: the work grid stays folded (one line) unless "Change" is
   /// tapped, so the fields people actually edit come first.
   bool _changeWork = false;
@@ -51,13 +52,24 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
   /// "Since when do they come?" New helpers default to the 1st of this
   /// month, so earlier days of the month are counted straight away.
   late DateTime _start;
+
   /// The person's name as shown in each language (corrections kept).
   final _alt = {for (final l in supportedLangs) l: TextEditingController()};
+
   /// Dhobi: price per type of clothing.
   final _itemRate = {
-    for (final t in dhobiItemTypes) if (t != 'other') t: TextEditingController()
+    for (final t in dhobiItemTypes)
+      if (t != 'other') t: TextEditingController()
   };
-  late final TextEditingController _person, _name, _rate, _qty, _unit, _salary, _leaves, _phone, _upi;
+  late final TextEditingController _person,
+      _name,
+      _rate,
+      _qty,
+      _unit,
+      _salary,
+      _leaves,
+      _phone,
+      _upi;
 
   @override
   void initState() {
@@ -93,8 +105,8 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
         _alt[l]!.text = v.personIn(l);
       }
     }
-    _rate = TextEditingController(
-        text: num(v == null || v.kind == VendorKind.staff ? v?.rate : price));
+    _rate =
+        TextEditingController(text: num(v == null || v.kind == VendorKind.staff ? v?.rate : price));
     _qty = TextEditingController(text: v == null ? '1' : qtyText(v.defaultQty));
     _unit = TextEditingController(text: v?.unit ?? '');
     _salary = TextEditingController(
@@ -128,7 +140,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
       if (t.isEmpty) return null;
       final n = parseNum(t);
       if (n == null || n < 0) return l('invalidNumber');
-                if (n > maxAmount) return l('tooBig');
+      if (n > maxAmount) return l('tooBig');
       return null;
     }
 
@@ -156,10 +168,11 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             if (s.voiceIn && widget.vendor == null && widget.copyFrom == null) ...[
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong,
+                    backgroundColor: AppColors.success,
+                    foregroundColor: AppColors.onStrong,
                     minimumSize: const Size.fromHeight(56)),
-                onPressed: () => Navigator.pushReplacement(context,
-                    MaterialPageRoute(builder: (_) => const VoiceAddHelperScreen())),
+                onPressed: () => Navigator.pushReplacement(
+                    context, MaterialPageRoute(builder: (_) => const VoiceAddHelperScreen())),
                 icon: const Icon(Icons.mic),
                 label: Text(l('vaTitle'), style: const TextStyle(fontSize: 18)),
               ),
@@ -175,8 +188,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                         style: const TextStyle(fontSize: 30)),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                          _work!.isEmpty ? _name.text : tr(s.lang, _work!),
+                      child: Text(_work!.isEmpty ? _name.text : tr(s.lang, _work!),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     ),
                     TextButton(
@@ -187,21 +199,22 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 ),
               )
             else ...[
-            Text(l('workQ'),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 1.05 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
-              children: [
-                for (final k in [...presetKeys, ''])
-                  _workTile(s, k),
-              ],
-            ),
+              Text(l('workQ'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 1.05 /
+                    MediaQuery.textScalerOf(context)
+                        .scale(1)
+                        .clamp(1.0, 2.0), // taller with large text
+                children: [
+                  for (final k in [...presetKeys, '']) _workTile(s, k),
+                ],
+              ),
             ],
             if (_work == '') ...[
               const SizedBox(height: 12),
@@ -213,8 +226,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                   suffixIcon: MicInField(onText: (t) => setState(() => _name.text = t)),
                 ),
                 textCapitalization: TextCapitalization.words,
-                validator: (v) =>
-                    (v ?? '').trim().isEmpty ? l('required') : null,
+                validator: (v) => (v ?? '').trim().isEmpty ? l('required') : null,
               ),
             ],
             const SizedBox(height: 16),
@@ -224,10 +236,11 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
               decoration: InputDecoration(
                 labelText: l('personName'),
                 hintText: l('personHint'),
-                suffixIcon: MicInField(onText: (t) => setState(() {
-                  _person.text = t;
-                  _refreshAlt(force: true);
-                })),
+                suffixIcon: MicInField(
+                    onText: (t) => setState(() {
+                          _person.text = t;
+                          _refreshAlt(force: true);
+                        })),
               ),
               textCapitalization: TextCapitalization.words,
               onChanged: (_) => setState(() => _refreshAlt(force: true)),
@@ -259,9 +272,8 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             // The work sets the pay type (maid = monthly salary). Only
             // "other" work, or a tap on "change", shows the choices.
             if (_work == '' || _showKind || _work == null) ...[
-            Text(l('payType'),
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700, color: AppColors.muted)),
+              Text(l('payType'),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.muted)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -296,7 +308,8 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 child: TextButton.icon(
                   onPressed: () => setState(() => _showKind = true),
                   icon: const Icon(Icons.tune, size: 18),
-                  label: Text('${l('payType')}: ${l(_isVisit ? 'kind_visit' : 'kind_${_kind.name}')} · ${l('change')}'),
+                  label: Text(
+                      '${l('payType')}: ${l(_isVisit ? 'kind_visit' : 'kind_${_kind.name}')} · ${l('change')}'),
                 ),
               ),
             if (_kind == VendorKind.staff || _kind == VendorKind.delivery) ...[
@@ -325,7 +338,10 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                      weekdayNames[s.lang]![i].characters.take(s.lang == 'en' ? 3 : 2).toString(),
+                                      weekdayNames[s.lang]![i]
+                                          .characters
+                                          .take(s.lang == 'en' ? 3 : 2)
+                                          .toString(),
                                       style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           color: _days[i] ? Colors.white : AppColors.ink)),
@@ -353,11 +369,10 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 title: Text(l('sinceWhen')),
                 subtitle: Text(
                     '${_start.day} ${monthNames[s.lang]![_start.month - 1]} ${_start.year}',
-                    style: TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                    style:
+                        TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.ink)),
                 trailing: Text(l('change'),
-                    style: TextStyle(
-                        color: AppColors.primary, fontWeight: FontWeight.w600)),
+                    style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
                 onTap: () => _pickStart(s),
               ),
             ),
@@ -377,31 +392,30 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 const SizedBox(height: 12),
               ],
               if (!_isVisit)
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _qty,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: l('usualQty')),
-                      validator: (v) {
-                        final n = parseNum((v ?? '').trim());
-                        if (n == null || n <= 0) return l('invalidNumber');
-                if (n > maxAmount) return l('tooBig');
-                        return null;
-                      },
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _qty,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(labelText: l('usualQty')),
+                        validator: (v) {
+                          final n = parseNum((v ?? '').trim());
+                          if (n == null || n <= 0) return l('invalidNumber');
+                          if (n > maxAmount) return l('tooBig');
+                          return null;
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _unit,
-                      decoration: InputDecoration(labelText: l('unit')),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _unit,
+                        decoration: InputDecoration(labelText: l('unit')),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
             ],
             if (_kind == VendorKind.staff) ...[
               if (_priceEditable(s)) ...[
@@ -428,21 +442,22 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             ],
             if (_kind == VendorKind.fixed && _priceEditable(s))
               AmountBox(
-                  question: l('askMonthly'),
-                  controller: _rate,
-                  hint: l('amountLater'),
-                  validator: numberValidator,
-                ),
+                question: l('askMonthly'),
+                controller: _rate,
+                hint: l('amountLater'),
+                validator: numberValidator,
+              ),
             if (_kind == VendorKind.dhobi && _priceEditable(s))
               AmountBox(
-                  question: l('askPiece'),
-                  controller: _rate,
-                  hint: l('amountLater'),
-                  validator: numberValidator,
-                ),
+                question: l('askPiece'),
+                controller: _rate,
+                hint: l('amountLater'),
+                validator: numberValidator,
+              ),
             const SizedBox(height: 12),
             if (_kind == VendorKind.dhobi) ...[
-              Text(l('itemPrices'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              Text(l('itemPrices'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(l('itemPricesHint'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
               const SizedBox(height: 8),
@@ -453,7 +468,8 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                     children: [
                       Text(dhobiItemPics[e.key]!, style: const TextStyle(fontSize: 24)),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(l('item_${e.key}'), style: const TextStyle(fontSize: 17))),
+                      Expanded(
+                          child: Text(l('item_${e.key}'), style: const TextStyle(fontSize: 17))),
                       SizedBox(
                         width: 130,
                         child: TextFormField(
@@ -461,7 +477,8 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           textAlign: TextAlign.end,
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                          decoration: InputDecoration(prefixText: '₹ ', isDense: true, hintText: _rate.text),
+                          decoration: InputDecoration(
+                              prefixText: '₹ ', isDense: true, hintText: _rate.text),
                         ),
                       ),
                     ],
@@ -474,11 +491,10 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 leading: Icon(Icons.calendar_month_outlined, color: AppColors.primary),
                 title: Text(l('billStartDay')),
                 subtitle: Text(billPeriodHint(s.lang, _billStartDay),
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
                 trailing: Text(l('change'),
-                    style: TextStyle(
-                        color: AppColors.primary, fontWeight: FontWeight.w600)),
+                    style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
                 onTap: () async {
                   final d = await pickBillDay(context, s.lang, _billStartDay);
                   if (d != null) setState(() => _billStartDay = d);
@@ -503,8 +519,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             TextFormField(
               controller: _upi,
               keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                  labelText: l('upiId'), hintText: 'name@okaxis'),
+              decoration: InputDecoration(labelText: l('upiId'), hintText: 'name@okaxis'),
               validator: (v) {
                 final t = (v ?? '').trim();
                 if (t.isEmpty || isValidUpiId(t)) return null;
@@ -520,7 +535,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(56)),
+              backgroundColor: AppColors.success,
+              foregroundColor: AppColors.onStrong,
+              minimumSize: const Size.fromHeight(56)),
           onPressed: () => _save(s),
           child: Text(l('save'), style: const TextStyle(fontSize: 19)),
         ),
@@ -530,8 +547,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
 
   Future<void> _save(AppState s) async {
     if (_work == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr(s.lang, 'workQ'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, 'workQ'))));
       return;
     }
     if (!_form.currentState!.validate()) return;
@@ -543,8 +559,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
         x.presetKey == _work &&
         x.person.trim().toLowerCase() == _person.text.trim().toLowerCase());
     if (clash) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr(s.lang, 'needPersonName'))));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr(s.lang, 'needPersonName'))));
       return;
     }
     final old = widget.vendor;
@@ -562,12 +579,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 .replaceAll('{old}', '${old.billStartDay}')
                 .replaceAll('{new}', '$_billStartDay')),
             actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(l('cancel'))),
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
               FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(l('changeAnyway'))),
+                  onPressed: () => Navigator.pop(ctx, true), child: Text(l('changeAnyway'))),
             ],
           ),
         );
@@ -599,15 +613,16 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
       defaultQty: _kind == VendorKind.delivery ? d(_qty) : 1,
       unit: _kind == VendorKind.dhobi ? 'pc' : _unit.text.trim(),
       salary: _kind == VendorKind.staff ? (editable ? newPrice : old!.salary) : 0,
-      paidLeaves: _kind == VendorKind.staff
-          ? parseIntAny(_leaves.text.trim()) ?? 0
-          : 0,
+      paidLeaves: _kind == VendorKind.staff ? parseIntAny(_leaves.text.trim()) ?? 0 : 0,
       // The day chips replace the old single weekly off.
       weeklyOff: 0,
-      workDays: (_kind == VendorKind.staff || _kind == VendorKind.delivery) &&
-              !_days.every((d) => d)
-          ? [for (var i = 0; i < 7; i++) if (_days[i]) 1 << i].fold<int>(0, (a, b) => a | b)
-          : 0,
+      workDays:
+          (_kind == VendorKind.staff || _kind == VendorKind.delivery) && !_days.every((d) => d)
+              ? [
+                  for (var i = 0; i < 7; i++)
+                    if (_days[i]) 1 << i
+                ].fold<int>(0, (a, b) => a | b)
+              : 0,
       phone: _phone.text.trim(),
       upiId: _upi.text.trim(),
       billStartDay: _billStartDay,
@@ -657,14 +672,12 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(key.isEmpty ? '➕' : workPicture(key, _kind),
-                style: const TextStyle(fontSize: 34)),
+            Text(key.isEmpty ? '➕' : workPicture(key, _kind), style: const TextStyle(fontSize: 34)),
             const SizedBox(height: 4),
             Text(tr(s.lang, key.isEmpty ? 'workOther' : key),
                 textAlign: TextAlign.center,
                 maxLines: 2,
-                style: TextStyle(
-                    fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+                style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
           ],
         ),
       ),
@@ -717,12 +730,11 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
         leading: Icon(Icons.currency_rupee, color: AppColors.primary),
         title: Text(what),
         subtitle: Text(rupees(price),
-            style: TextStyle(
-                fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink)),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink)),
         trailing: Text(l('change'),
             style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
-        onTap: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => RateChangeScreen(vendorId: v.id!))),
+        onTap: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => RateChangeScreen(vendorId: v.id!))),
       ),
     );
   }
@@ -747,8 +759,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
       builder: (ctx) => AlertDialog(
         content: Text(l('deleteConfirm')),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: AppColors.warn),
               onPressed: () => Navigator.pop(ctx, true),
@@ -759,12 +770,14 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     if (ok != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final undo = await s.deleteVendorUndoable(widget.vendor!);
-    messenger.showSnackBar(SnackBar(
-      content: Text(tr(s.lang, 'helperDeleted')),
-      duration: const Duration(seconds: 8),
-      persist: false,
-      action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: undo),
-    ));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(tr(s.lang, 'helperDeleted')),
+        duration: const Duration(seconds: 8),
+        persist: false,
+        action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: undo),
+      ));
     if (!mounted) return;
     // Close the form and the detail screen behind it.
     Navigator.of(context).popUntil((r) => r.isFirst);

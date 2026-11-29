@@ -34,8 +34,7 @@ class GroceryFab extends StatelessWidget {
       foregroundColor: Colors.white,
       onPressed: () => openGroceries(context, s),
       icon: const Text('🛒', style: TextStyle(fontSize: 26)),
-      label: Text(
-          unpaid > 0 ? '${l('groceries')} · ${rupees(unpaid)}' : l('groceries'),
+      label: Text(unpaid > 0 ? '${l('groceries')} · ${rupees(unpaid)}' : l('groceries'),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
     );
   }
@@ -64,8 +63,8 @@ class GroceryHomeScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     final lists = s.groceries;
-    void open(GroceryList g) => Navigator.push(
-        context, MaterialPageRoute(builder: (_) => GroceryListScreen(list: g)));
+    void open(GroceryList g) =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => GroceryListScreen(list: g)));
 
     return Scaffold(
       appBar: AppBar(title: Text(l('groceries'))),
@@ -115,24 +114,23 @@ class GroceryHomeScreen extends StatelessWidget {
                       ? FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(rupees(g.amount),
-                                style: const TextStyle(
-                                    fontFamily: amountFont,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700)),
-                            if (!g.paid)
-                              Text(l('grUnpaid'),
-                                  style: TextStyle(fontSize: 12, color: AppColors.warn)),
-                          ],
-                        ),
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(rupees(g.amount),
+                                  style: const TextStyle(
+                                      fontFamily: amountFont,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700)),
+                              if (!g.paid)
+                                Text(l('grUnpaid'),
+                                    style: TextStyle(fontSize: 12, color: AppColors.warn)),
+                            ],
+                          ),
                         )
                       : Text(l('grAddBill'),
-                          style: TextStyle(
-                              color: AppColors.primary, fontWeight: FontWeight.w600)),
+                          style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
                   onTap: () => open(g),
                 ),
               ),
@@ -150,8 +148,8 @@ class GroceryHomeScreen extends StatelessWidget {
 
 /// Asks how much of an item: quick buttons for its unit, or typed text.
 /// Returns the quantity text, '' to remove, or null if closed.
-Future<String?> askGroceryQty(BuildContext context, String lang, String title,
-    GUnit unit, String current) {
+Future<String?> askGroceryQty(
+    BuildContext context, String lang, String title, GUnit unit, String current) {
   String l(String k) => tr(lang, k);
   final typed = TextEditingController(text: current);
   return showModalBottomSheet<String>(
@@ -254,9 +252,8 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
   /// While scrolling, the chip of the group at the top lights up.
   void _onScroll() {
     if (_jumping) return;
-    final top = (_listKey.currentContext?.findRenderObject() as RenderBox?)
-        ?.localToGlobal(Offset.zero)
-        .dy;
+    final top =
+        (_listKey.currentContext?.findRenderObject() as RenderBox?)?.localToGlobal(Offset.zero).dy;
     if (top == null) return;
     String? current;
     for (final c in _cats) {
@@ -275,6 +272,7 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
       }
     }
   }
+
   List<GroceryCat> get _cats => widget.list.cats;
   bool _inList(GroceryItem i) => _cats.any((c) => c.key == i.cat);
   String _heard = '';
@@ -290,8 +288,8 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
 
   Future<void> _ask(String lang, {GroceryItem? item, String name = ''}) async {
     final line = _lineFor(key: item?.key ?? '', name: name);
-    final q = await askGroceryQty(context, lang, item?.name(lang) ?? name,
-        item?.unit ?? GUnit.pc, line?.qty ?? '');
+    final q = await askGroceryQty(
+        context, lang, item?.name(lang) ?? name, item?.unit ?? GUnit.pc, line?.qty ?? '');
     if (q == null) return;
     setState(() {
       if (q.isEmpty) {
@@ -306,9 +304,8 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
 
   /// Spoken items go straight on the list; one without a quantity asks.
   Future<void> _spoken(AppState s, String text) async {
-    final found = parseGrocerySpeech(text, qtyFirst: s.lang == 'hi')
-        .where((f) => _inList(f.item))
-        .toList();
+    final found =
+        parseGrocerySpeech(text, qtyFirst: s.lang == 'hi').where((f) => _inList(f.item)).toList();
     if (found.isEmpty) {
       setState(() => _search.text = text); // show it as a search instead
       return;
@@ -358,8 +355,12 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
     super.dispose();
   }
 
-  Widget _row({required String emoji, required String name, String sub = '',
-      required GroceryLine? line, required VoidCallback onTap}) {
+  Widget _row(
+      {required String emoji,
+      required String name,
+      String sub = '',
+      required GroceryLine? line,
+      required VoidCallback onTap}) {
     final has = line != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -419,9 +420,8 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
     String memo({String key = '', String name = ''}) {
       final m = priceMemory(s.groceries, key: key, name: name, skipListId: g.id);
       if (m == null) return '';
-      final was = m.before != null && m.before != m.price
-          ? ' (${l('grWas')} ${rupees(m.before!)})'
-          : '';
+      final was =
+          m.before != null && m.before != m.price ? ' (${l('grWas')} ${rupees(m.before!)})' : '';
       return '${l('grLast')} ${rupees(m.price)} · ${m.qty}$was';
     }
 
@@ -478,104 +478,104 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
 
     // Going back keeps what was picked (saved as this list), never loses it.
     return PopScope(
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop && !_leaving && g.lines.isNotEmpty) s.saveGroceryList(g);
-      },
-      child: Scaffold(
-      appBar: AppBar(
-        title: Text(listTitle(s.lang, g)),
-        actions: [
-          if (s.groceries.any((x) => x.id != g.id) && !widget.fromList)
-            TextButton.icon(
-              onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const GroceryHomeScreen())),
-              icon: const Icon(Icons.history),
-              label: Text(l('grOld')),
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: TextField(
-              controller: _search,
-              style: const TextStyle(fontSize: 17),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: l('grSearch'),
-                suffixIcon: query.isEmpty
-                    ? MicInField(onText: (t) => _spoken(s, t))
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(() => _search.clear())),
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop && !_leaving && g.lines.isNotEmpty) s.saveGroceryList(g);
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(listTitle(s.lang, g)),
+            actions: [
+              if (s.groceries.any((x) => x.id != g.id) && !widget.fromList)
+                TextButton.icon(
+                  onPressed: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => const GroceryHomeScreen())),
+                  icon: const Icon(Icons.history),
+                  label: Text(l('grOld')),
+                ),
+            ],
+          ),
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: TextField(
+                  controller: _search,
+                  style: const TextStyle(fontSize: 17),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: l('grSearch'),
+                    suffixIcon: query.isEmpty
+                        ? MicInField(onText: (t) => _spoken(s, t))
+                        : IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(() => _search.clear())),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
               ),
-              onChanged: (_) => setState(() {}),
+              if (_heard.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text('✓ $_heard',
+                      style: TextStyle(
+                          fontSize: 15, color: AppColors.success, fontWeight: FontWeight.w600)),
+                ),
+              if (query.isEmpty)
+                SizedBox(
+                  height: 52,
+                  child: ListView(
+                    controller: _chipScroll,
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    children: [
+                      for (final c in _cats)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            // The group you picked (or are scrolling through) lights up.
+                            selected: _activeCat == c.key,
+                            showCheckmark: false,
+                            selectedColor: AppColors.primary,
+                            labelStyle: TextStyle(
+                                fontSize: 16,
+                                fontWeight: _activeCat == c.key ? FontWeight.w700 : FontWeight.w500,
+                                color: _activeCat == c.key ? Colors.white : AppColors.ink),
+                            label: Text('${c.emoji} ${c.name(s.lang)}'),
+                            onSelected: (_) {
+                              setState(() => _active = c.key);
+                              final ctx = _catKeys[c.key]!.currentContext;
+                              if (ctx != null) {
+                                _jumping = true;
+                                Scrollable.ensureVisible(ctx,
+                                        duration: const Duration(milliseconds: 300))
+                                    .whenComplete(() => _jumping = false);
+                              }
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                key: _listKey,
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+              onPressed: g.lines.isEmpty ? null : () => _seeList(s),
+              child: Text(l('grSeeList').replaceAll('{n}', '${g.lines.length}'),
+                  style: const TextStyle(fontSize: 19)),
             ),
           ),
-          if (_heard.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text('✓ $_heard',
-                  style: TextStyle(
-                      fontSize: 15, color: AppColors.success, fontWeight: FontWeight.w600)),
-            ),
-          if (query.isEmpty)
-            SizedBox(
-              height: 52,
-              child: ListView(
-                controller: _chipScroll,
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                children: [
-                  for (final c in _cats)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        // The group you picked (or are scrolling through) lights up.
-                        selected: _activeCat == c.key,
-                        showCheckmark: false,
-                        selectedColor: AppColors.primary,
-                        labelStyle: TextStyle(
-                            fontSize: 16,
-                            fontWeight: _activeCat == c.key ? FontWeight.w700 : FontWeight.w500,
-                            color: _activeCat == c.key ? Colors.white : AppColors.ink),
-                        label: Text('${c.emoji} ${c.name(s.lang)}'),
-                        onSelected: (_) {
-                          setState(() => _active = c.key);
-                          final ctx = _catKeys[c.key]!.currentContext;
-                          if (ctx != null) {
-                            _jumping = true;
-                            Scrollable.ensureVisible(ctx,
-                                    duration: const Duration(milliseconds: 300))
-                                .whenComplete(() => _jumping = false);
-                          }
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          Expanded(
-            key: _listKey,
-            child: SingleChildScrollView(
-              controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-          onPressed: g.lines.isEmpty ? null : () => _seeList(s),
-          child: Text(l('grSeeList').replaceAll('{n}', '${g.lines.length}'),
-              style: const TextStyle(fontSize: 19)),
-        ),
-      ),
-    ));
+        ));
   }
 }
 
@@ -591,8 +591,8 @@ class GroceryListScreen extends StatefulWidget {
 class _GroceryListScreenState extends State<GroceryListScreen> {
   GroceryList get g => widget.list;
 
-  String _message(AppState s) => groceryMessage(
-      g, s.lang, listTitle(s.lang, g), shortDate(s.lang, DateTime.parse(g.date)));
+  String _message(AppState s) =>
+      groceryMessage(g, s.lang, listTitle(s.lang, g), shortDate(s.lang, DateTime.parse(g.date)));
 
   final _cardKey = GlobalKey();
   bool _capturing = false;
@@ -620,9 +620,8 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
   Future<void> _sendTextToShop(AppState s) async {
     final number = whatsappNumber(s.groceryShopPhone);
     final enc = Uri.encodeComponent(_message(s));
-    final uri = Uri.parse(number == null
-        ? 'https://wa.me/?text=$enc'
-        : 'https://wa.me/$number?text=$enc');
+    final uri =
+        Uri.parse(number == null ? 'https://wa.me/?text=$enc' : 'https://wa.me/$number?text=$enc');
     var ok = false;
     try {
       ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -675,16 +674,19 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final binId = await s.deleteGroceryList(g);
     if (mounted) Navigator.pop(context);
-    messenger.showSnackBar(SnackBar(
-      content: Text(l('movedToBin')),
-      persist: false,
-      action: SnackBarAction(
-        label: l('undo'),
-        onPressed: () {
-          if (binId != null) s.restoreFromBin(binId);
-        },
-      ),
-    ));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(l('movedToBin')),
+          duration: const Duration(seconds: 8), // time to notice and undo
+        persist: false,
+        action: SnackBarAction(
+          label: l('undo'),
+          onPressed: () {
+            if (binId != null) s.restoreFromBin(binId);
+          },
+        ),
+      ));
   }
 
   @override
@@ -705,7 +707,8 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           // Fixed-width card, scaled to fit small phones.
-          FittedBox(child: RepaintBoundary(
+          FittedBox(
+              child: RepaintBoundary(
             key: _cardKey,
             child: _ListCard(
               list: g,
@@ -718,8 +721,8 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
                     },
               onTap: (line) async {
                 final item = groceryItemByKey(line.key);
-                final q = await askGroceryQty(context, s.lang, line.label(s.lang),
-                    item?.unit ?? GUnit.pc, line.qty);
+                final q = await askGroceryQty(
+                    context, s.lang, line.label(s.lang), item?.unit ?? GUnit.pc, line.qty);
                 if (q == null) return;
                 setState(() => q.isEmpty ? g.lines.remove(line) : line.qty = q);
                 await s.saveGroceryList(g);
@@ -728,8 +731,7 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
           )),
           const SizedBox(height: 8),
           Text(l('grTapToChange'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: AppColors.muted)),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
@@ -744,7 +746,9 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
           const SizedBox(height: 18),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.whatsapp, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(64)),
+                backgroundColor: AppColors.whatsapp,
+                foregroundColor: AppColors.onStrong,
+                minimumSize: const Size.fromHeight(64)),
             onPressed: g.lines.isEmpty ? null : () => _send(s),
             icon: const Icon(Icons.send),
             label: Text(l('grSend'), style: const TextStyle(fontSize: 19)),
@@ -762,10 +766,13 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
           if (s.voiceOut) ...[
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              onPressed: () => Voice.toggle([
-                for (final line in g.lines) '${line.label(s.lang)}, ${line.qty}'
-              ].join('. '), s.lang),
-              icon: ValueListenableBuilder<bool>(valueListenable: Voice.speaking, builder: (_, on, __) => Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
+              onPressed: () => Voice.toggle(
+                  [for (final line in g.lines) '${line.label(s.lang)}, ${line.qty}'].join('. '),
+                  s.lang),
+              icon: ValueListenableBuilder<bool>(
+                  valueListenable: Voice.speaking,
+                  builder: (_, on, __) =>
+                      Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
               label: Text(l('grReadAloud')),
             ),
             const SizedBox(height: 10),
@@ -822,15 +829,20 @@ class _BillSectionState extends State<_BillSection> {
       ]);
       if (!mounted) return;
       if (total == null) {
-        messenger.showSnackBar(SnackBar(content: Text(l('scanNone'))));
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l('scanNone'))));
       } else {
         setState(() => _total.text = qtyText(total));
-        messenger.showSnackBar(SnackBar(
-            content: Text(l('scanFound').replaceAll('{x}', rupees(total)))));
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l('scanFound').replaceAll('{x}', rupees(total)))));
         s.say(l('scanFound').replaceAll('{x}', rupees(total)));
       }
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l('scanNone'))));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l('scanNone'))));
     } finally {
       await reader.close();
       if (mounted) setState(() => _scanning = false);
@@ -949,7 +961,9 @@ class _BillSectionState extends State<_BillSection> {
         const SizedBox(height: 8),
         FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(56)),
+              backgroundColor: AppColors.success,
+              foregroundColor: AppColors.onStrong,
+              minimumSize: const Size.fromHeight(56)),
           onPressed: () => _save(s),
           child: Text(l('save'), style: const TextStyle(fontSize: 19)),
         ),
@@ -958,14 +972,13 @@ class _BillSectionState extends State<_BillSection> {
   }
 }
 
-
 /// The list as a neat paper card: this is the picture sent on WhatsApp.
 class _ListCard extends StatelessWidget {
-  const _ListCard({required this.list, required this.lang, required this.onTap,
-      this.onRemove});
+  const _ListCard({required this.list, required this.lang, required this.onTap, this.onRemove});
   final GroceryList list;
   final String lang;
   final ValueChanged<GroceryLine> onTap;
+
   /// Null while the picture for WhatsApp is being made (no ✕ on it).
   final ValueChanged<GroceryLine>? onRemove;
 
@@ -998,12 +1011,12 @@ class _ListCard extends StatelessWidget {
                       border: Border(bottom: BorderSide(color: LightColors.divider))),
                   child: Row(
                     children: [
-                      SizedBox(width: 26, child: Text('${n + 1}.', style: t(14, c: LightColors.muted))),
+                      SizedBox(
+                          width: 26, child: Text('${n + 1}.', style: t(14, c: LightColors.muted))),
                       Text(list.lines[n].emoji, style: const TextStyle(fontSize: 20)),
                       const SizedBox(width: 8),
                       Expanded(
-                          child: Text(list.lines[n].label(lang),
-                              style: t(16, w: FontWeight.w600))),
+                          child: Text(list.lines[n].label(lang), style: t(16, w: FontWeight.w600))),
                       Text(list.lines[n].qty,
                           style: t(16, w: FontWeight.w700, c: LightColors.primary)),
                       if (onRemove != null)

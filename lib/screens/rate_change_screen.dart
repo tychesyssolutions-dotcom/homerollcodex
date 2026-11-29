@@ -99,8 +99,7 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-          title: Text(l('changeRateTitle').replaceAll('{name}', v.fullName(s.lang)))),
+      appBar: AppBar(title: Text(l('changeRateTitle').replaceAll('{name}', v.fullName(s.lang)))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
@@ -149,8 +148,7 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
               children: [
                 fromChip('${l('today')} (${shortDate(s.lang, todayD)})', todayD),
                 if (billChip)
-                  fromChip('${l('rateFromBill')} (${shortDate(s.lang, periodStart)})',
-                      periodStart),
+                  fromChip('${l('rateFromBill')} (${shortDate(s.lang, periodStart)})', periodStart),
                 ChoiceChip(
                   // Picked a date of your own: this chip is the selected one.
                   selected: _from != null && _from != todayD && !(billChip && _from == periodStart),
@@ -185,7 +183,9 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
           const SizedBox(height: 18),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(64)),
+                backgroundColor: AppColors.success,
+                foregroundColor: AppColors.onStrong,
+                minimumSize: const Size.fromHeight(64)),
             onPressed: _value <= 0 || !changed ? null : save,
             child: Text(l('save'), style: const TextStyle(fontSize: 20)),
           ),
@@ -205,8 +205,7 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
           tooltip: label,
           iconSize: 30,
           style: IconButton.styleFrom(
-              backgroundColor: AppColors.card,
-              side: BorderSide(color: AppColors.line, width: 2)),
+              backgroundColor: AppColors.card, side: BorderSide(color: AppColors.line, width: 2)),
           onPressed: onTap,
           icon: Icon(icon),
         ),
@@ -243,8 +242,8 @@ class RateHistory extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                          l('fromDate').replaceAll(
-                              '{d}', shortDate(s.lang, DateTime.parse(r.from))),
+                          l('fromDate')
+                              .replaceAll('{d}', shortDate(s.lang, DateTime.parse(r.from))),
                           style: const TextStyle(fontSize: 16)),
                     ),
                     Text(rupees(r.value),
@@ -258,8 +257,8 @@ class RateHistory extends StatelessWidget {
                           final ok = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
-                              content: Text(l('rateDeleteQ').replaceAll(
-                                  '{d}', shortDate(s.lang, DateTime.parse(r.from)))),
+                              content: Text(l('rateDeleteQ')
+                                  .replaceAll('{d}', shortDate(s.lang, DateTime.parse(r.from)))),
                               actions: [
                                 TextButton(
                                     onPressed: () => Navigator.pop(ctx, false),

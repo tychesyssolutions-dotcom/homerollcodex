@@ -110,8 +110,8 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
             autofocus: true,
             textAlign: TextAlign.center,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(
-                fontFamily: amountFont, fontSize: 34, fontWeight: FontWeight.w700),
+            style:
+                const TextStyle(fontFamily: amountFont, fontSize: 34, fontWeight: FontWeight.w700),
             decoration: InputDecoration(
               errorText: amountError(s.lang, _price.text),
               prefixText: '₹ ',
@@ -179,7 +179,9 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
           const SizedBox(height: 24),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(64)),
+                backgroundColor: AppColors.success,
+                foregroundColor: AppColors.onStrong,
+                minimumSize: const Size.fromHeight(64)),
             onPressed: _value <= 0 ? null : () => _save(s),
             child: Text(l('save'), style: const TextStyle(fontSize: 20)),
           ),

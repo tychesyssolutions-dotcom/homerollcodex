@@ -1,0 +1,557 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../billing.dart';
+import '../grocery.dart';
+import '../models.dart';
+import '../expenses.dart';
+import '../strings.dart';
+import 'whatif_screen.dart';
+import '../theme.dart';
+
+/// Each helper keeps one colour on every chart (by position in the helper
+/// list); groceries and vegetables have their own.
+// Helpers use helperColor (same as their cards).
+
+const _groceryColor = Color(0xFF9A4A08);
+const _vegColor = Color(0xFF66A80F);
+
+/// One coloured part of a month's spending.
+class _Part {
+  _Part(this.key, this.label, this.pic, this.color, this.amount, {this.vendor});
+  final String key;
+  final String label;
+  final String pic;
+  final Color color;
+  final double amount;
+  final Vendor? vendor;
+}
+
+const _expenseColors = [
+  Color(0xFF16A085), Color(0xFFD35400), Color(0xFFC0392B), Color(0xFF2F6DB5),
+  Color(0xFF8E44AD), Color(0xFFB7950B), Color(0xFF1ABC9C), Color(0xFF5D6D7E),
+  Color(0xFFE67E22), Color(0xFFAD1457), Color(0xFF6D4C41), Color(0xFF283593),
+  Color(0xFF7F8C8D),
+];
+
+List<_Part> _partsFor(AppState s, DateTime month) {
+  final parts = <_Part>[];
+  for (var i = 0; i < s.vendors.length; i++) {
+    final v = s.vendors[i];
+    final a = s.billFor(v, s.periodMonthInView(v, month)).gross;
+    if (a > 0) {
+      parts.add(_Part('v${v.id}', v.fullName(s.lang), workPicture(v.presetKey, v.kind),
+          helperColor(v.id), a, vendor: v));
+    }
+  }
+  final groc = grocerySpend(s.groceries.where((g) => !g.isVeg).toList(), month);
+  if (groc > 0) parts.add(_Part('g', tr(s.lang, 'groceries'), '🛒', _groceryColor, groc));
+  final veg = grocerySpend(s.groceries.where((g) => g.isVeg).toList(), month);
+  if (veg > 0) parts.add(_Part('veg', tr(s.lang, 'vegList'), '🥕', _vegColor, veg));
+  final spent = spendByCategory(s.expenses, month);
+  for (var i = 0; i < expenseCats.length; i++) {
+    final c = expenseCats[i];
+    final a = spent[c.key] ?? 0;
+    if (a > 0) {
+      parts.add(_Part('e_${c.key}', c.name(s.lang), c.emoji,
+          _expenseColors[i % _expenseColors.length], a));
+    }
+  }
+  return parts;
+}
+
+/// Spending over the last 6 months (stacked by helper), and any month in
+/// detail: a ring chart, who got how much, and a table of days and payments.
+class ReportsScreen extends StatefulWidget {
+  const ReportsScreen({super.key});
+
+  @override
+  State<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends State<ReportsScreen> {
+  late DateTime _month;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = context.read<AppState>();
+    final now = s.now();
+    _month = DateTime(now.year, now.month);
+    s.ensureMonths([
+      for (var i = 0; i < 12; i++) DateTime(now.year, now.month - i),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final now = s.now();
+    final months = [for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i)];
+    final stacks = [for (final m in months) s.isMonthLoaded(m) ? _partsFor(s, m) : <_Part>[]];
+    final totals = [for (final p in stacks) p.fold(0.0, (a, b) => a + b.amount)];
+    final maxSpend = totals.fold(0.0, (a, b) => b > a ? b : a);
+    final finished = [for (var i = 0; i < 5; i++) if (totals[i] > 0) totals[i]];
+    final avg = finished.isEmpty ? 0.0 : finished.reduce((a, b) => a + b) / finished.length;
+    double yearTotal = 0;
+    for (var m = 1; m <= now.month; m++) {
+      final d = DateTime(now.year, m);
+      if (s.isMonthLoaded(d)) yearTotal += s.totalSpend(d);
+    }
+
+    final parts = _partsFor(s, _month)..sort((a, b) => b.amount.compareTo(a.amount));
+    final monthTotal = parts.fold(0.0, (a, b) => a + b.amount);
+    final isCurrent = _month.year == now.year && _month.month == now.month;
+    final monthName = '${monthNames[s.lang]![_month.month - 1]} ${_month.year}';
+
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(l('reports'),
+                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                  ),
+                  // Try a raise, more milk, a new cook... on a copy of the numbers.
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                    onPressed: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const WhatIfScreen())),
+                    icon: const Text('🧮', style: TextStyle(fontSize: 18)),
+                    label: Text(l('whatIf'),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // ---- 6 months, stacked by helper ----
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(l('last6Months'),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                        ),
+                        if (avg > 0)
+                          Text('${l('average')} ${rupees(avg.roundToDouble())}',
+                              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (maxSpend <= 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text(l('noData'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.muted)),
+                      )
+                    else
+                      Semantics(
+                        label: [
+                          for (var i = 0; i < 6; i++)
+                            '${monthNames[s.lang]![months[i].month - 1]} ${rupees(totals[i].roundToDouble())}'
+                        ].join(', '),
+                        child: ExcludeSemantics(
+                          child: SizedBox(
+                            height: 180,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                for (var i = 0; i < 6; i++)
+                                  Expanded(
+                                    child: _StackBar(
+                                      label: monthNames[s.lang]![months[i].month - 1],
+                                      parts: stacks[i],
+                                      total: totals[i],
+                                      max: maxSpend,
+                                      selected: months[i] == _month,
+                                      onTap: () => setState(() => _month = months[i]),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (yearTotal > 0) ...[
+                      Divider(height: 24, color: AppColors.divider),
+                      Row(
+                        children: [
+                          Expanded(
+                              child: Text('${l('yearTotal')} (${now.year})',
+                                  style: const TextStyle(fontSize: 14))),
+                          Text(rupees(roundRupees(yearTotal)),
+                              style: const TextStyle(
+                                  fontFamily: amountFont, fontSize: 16, fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // ---- One month: ring + who got how much ----
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: l('previous'),
+                          onPressed: () => setState(
+                              () => _month = DateTime(_month.year, _month.month - 1)),
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                        Expanded(
+                          child: Text('${l('monthReport')} · $monthName',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        ),
+                        IconButton(
+                          tooltip: l('next'),
+                          onPressed: isCurrent
+                              ? null
+                              : () => setState(
+                                  () => _month = DateTime(_month.year, _month.month + 1)),
+                          icon: const Icon(Icons.chevron_right),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (!s.isMonthLoaded(_month))
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (parts.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text(l('noData'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.muted)),
+                      )
+                    else ...[
+                      Center(
+                        child: SizedBox(
+                          width: 190,
+                          height: 190,
+                          child: CustomPaint(
+                            painter: _RingPainter(parts, monthTotal),
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(l('total'),
+                                      style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                                  Text(rupees(roundRupees(monthTotal)),
+                                      style: const TextStyle(
+                                          fontFamily: amountFont,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w700)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      for (final p in parts)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: p.color.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(p.pic, style: const TextStyle(fontSize: 18)),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                      child: Text(p.label, style: const TextStyle(fontSize: 15))),
+                                  Text('${(p.amount / monthTotal * 100).round()}%',
+                                      style: TextStyle(
+                                          fontFamily: amountFont,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.color)),
+                                  const SizedBox(width: 12),
+                                  SizedBox(
+                                    width: 80,
+                                    child: Text(rupees(roundRupees(p.amount)),
+                                        textAlign: TextAlign.end,
+                                        style: const TextStyle(
+                                            fontFamily: amountFont,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Padding(
+                                padding: const EdgeInsets.only(left: 44),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    value: p.amount / parts.first.amount,
+                                    minHeight: 6,
+                                    color: p.color,
+                                    backgroundColor: p.color.withValues(alpha: 0.12),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // ---- The month as a table: days, bill, paid, left ----
+            if (s.isMonthLoaded(_month) && parts.any((p) => p.vendor != null))
+              _MonthTable(month: _month, parts: parts),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthTable extends StatelessWidget {
+  const _MonthTable({required this.month, required this.parts});
+  final DateTime month;
+  final List<_Part> parts;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+
+    final rows = <Widget>[];
+    for (final p in parts.where((p) => p.vendor != null)) {
+      final v = p.vendor!;
+      final pm = s.periodMonthInView(v, month); // same bill as the Bills screen
+      final b = s.billFor(v, pm);
+      final paid = s
+              .paymentsFor(v, pm)
+              .where((x) => x.kind != PaymentKind.extra)
+              .fold(0.0, (a, x) => a + x.amount) +
+          b.paidDaily;
+      final left = b.due + s.previousBalanceFor(v, pm);
+      final days = switch (v.kind) {
+        VendorKind.staff => b.daysWorked == 1
+            ? l('oneDay')
+            : l('nDays').replaceAll('{n}', qtyText(b.daysWorked)),
+        // No unit typed (water cans): "24 💧" rather than a bare number.
+        VendorKind.delivery => v.unitText(s.lang).trim().isEmpty
+            ? '${qtyText(b.units)} ${p.pic}'
+            : '${qtyText(b.units)} ${v.unitText(s.lang)}',
+        VendorKind.dhobi => '${qtyText(b.units)} 👕',
+        VendorKind.fixed => null,
+      };
+      final settled = left <= 0.5;
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: AppColors.divider));
+      rows.add(Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 4,
+              height: 44,
+              margin: const EdgeInsets.only(right: 10),
+              decoration:
+                  BoxDecoration(color: p.color, borderRadius: BorderRadius.circular(2)),
+            ),
+            Text(p.pic, style: const TextStyle(fontSize: 24)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(v.fullName(s.lang),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      if (days != null) days,
+                      '${l('bill')} ${rupees(roundRupees(b.gross + b.extrasTotal))}',
+                      '${l('paidCol')} ${rupees(roundRupees(paid))}',
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 13, color: AppColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(settled ? '✓' : rupees(roundRupees(left)),
+                    style: TextStyle(
+                        fontFamily: amountFont,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: settled ? AppColors.success : AppColors.warn)),
+                Text(settled ? l('allPaid') : l('leftCol'),
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ],
+            ),
+          ],
+        ),
+      ));
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l('monthTable'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            ...rows,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StackBar extends StatelessWidget {
+  const _StackBar({
+    required this.label,
+    required this.parts,
+    required this.total,
+    required this.max,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final List<_Part> parts;
+  final double total;
+  final double max;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final short = label.characters.take(3).toString();
+    final h = max <= 0 ? 0.0 : (120 * total / max).clamp(2, 120).toDouble();
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(total <= 0 ? '' : '${(total / 1000).toStringAsFixed(1)}k',
+                  style: TextStyle(
+                      fontFamily: amountFont,
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                      color: selected ? AppColors.ink : AppColors.muted)),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              height: h,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                border: selected ? Border.all(color: AppColors.ink, width: 2) : null,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: Column(
+                  children: [
+                    for (final p in parts.reversed)
+                      Expanded(
+                        flex: (p.amount / total * 1000).round().clamp(1, 1000),
+                        child: Container(color: p.color),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(short,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                      color: selected ? AppColors.ink : AppColors.muted)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A ring chart: one arc per part, with small gaps.
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.parts, this.total);
+  final List<_Part> parts;
+  final double total;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 26.0;
+    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
+    final gap = parts.length > 1 ? 0.03 : 0.0;
+    var start = -math.pi / 2;
+    for (final p in parts) {
+      final sweep = 2 * math.pi * p.amount / total;
+      canvas.drawArc(
+        rect,
+        start + gap / 2,
+        math.max(sweep - gap, 0.01),
+        false,
+        Paint()
+          ..color = p.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.parts != parts || old.total != total;
+}

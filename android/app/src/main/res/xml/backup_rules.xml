@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6–11: what Android's own backup (Google account) copies.
+     Only the user's data: the database, settings and the weekly backup
+     files. Not Flutter's unpacked files or caches (too big, rebuilt anyway). -->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+    <include domain="file" path="auto_backups/" />
+        <include domain="file" path="signatures/" />
+        <include domain="file" path="dhobi/" />
+</full-backup-content>

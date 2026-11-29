@@ -1,0 +1,270 @@
+
+import 'package:flutter/material.dart';
+
+import '../billing.dart';
+import '../models.dart';
+import '../strings.dart';
+import '../theme.dart';
+import 'splash_screen.dart' show HomerollIcon;
+import 'bill_screen.dart' show billTitle, datesText;
+
+/// One line of a bill. [tone]: 0 plain, -1 taken off, +1 added.
+typedef BillRow = ({String label, String value, int tone});
+
+/// The bill's lines in [lang]. Used by the bill screen and the shared card,
+/// so both always show the same numbers.
+List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
+  String l(String k) => tr(lang, k);
+  final v = b.vendor;
+  final rows = <BillRow>[];
+  void add(String label, String value, [int tone = 0]) =>
+      rows.add((label: label, value: value, tone: tone));
+  // When the price changed in this period, each part names its days.
+  final multi = b.priceParts.length > 1;
+  String span(PricePart p) => multi
+      ? ' (${p.from.day == p.to.day && p.from.month == p.to.month ? shortDate(lang, p.from) : periodText(lang, p.from, p.to)})'
+      : '';
+  switch (v.kind) {
+    case VendorKind.staff:
+      if (multi) {
+        for (final p in b.priceParts) {
+          add('${l('salary')} ${rupees(p.price)}${span(p)}', rupees(roundRupees(p.amount)));
+        }
+      } else {
+        add(l('salary'), rupees(b.priceParts.isEmpty ? v.salary : b.priceParts.first.price));
+      }
+      if (b.deduction > 0) {
+        add('${l('leaves')}: ${qtyText(b.absences)} (${v.paidLeaves} ${l('paidLeave')})',
+            '− ${rupees(b.deduction)}', -1);
+      } else if (b.absences > 0) {
+        add('${l('leaves')}: ${qtyText(b.absences)}', rupees(0));
+      }
+      final full = b.priceParts.fold(0.0, (a, p) => a + p.amount);
+      if (multi || roundRupees(full - b.deduction) != b.gross ||
+          b.daysCounted < b.period.days) {
+        add(l('earned'), rupees(b.gross));
+      }
+      break;
+    case VendorKind.dhobi when b.dhobiTypes.keys.any((k) => k.isNotEmpty):
+      // One line per type of clothing: "3 Shirt × ₹10".
+      for (final t in [...dhobiItemTypes, '']) {
+        final x = b.dhobiTypes[t];
+        if (x == null || x.$1 <= 0) continue;
+        final name = t.isEmpty ? l('pieces') : '${dhobiItemPics[t]} ${l('item_$t')}';
+        add('${qtyText(x.$1)} $name × ${rupees(x.$2)}', rupees(roundRupees(x.$1 * x.$2)));
+      }
+      break;
+    case VendorKind.delivery:
+    case VendorKind.dhobi:
+      final unit = v.kind == VendorKind.dhobi ? l('pieces') : v.unitText(lang);
+      if (b.priceParts.isEmpty) add('0 $unit', rupees(0));
+      for (final p in b.priceParts) {
+        add('${qtyText(p.units)} $unit × ${rupees(p.price)}${span(p)}',
+            rupees(roundRupees(p.amount)));
+      }
+      break;
+    case VendorKind.fixed:
+      add(l('monthlyAmount'), rupees(b.gross));
+      break;
+  }
+  // One-off additions: bonus, extra items. Their note is the label.
+  for (final e in b.extras) {
+    add(e.note.isEmpty ? l('extraLabel') : e.note, '+ ${rupees(e.amount)}', 0);
+  }
+  if (b.paidDaily > 0) add(l('paidDaily'), '− ${rupees(b.paidDaily)}', 1);
+  if (b.unpaidDates.isNotEmpty) {
+    add('${l('notPaidDays')}: ${datesText(b, lang, b.unpaidDates)}', '');
+  }
+  if (b.advances > 0) add(l('advancesLabel'), '− ${rupees(b.advances)}', -1);
+  if (b.settled > 0) add(l('paidLabel'), '− ${rupees(b.settled)}', 1);
+  // Carried from earlier bills: unpaid adds, overpaid (credit) subtracts.
+  if (previous > 0) add(l('previousDue'), '+ ${rupees(previous)}', -1);
+  if (previous < 0) add(l('previousCredit'), '− ${rupees(-previous)}', 1);
+  return rows;
+}
+
+/// A bill designed to be shared as a picture (WhatsApp etc.). Fixed width so
+/// the image looks the same on every phone; always light colours.
+class BillCard extends StatelessWidget {
+  const BillCard(
+      {super.key, required this.bill, required this.lang, this.previous = 0});
+  final MonthBill bill;
+  final String lang;
+
+  /// Balance carried from earlier bills (+ unpaid, − credit).
+  final double previous;
+
+  static const width = 360.0;
+
+  @override
+  Widget build(BuildContext context) {
+    String l(String k) => tr(lang, k);
+    final family = fontFor(lang);
+    const fallback = ['NotoSans', 'NotoSansTelugu', 'NotoSansDevanagari'];
+    TextStyle t(double size,
+            {FontWeight w = FontWeight.w400, Color c = LightColors.ink, String? f}) =>
+        TextStyle(
+            fontFamily: f ?? family,
+            fontFamilyFallback: fallback,
+            fontSize: size,
+            fontWeight: w,
+            color: c,
+            height: lang == 'en' ? 1.3 : 1.5,
+            decoration: TextDecoration.none);
+    final total = roundRupees(bill.due + previous);
+    final due = total < 0 ? 0.0 : total;
+    final paid = total <= 0 && (bill.gross > 0 || previous != 0);
+    final skipped = bill.vendor.kind == VendorKind.delivery
+        ? bill.skippedDates
+        : const <DateTime>[];
+
+    // MediaQuery with text scale 1, so "large text" doesn't stretch the image.
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+      child: Container(
+        width: width,
+        color: LightColors.ground,
+        padding: const EdgeInsets.all(14),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: LightColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header band
+              Container(
+                color: LightColors.primary,
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFFFE9D2), width: 1.2),
+                          ),
+                          child: const HomerollIcon(size: 20),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(tr(lang, 'appName'),
+                            style: t(12, w: FontWeight.w600, c: const Color(0xFFFFE9D2))),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(bill.vendor.fullName(lang),
+                        style: t(22, w: FontWeight.w700, c: Colors.white)),
+                    Text('${billTitle(bill, lang)} · ${l('bill')}',
+                        style: t(13, c: const Color(0xFFFFE9D2))),
+                  ],
+                ),
+              ),
+              // Amount
+              Container(
+                color: LightColors.cream,
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(l('toPay'), style: t(13, c: LightColors.muted)),
+                          Text(rupees(due),
+                              style: t(34,
+                                  w: FontWeight.w700,
+                                  f: amountFont,
+                                  c: paid ? LightColors.success : LightColors.primary)),
+                        ],
+                      ),
+                    ),
+                    if (paid)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: LightColors.success, width: 2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text('${l('paid')} ✓',
+                            style: t(14, w: FontWeight.w700, c: LightColors.success)),
+                      ),
+                  ],
+                ),
+              ),
+              // Lines
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
+                child: Column(
+                  children: [
+                    for (final r in billRows(bill, lang, previous: previous))
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: const BoxDecoration(
+                            border: Border(
+                                bottom: BorderSide(color: LightColors.divider))),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(r.label, style: t(14))),
+                            const SizedBox(width: 8),
+                            Text(r.value,
+                                style: t(14,
+                                    w: FontWeight.w600,
+                                    f: amountFont,
+                                    c: r.tone < 0
+                                        ? LightColors.warn
+                                        : r.tone > 0
+                                            ? LightColors.success
+                                            : LightColors.ink)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (skipped.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l('skippedOn'), style: t(12, c: LightColors.muted)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final d in skipped)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: LightColors.softRed,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(datesText(bill, lang, [d]),
+                                  style: t(12, c: LightColors.warn, f: amountFont)),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                child: Text(l('sentWith'),
+                    textAlign: TextAlign.center, style: t(11, c: LightColors.muted)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

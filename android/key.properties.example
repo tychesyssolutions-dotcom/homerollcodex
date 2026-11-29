@@ -1,0 +1,8 @@
+# Copy to key.properties and fill in. Create the key once with:
+#   keytool -genkey -v -keystore ~/ghar-hisab-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+# Keep the .jks file and these passwords safe forever: every Play Store
+# update must be signed with the same key.
+storeFile=/Users/you/ghar-hisab-upload.jks
+storePassword=CHANGE_ME
+keyAlias=upload
+keyPassword=CHANGE_ME

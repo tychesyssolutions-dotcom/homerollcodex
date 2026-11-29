@@ -1,0 +1,307 @@
+// Backup file format: one JSON file holding every helper, day entry and
+// payment, plus the app language. Pure Dart, so it is unit tested.
+//
+// {
+//   "app": "ghar_hisab",
+//   "version": 1,
+//   "exportedAt": "2026-11-26T13:05:00.000",
+//   "settings": {"lang": "te"},
+//   "vendors": [...], "entries": [...], "payments": [...]   // DB rows
+// }
+//
+// The whole file is validated before anything is written to the database.
+
+import 'dart:convert';
+
+import 'db.dart';
+import 'expenses.dart';
+import 'numbers.dart' show maxAmount;
+import 'grocery.dart';
+import 'models.dart';
+import 'strings.dart' show supportedLangs;
+
+const backupApp = 'ghar_hisab';
+/// 2 adds the price history (`rates`), 3 the grocery lists. Older files
+/// still restore (and keep the grocery lists already on the phone).
+const backupVersion = 4; // 4 adds expenses and monthly bills
+
+class BackupException implements Exception {
+  BackupException(this.reason);
+  final String reason;
+  @override
+  String toString() => 'BackupException: $reason';
+}
+
+class BackupData {
+  BackupData({
+    required this.version,
+    required this.exportedAt,
+    required this.lang,
+    required this.vendors,
+    required this.entries,
+    required this.payments,
+    this.rates = const [],
+    this.groceries,
+    this.prefs = const {},
+    this.expenses,
+    this.bills,
+  });
+  final int version;
+  final DateTime exportedAt;
+  final String lang;
+  final List<Vendor> vendors;
+  final List<DayEntry> entries;
+  final List<Payment> payments;
+  final List<RateChange> rates;
+  /// Null for files from before groceries existed.
+  final List<GroceryList>? groceries;
+  /// Other settings (name, Simple/Full, voice, shop number...). Only known
+  /// keys with the right type are kept.
+  final Map<String, Object> prefs;
+  /// Null for files from before expenses existed (the phone's are kept).
+  final List<Expense>? expenses;
+  final List<RecurringBill>? bills;
+}
+
+/// Settings carried in the backup, with their types.
+const backupPrefKeys = <String, Type>{
+  'userName': String,
+  'simpleMode': bool,
+  'voiceOut': bool,
+  'voiceIn': bool,
+  'largeText': bool,
+  'wholeRupees': bool,
+  'groceryShopPhone': String,
+  'bonusDate': String,
+  'themeMode': String,
+  'monthlyBudget': double,
+  'reminderOn': bool,
+  'reminderHour': int,
+  'reminderMinute': int,
+};
+
+String encodeBackup({
+  required List<Vendor> vendors,
+  required List<DayEntry> entries,
+  required List<Payment> payments,
+  List<RateChange> rates = const [],
+  List<GroceryList> groceries = const [],
+  Map<String, Object> prefs = const {},
+  List<Expense> expenses = const [],
+  List<RecurringBill> bills = const [],
+  required String lang,
+  required DateTime exportedAt,
+}) {
+  return const JsonEncoder.withIndent(' ').convert({
+    'app': backupApp,
+    'version': backupVersion,
+    'exportedAt': exportedAt.toIso8601String(),
+    'settings': {'lang': lang, ...prefs},
+    'vendors': [for (final v in vendors) v.toMap()],
+    'entries': [for (final e in entries) e.toMap()],
+    'payments': [for (final p in payments) p.toMap()],
+    'rates': [for (final r in rates) r.toMap()],
+    'groceries': [for (final g in groceries) g.toMap()],
+    'expenses': [for (final e in expenses) e.toMap()],
+    'bills': [for (final b in bills) b.toMap()],
+  });
+}
+
+/// Reads everything from [db] into a backup file's text.
+Future<String> exportBackup(AppDb db,
+    {required String lang, required DateTime now, Map<String, Object> prefs = const {}}) async {
+  return encodeBackup(
+    vendors: await db.vendors(),
+    entries: await db.allEntries(),
+    payments: await db.allPayments(),
+    rates: await db.allRates(),
+    groceries: await db.groceryLists(),
+    expenses: await db.expenses(),
+    bills: await db.bills(),
+    prefs: prefs,
+    lang: lang,
+    exportedAt: now,
+  );
+}
+
+final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+final _month = RegExp(r'^\d{4}-\d{2}$');
+
+/// Parses and fully checks a backup. Throws [BackupException] on anything
+/// unexpected; never returns partly valid data.
+BackupData parseBackup(String text) {
+  Object? root;
+  try {
+    root = jsonDecode(text);
+  } on FormatException {
+    throw BackupException('not JSON');
+  }
+  if (root is! Map<String, dynamic>) throw BackupException('not an object');
+  if (root['app'] != backupApp) throw BackupException('not a Homeroll backup');
+  final version = root['version'];
+  if (version is! int) throw BackupException('missing version');
+  if (version < 1 || version > backupVersion) {
+    throw BackupException('unsupported version $version');
+  }
+  final exportedAt = DateTime.tryParse('${root['exportedAt']}');
+  if (exportedAt == null) throw BackupException('bad exportedAt');
+  final settings = root['settings'];
+  final lang = settings is Map ? settings['lang'] : null;
+  if (lang is! String || !supportedLangs.contains(lang)) {
+    throw BackupException('bad language');
+  }
+
+  List<T> rows<T>(String key, T Function(Map<String, Object?>) parse) {
+    final list = root as Map<String, dynamic>;
+    final raw = list[key];
+    if (raw is! List) throw BackupException('missing $key');
+    final out = <T>[];
+    for (var i = 0; i < raw.length; i++) {
+      final r = raw[i];
+      if (r is! Map<String, dynamic>) throw BackupException('$key[$i] not an object');
+      if (r['id'] is! int) throw BackupException('$key[$i] has no id');
+      try {
+        out.add(parse(r));
+      } catch (e) {
+        throw BackupException('$key[$i] is invalid');
+      }
+    }
+    return out;
+  }
+
+  final vendors = rows('vendors', Vendor.fromMap);
+  final entries = rows('entries', DayEntry.fromMap);
+  final payments = rows('payments', Payment.fromMap);
+  // Version 1 backups have no price history.
+  final rates = version >= 2 ? rows('rates', RateChange.fromMap) : <RateChange>[];
+  final groceries = version >= 3 ? rows('groceries', GroceryList.fromMap) : null;
+  final expenses = version >= 4 ? rows('expenses', Expense.fromMap) : null;
+  final bills = version >= 4 ? rows('bills', RecurringBill.fromMap) : null;
+  if (expenses != null) {
+    unique0('expenses', expenses.map((e) => e.id));
+    for (final e in expenses) {
+      if (!_date.hasMatch(e.date)) throw BackupException('bad expense date');
+      if (e.amount < 0 || e.amount > maxAmount) throw BackupException('bad expense amount');
+    }
+  }
+  if (bills != null) {
+    unique0('bills', bills.map((b) => b.id));
+    for (final b in bills) {
+      if (!_date.hasMatch(b.since)) throw BackupException('bad bill date');
+      if (b.lastPaid.isNotEmpty && !_date.hasMatch(b.lastPaid)) {
+        throw BackupException('bad bill paid date');
+      }
+      final monthly = b.everyDays == 0 && b.dueDay >= 1 && b.dueDay <= 31;
+      final everyN = b.dueDay == 0 && b.everyDays >= 1 && b.everyDays <= 366;
+      if (!monthly && !everyN) throw BackupException('bad bill due day');
+      if (b.amount < 0 || b.amount > maxAmount) throw BackupException('bad bill amount');
+    }
+  }
+  if (groceries != null) {
+    unique0('groceries', groceries.map((g) => g.id));
+    for (final g in groceries) {
+      if (!_date.hasMatch(g.date)) throw BackupException('bad grocery date');
+    }
+  }
+
+  // Ids must be unique, and every entry/payment must belong to a helper.
+  void unique(String key, Iterable<int?> ids) {
+    final seen = <int>{};
+    for (final id in ids) {
+      if (!seen.add(id!)) throw BackupException('duplicate id $id in $key');
+    }
+  }
+
+  unique('vendors', vendors.map((v) => v.id));
+  unique('entries', entries.map((e) => e.id));
+  unique('payments', payments.map((p) => p.id));
+  unique('rates', rates.map((r) => r.id));
+  final vendorIds = {for (final v in vendors) v.id};
+  for (final v in vendors) {
+    if (!_date.hasMatch(v.startDate)) throw BackupException('bad start date');
+    if (v.endDate.isNotEmpty && !_date.hasMatch(v.endDate)) {
+      throw BackupException('bad last day');
+    }
+  }
+  for (final e in entries) {
+    if (!vendorIds.contains(e.vendorId)) throw BackupException('entry for unknown helper');
+    if (!_date.hasMatch(e.date)) throw BackupException('bad entry date');
+  }
+  for (final p in payments) {
+    if (!vendorIds.contains(p.vendorId)) throw BackupException('payment for unknown helper');
+    if (!_date.hasMatch(p.date) || !_month.hasMatch(p.month)) {
+      throw BackupException('bad payment date');
+    }
+  }
+
+  for (final r in rates) {
+    if (!vendorIds.contains(r.vendorId)) throw BackupException('price for unknown helper');
+    if (!_date.hasMatch(r.from)) throw BackupException('bad price date');
+  }
+
+  return BackupData(
+    version: version,
+    exportedAt: exportedAt,
+    lang: lang,
+    vendors: vendors,
+    entries: entries,
+    payments: payments,
+    rates: rates,
+    groceries: groceries,
+    expenses: expenses,
+    bills: bills,
+    prefs: {
+      if (settings is Map)
+        for (final e in backupPrefKeys.entries)
+          if (settings[e.key] != null && settings[e.key].runtimeType == e.value)
+            e.key: settings[e.key] as Object,
+    },
+  );
+}
+
+void unique0(String key, Iterable<int?> ids) {
+  final seen = <int>{};
+  for (final id in ids) {
+    if (id == null || !seen.add(id)) throw BackupException('duplicate id $id in $key');
+  }
+}
+
+/// Replaces all data in [db] with [data] in one transaction.
+Future<void> restoreBackup(AppDb db, BackupData data) => db.replaceAll(
+      vendors: data.vendors,
+      entries: data.entries,
+      payments: data.payments,
+      rates: data.rates,
+      groceries: data.groceries,
+      expenses: data.expenses,
+      bills: data.bills,
+    );
+
+/// Whether to remind about a backup on the Today screen: [days] or more since
+/// the last backup (or since the app was first used, if never), unless the
+/// reminder was snoozed until after [today].
+bool shouldNudgeBackup({
+  required DateTime today,
+  DateTime? lastBackup,
+  DateTime? firstUse,
+  DateTime? snoozedUntil,
+  int days = 14,
+}) {
+  if (snoozedUntil != null && today.isBefore(snoozedUntil)) return false;
+  final since = lastBackup ?? firstUse;
+  if (since == null) return false;
+  return today.difference(since).inDays >= days;
+}
+
+
+/// Weekly automatic backup: due when there is none yet, or the last one is
+/// [days] or more old.
+bool autoBackupDue(DateTime? last, DateTime today, {int days = 7}) =>
+    last == null || today.difference(last).inDays >= days;
+
+/// Of the automatic backup file names (they sort by date), the ones to
+/// delete so only the newest [keep] stay.
+List<String> autoBackupsToDelete(List<String> names, {int keep = 5}) {
+  final sorted = [...names]..sort();
+  return sorted.length <= keep ? [] : sorted.sublist(0, sorted.length - keep);
+}

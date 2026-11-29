@@ -1,0 +1,312 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../strings.dart';
+import '../theme.dart';
+import 'splash_screen.dart' show HomerollIcon;
+import 'widgets.dart';
+
+class _Preset {
+  final String key;
+  final VendorKind kind;
+  final String unit;
+  const _Preset(this.key, this.kind, [this.unit = '']);
+}
+
+const _presets = [
+  _Preset('milk', VendorKind.delivery, 'L'),
+  _Preset('maid', VendorKind.staff),
+  _Preset('cook', VendorKind.staff),
+  _Preset('water', VendorKind.delivery, 'can'),
+  _Preset('newspaper', VendorKind.fixed),
+  _Preset('dhobi', VendorKind.dhobi, 'pc'),
+  _Preset('driver', VendorKind.staff),
+  _Preset('flowers', VendorKind.delivery),
+];
+
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  int _step = 0;
+  /// Simple (true) or Full (false); nothing chosen until the user taps.
+  bool? _style0;
+
+  /// Bottom bar on steps 2 and 3: "← Back" and a big "Next".
+  Widget _nav(AppState s, {required int back, VoidCallback? next, String? nextLabel}) {
+    String l(String k) => tr(s.lang, k);
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            onPressed: () => setState(() => _step = back),
+            icon: const Icon(Icons.arrow_back),
+            label: Text(l('back')),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 2,
+          child: FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            onPressed: next,
+            child: Text(nextLabel ?? '${l('next')} →', style: const TextStyle(fontSize: 18)),
+          ),
+        ),
+      ],
+    );
+  }
+  final Set<String> _picked = {'milk', 'maid'};
+  bool _saving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+          // 0 language → 1 app style (Simple / Full) → 2 who comes.
+          child: _step == 0
+              ? _language(s)
+              : _step == 1
+                  ? _style(s)
+                  : _pick(s),
+        ),
+      ),
+    );
+  }
+
+  Widget _language(AppState s) {
+    String l(String k) => tr(s.lang, k);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Align(alignment: Alignment.centerLeft, child: HomerollIcon(size: 64)),
+        const SizedBox(height: 24),
+        Text(l('welcomeTitle'),
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        Text(l('welcomeSub'),
+            style: TextStyle(fontSize: 16, color: AppColors.muted)),
+        const SizedBox(height: 28),
+        Text(l('chooseLanguage').toUpperCase(),
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
+        const SizedBox(height: 10),
+        for (final code in supportedLangs) ...[
+          _LangTile(
+            label: langNames[code]!,
+            selected: s.lang == code,
+            onTap: () => s.setLang(code),
+          ),
+          const SizedBox(height: 10),
+        ],
+        const Spacer(),
+        Text(l('noLogin'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: AppColors.muted)),
+        const SizedBox(height: 10),
+        FilledButton(
+          onPressed: () => setState(() => _step = 1),
+          child: Text(l('continue')),
+        ),
+      ],
+    );
+  }
+
+  /// Simple (elder-friendly) or Full. Two big cards; can change later.
+  Widget _style(AppState s) {
+    String l(String k) => tr(s.lang, k);
+    Widget card(bool simple, IconData icon) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: BigChoice(
+            borderWidth: _style0 == simple ? 3 : 2,
+            border: _style0 == simple ? AppColors.primary : AppColors.line,
+            background: _style0 == simple ? AppColors.primarySoft : AppColors.card,
+            // Tap = choose (no jumping ahead); "Next" moves on.
+            onTap: () => setState(() => _style0 = simple),
+            child: Row(
+              children: [
+                Icon(icon, size: 40, color: AppColors.primary),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l(simple ? 'simpleTitle' : 'fullTitle'),
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                      Text(l(simple ? 'simpleSub' : 'fullSub'),
+                          style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                    ],
+                  ),
+                ),
+                if (_style0 == simple)
+                  Icon(Icons.check_circle, color: AppColors.primary, size: 30),
+              ],
+            ),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l('stepOf').replaceAll('{n}', '2'),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
+        const SizedBox(height: 6),
+        Text(l('chooseStyle'),
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(l('chooseStyleSub'), style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 24),
+        card(true, Icons.elderly),
+        card(false, Icons.dashboard_outlined),
+        const Spacer(),
+        _nav(s, back: 0, next: _style0 == null
+            ? null
+            : () async {
+                await s.setSimpleMode(_style0!);
+                if (mounted) setState(() => _step = 2);
+              }),
+      ],
+    );
+  }
+
+  Widget _pick(AppState s) {
+    String l(String k) => tr(s.lang, k);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l('stepOf').replaceAll('{n}', '3'),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
+        const SizedBox(height: 6),
+        Text(l('whoComes'),
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(l('tapAll'), style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 18),
+        Expanded(
+          child: GridView.count(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.4,
+            children: [
+              for (final p in _presets)
+                _PickTile(
+                  label: l(p.key),
+                  selected: _picked.contains(p.key),
+                  onTap: () => setState(() {
+                    _picked.contains(p.key)
+                        ? _picked.remove(p.key)
+                        : _picked.add(p.key);
+                  }),
+                ),
+            ],
+          ),
+        ),
+        _nav(s, back: 1, nextLabel: l('startTracking'),
+            next: _saving ? null : () => _finish(s)),
+      ],
+    );
+  }
+
+  Future<void> _finish(AppState s) async {
+    setState(() => _saving = true);
+    // Helpers have usually been coming all month: count from the 1st, so
+    // earlier days are there to check and change (no "start from" prompts).
+    final now = s.now();
+    final today = ymd(DateTime(now.year, now.month, 1));
+    final vendors = [
+      for (final p in _presets)
+        if (_picked.contains(p.key))
+          Vendor(
+            name: tr(s.lang, p.key),
+            presetKey: p.key, // the name follows the app language
+            kind: p.kind,
+            unit: p.unit,
+            defaultQty: 1,
+            startDate: today,
+          ),
+    ];
+    await s.finishOnboarding(vendors);
+  }
+}
+
+class _LangTile extends StatelessWidget {
+  const _LangTile({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primarySoft : AppColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+            color: selected ? AppColors.primary : AppColors.border,
+            width: selected ? 2 : 1),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          alignment: Alignment.centerLeft,
+          child: Text(label,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    );
+  }
+}
+
+class _PickTile extends StatelessWidget {
+  const _PickTile({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primarySoft : AppColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+            color: selected ? AppColors.primary : AppColors.border,
+            width: selected ? 2 : 1),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                Icon(Icons.check, size: 18, color: AppColors.primary),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(label,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

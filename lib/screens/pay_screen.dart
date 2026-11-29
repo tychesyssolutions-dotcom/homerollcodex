@@ -1,0 +1,445 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../strings.dart';
+import '../theme.dart';
+import '../upi.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'bill_card.dart' show billRows;
+import 'bill_screen.dart' show billTitle, datesText, whatsappNumber;
+import 'brand_card.dart';
+import 'signature_screen.dart';
+import 'widgets.dart';
+import '../numbers.dart';
+
+/// "డబ్బులు ఇచ్చాను" (I paid): the ONE way to record money given to a
+/// helper, whether before the month ends (advance), at month end, or on the
+/// spot. Balances carry from bill to bill, so the app works out the rest.
+class PayScreen extends StatefulWidget {
+  const PayScreen({super.key, required this.vendorId, this.periodMonth});
+  final int vendorId;
+
+  /// The bill the money is for; the running bill when null.
+  final DateTime? periodMonth;
+
+  @override
+  State<PayScreen> createState() => _PayScreenState();
+}
+
+class _PayScreenState extends State<PayScreen> {
+  String _step = 'choose'; // choose → other → confirm → done
+  final _amount = TextEditingController();
+  Payment? _saved;
+  /// The helper's signature for this payment, once taken.
+  File? _signature;
+  double _left = 0;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  double get _value => parseAmount(_amount.text.trim()) ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final matches = s.vendors.where((x) => x.id == widget.vendorId);
+    if (matches.isEmpty) return const Scaffold();
+    final v = matches.first;
+    final name = v.whoIn(s.lang);
+    final owed = s.outstandingFor(v);
+
+    Widget title(String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(t,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.5)),
+        );
+    ButtonStyle bigGreen() => FilledButton.styleFrom(
+        backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(64));
+
+    Widget body;
+    Future<void> record({String note = ''}) async {
+      final p = await s.recordPaid(v, _value, periodMonth: widget.periodMonth, note: note);
+      if (!mounted) return;
+      setState(() {
+        _saved = p;
+        _left = s.outstandingFor(s.vendors.firstWhere((x) => x.id == v.id));
+        _step = 'done';
+      });
+      s.say(l('paySentence').split('\n').first
+          .replaceAll('{name}', name)
+          .replaceAll('{x}', rupees(_value)));
+    }
+
+    switch (_step) {
+      case 'choose':
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            title(l('payHowMuch')),
+            if (owed > 0) ...[
+              BigChoice(
+                background: AppColors.successSoft,
+                border: AppColors.success,
+                borderWidth: 3,
+                onTap: () => setState(() {
+                  _amount.text = qtyText(owed);
+                  _step = 'confirm';
+                }),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l('payFull'),
+                        style: TextStyle(fontSize: 18, color: AppColors.success)),
+                    Text(rupees(owed),
+                        style: TextStyle(
+                            fontFamily: amountFont,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.success)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(64),
+                  backgroundColor: AppColors.card,
+                  side: BorderSide(color: AppColors.line, width: 2)),
+              onPressed: () => setState(() {
+                _amount.clear();
+                _step = 'other';
+              }),
+              child: Text(owed > 0 ? l('payOther') : l('payAmount'),
+                  style: const TextStyle(fontSize: 20)),
+            ),
+            const SizedBox(height: 16),
+            Text(l('payHint'),
+                style: TextStyle(fontSize: 15, color: AppColors.muted, height: 1.6)),
+          ],
+        );
+      case 'other':
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            title(l('payHowMuch')),
+            TextField(
+              controller: _amount,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: const TextStyle(
+                  fontFamily: amountFont, fontSize: 36, fontWeight: FontWeight.w700),
+              decoration: InputDecoration(
+                  prefixText: '₹ ', errorText: amountError(s.lang, _amount.text)),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              style: bigGreen(),
+              onPressed: _value <= 0 ? null : () => setState(() => _step = 'confirm'),
+              child: Text(l('next'), style: const TextStyle(fontSize: 20)),
+            ),
+          ],
+        );
+      case 'confirm':
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(18),
+                border: AppColors.dark ? Border.all(color: AppColors.border) : null,
+                boxShadow: AppDecor.shadow,
+              ),
+              child: Text(
+                  l('paySentence')
+                      .replaceAll('{name}', name)
+                      .replaceAll('{x}', rupees(_value)),
+                  style: const TextStyle(fontSize: 22, height: 1.6)),
+            ),
+            const SizedBox(height: 20),
+            // Has a UPI ID: pay from here in GPay / PhonePe / Paytm.
+            if (isValidUpiId(v.upiId)) ...[
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    minimumSize: const Size.fromHeight(64)),
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  var ok = false;
+                  try {
+                    ok = await launchUrl(
+                        upiPayUri(upiId: v.upiId, name: name, amount: _value,
+                            note: 'Homeroll'),
+                        mode: LaunchMode.externalApplication);
+                  } catch (_) {}
+                  if (!ok) {
+                    messenger.showSnackBar(SnackBar(content: Text(l('noUpiApp'))));
+                    return;
+                  }
+                  if (!context.mounted) return;
+                  // UPI apps don't reliably tell us: ask.
+                  final paid = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      content: Text('${l('didYouPay')}\n${rupees(_value)} → $name',
+                          style: const TextStyle(fontSize: 18)),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: Text(l('notYet'))),
+                        FilledButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: Text(l('yesPaid'))),
+                      ],
+                    ),
+                  );
+                  if (paid == true) await record(note: 'UPI');
+                },
+                icon: const Icon(Icons.qr_code_2, size: 28),
+                label: Text(l('payByUpiApp'), style: const TextStyle(fontSize: 19)),
+              ),
+              const SizedBox(height: 10),
+            ],
+            FilledButton(
+              style: bigGreen(),
+              onPressed: () => record(),
+              child: Text(l(isValidUpiId(v.upiId) ? 'paidInCash' : 'yesSave'),
+                  style: const TextStyle(fontSize: 20)),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+              onPressed: () => setState(() => _step = 'choose'),
+              child: Text(l('noChange')),
+            ),
+          ],
+        );
+      default: // done
+        body = Column(
+          children: [
+            const SizedBox(height: 24),
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                  color: AppColors.successSoft, shape: BoxShape.circle),
+              child: Icon(Icons.check, size: 56, color: AppColors.success),
+            ),
+            const SizedBox(height: 14),
+            Text(l('saved'),
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(
+                _left > 0
+                    ? l('payLeft').replaceAll('{x}', rupees(_left))
+                    : _left < 0
+                        ? l('payExtra').replaceAll('{x}', rupees(-_left))
+                        : l('payAllDone'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 19, height: 1.6)),
+            const SizedBox(height: 24),
+            // The receipt (the same card that is sent).
+            Center(
+              child: FittedBox(
+                child: RepaintBoundary(key: _receiptKey, child: _receipt(s, v, name)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Cash: the helper can sign to confirm (shown on the receipt).
+            if (_saved?.id != null && _signature == null) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                onPressed: () async {
+                  final ok = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => SignatureScreen(
+                              paymentId: _saved!.id!, who: name, amount: rupees(_value))));
+                  if (ok == true) {
+                    final f = await existingSignature(_saved!.id!);
+                    if (mounted) setState(() => _signature = f);
+                  }
+                },
+                icon: const Icon(Icons.draw_outlined),
+                label: Text(l('signGet'), style: const TextStyle(fontSize: 17)),
+              ),
+              const SizedBox(height: 10),
+            ],
+            // Send it: straight to the helper's chat when we have their number.
+            FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.whatsapp, foregroundColor: AppColors.onStrong,
+                    minimumSize: const Size.fromHeight(64)),
+                onPressed: () => _sendReceipt(s, v, name),
+                icon: const Icon(Icons.send),
+                label: Text(
+                    l(whatsappNumber(v.phone) != null ? 'sendReceipt' : 'shareReceipt'),
+                    style: const TextStyle(fontSize: 19)),
+              ),
+            const SizedBox(height: 10),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(220, 60)),
+              onPressed: () => Navigator.pop(context),
+              child: Text(l('done')),
+            ),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: () async {
+                if (_saved != null) await s.deletePayment(_saved!);
+                if (context.mounted) Navigator.pop(context);
+              },
+              child: Text(l('mistakeRemove'), style: const TextStyle(fontSize: 17)),
+            ),
+          ],
+        );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l('payTitle').replaceAll('{name}', name))),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [body]),
+    );
+  }
+
+  final _receiptKey = GlobalKey();
+
+  /// The receipt as the app's branded card, straight to the helper's chat.
+  Future<void> _sendReceipt(AppState s, Vendor v, String name) async {
+    String l(String k) => tr(s.lang, k);
+    final caption = l('receiptText')
+        .replaceAll('{name}', name)
+        .replaceAll('{d}', shortDate(s.lang, s.now()))
+        .replaceAll('{x}', rupees(_value))
+        .replaceAll('{left}', rupees(_left > 0 ? _left : 0));
+    try {
+      await sendCard(_receiptKey,
+          fileName: 'receipt_${v.id}_${ymd(s.now())}',
+          caption: caption,
+          number: whatsappNumber(v.phone));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l('shareFailed'))));
+    }
+  }
+
+  /// The receipt card (also what is sent).
+  Widget _receipt(AppState s, Vendor v, String name) {
+    String l(String k) => tr(s.lang, k);
+    final lang = s.lang;
+    final pm = widget.periodMonth ?? s.currentPeriodMonth(v);
+    final bill = s.billFor(v, pm);
+    final previous = s.previousBalanceFor(v, pm);
+    TextStyle t(double size, {FontWeight w = FontWeight.w400, Color c = LightColors.ink, String? f}) =>
+        BrandCard.text(lang, size, w: w, c: c, f: f);
+    Widget row(String a, String b, {Color c = LightColors.ink}) => Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: LightColors.divider))),
+          child: Row(children: [
+            Expanded(child: Text(a, style: t(14))),
+            Text(b, style: t(14, w: FontWeight.w600, f: amountFont, c: c)),
+          ]),
+        );
+    return BrandCard(
+      lang: lang,
+      emoji: '🧾',
+      title: l('receiptTitle'),
+      subtitle: '${v.fullName(lang)} · ${l('paidOnDate').replaceAll('{d}', shortDate(lang, s.now()))}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: LightColors.cream,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l('receiptGiven'), style: t(13, c: LightColors.muted)),
+                      Text(rupees(_value),
+                          style: t(34, w: FontWeight.w700, f: amountFont, c: LightColors.success)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: LightColors.success, width: 2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text('${l('paid')} ✓',
+                      style: t(14, w: FontWeight.w700, c: LightColors.success)),
+                ),
+              ],
+            ),
+          ),
+          // The whole bill this payment is for: litres × rate, days not
+          // come, salary and leaves, bonuses, earlier balance.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('${l('bill')[0].toUpperCase()}${l('bill').substring(1)} · ${billTitle(bill, lang)}',
+                    style: t(13, w: FontWeight.w700, c: LightColors.muted)),
+                for (final r in billRows(bill, lang, previous: previous))
+                  row(r.label, r.value,
+                      c: r.tone < 0
+                          ? LightColors.warn
+                          : r.tone > 0
+                              ? LightColors.success
+                              : LightColors.ink),
+                if (bill.vendor.kind == VendorKind.delivery && bill.skippedDates.isNotEmpty)
+                  row('${l('skippedOn')}: ${datesText(bill, lang, bill.skippedDates)}', ''),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
+            child: Column(children: [
+              row(l('receiptTo'), name),
+              if (_saved?.note.isNotEmpty ?? false) row(l('receiptHow'), _saved!.note),
+              if (_left > 0)
+                row(l('billLeft'), rupees(_left), c: LightColors.warn)
+              else if (_left < 0)
+                row(l('receiptExtra'), rupees(-_left), c: LightColors.success)
+              else
+                row(l('billLeft'), rupees(0), c: LightColors.success),
+            ]),
+          ),
+          if (_signature != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l('signedBy').replaceAll('{name}', name), style: t(12, c: LightColors.muted)),
+                  const SizedBox(height: 4),
+                  Container(
+                    height: 70,
+                    decoration: const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: LightColors.border)),
+                    ),
+                    child: Image.file(_signature!, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

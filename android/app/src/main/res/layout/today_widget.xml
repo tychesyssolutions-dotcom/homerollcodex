@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Homeroll · Today widget. Strings come from Dart (lib/widget_sync.dart). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/header"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="@string/widget_title"
+                android:textColor="@color/widget_text"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/total"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/widget_accent"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- One tap: the app opens on the spoken daily check-in. -->
+        <TextView
+            android:id="@+id/checkin"
+            android:layout_width="56dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_btn_done"
+            android:contentDescription="@string/widget_checkin"
+            android:gravity="center"
+            android:text="🎤"
+            android:textSize="22sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/widget_btn_todo"
+        android:gravity="center"
+        android:minHeight="56dp"
+        android:padding="8dp"
+        android:text="@string/widget_open_app"
+        android:textColor="@color/widget_text"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/row0"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/btn0" style="@style/WidgetButton">
+            <TextView android:id="@+id/name0" style="@style/WidgetButtonName" />
+            <TextView android:id="@+id/status0" style="@style/WidgetButtonStatus" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btn1" style="@style/WidgetButton"
+            android:layout_marginStart="8dp">
+            <TextView android:id="@+id/name1" style="@style/WidgetButtonName" />
+            <TextView android:id="@+id/status1" style="@style/WidgetButtonStatus" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/btn2" style="@style/WidgetButton">
+            <TextView android:id="@+id/name2" style="@style/WidgetButtonName" />
+            <TextView android:id="@+id/status2" style="@style/WidgetButtonStatus" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btn3" style="@style/WidgetButton"
+            android:layout_marginStart="8dp">
+            <TextView android:id="@+id/name3" style="@style/WidgetButtonName" />
+            <TextView android:id="@+id/status3" style="@style/WidgetButtonStatus" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

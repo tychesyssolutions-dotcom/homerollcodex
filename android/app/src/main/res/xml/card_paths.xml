@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the "cards" folder (bill / receipt / grocery pictures, backups being
+     shared) can be handed to WhatsApp. Nothing else in the app's storage. -->
+<paths>
+    <cache-path name="cards" path="cards/" />
+</paths>

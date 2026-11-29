@@ -1,0 +1,750 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../strings.dart';
+import '../theme.dart';
+import 'widgets.dart';
+import '../translit.dart';
+import '../upi.dart';
+import 'rate_change_screen.dart';
+import 'voice_add_helper_screen.dart';
+import 'voice_screen.dart' show MicInField;
+import '../numbers.dart';
+
+class VendorFormScreen extends StatefulWidget {
+  const VendorFormScreen({super.key, this.vendor, this.copyFrom});
+
+  /// The helper being edited, or null to add a new one.
+  final Vendor? vendor;
+
+  /// Add a new helper pre-filled from this one (e.g. a second milkman):
+  /// same type, today's price, quantity, unit and pay settings; a new name,
+  /// no phone or UPI, starting today.
+  final Vendor? copyFrom;
+
+  @override
+  State<VendorFormScreen> createState() => _VendorFormScreenState();
+}
+
+class _VendorFormScreenState extends State<VendorFormScreen> {
+  final _form = GlobalKey<FormState>();
+  late VendorKind _kind;
+  /// Which weekdays they come (Mon = index 0). All true = every day.
+  late List<bool> _days;
+  late int _billStartDay;
+  late bool _paysDaily;
+
+  /// The work: a setup-list key ('milk', 'maid'...), '' for "other" (then
+  /// [_name] is what they call it), or null while nothing is picked.
+  String? _work;
+  bool _showKind = false;
+  /// Editing: the work grid stays folded (one line) unless "Change" is
+  /// tapped, so the fields people actually edit come first.
+  bool _changeWork = false;
+
+  /// "Since when do they come?" New helpers default to the 1st of this
+  /// month, so earlier days of the month are counted straight away.
+  late DateTime _start;
+  /// The person's name as shown in each language (corrections kept).
+  final _alt = {for (final l in supportedLangs) l: TextEditingController()};
+  /// Dhobi: price per type of clothing.
+  final _itemRate = {
+    for (final t in dhobiItemTypes) if (t != 'other') t: TextEditingController()
+  };
+  late final TextEditingController _person, _name, _rate, _qty, _unit, _salary, _leaves, _phone, _upi;
+
+  @override
+  void initState() {
+    super.initState();
+    final v = widget.vendor ?? widget.copyFrom;
+    final copying = widget.vendor == null && v != null;
+    _kind = v?.kind ?? VendorKind.delivery;
+    _days = [
+      for (var d = 1; d <= 7; d++)
+        v == null ? true : !v.isOffDay(DateTime(2024, 1, d)) // 1 Jan 2024 = Monday
+    ];
+    _billStartDay = v?.billStartDay ?? 1;
+    _paysDaily = v?.paysDaily ?? false;
+    final s = context.read<AppState>();
+    final today = s.now();
+    _start = widget.vendor != null
+        ? DateTime.parse(widget.vendor!.startDate)
+        : DateTime(today.year, today.month, 1);
+    String num(double? x) => x == null || x == 0 ? '' : qtyText(x);
+    // Today's price (after any price changes), not the starting price.
+    final price = v == null ? null : priceOn(v, s.now());
+    _work = v?.presetKey;
+    _name = TextEditingController(text: v == null || v.presetKey.isNotEmpty ? '' : v.name);
+    _person = TextEditingController(text: copying ? '' : v?.person ?? '');
+    if (v != null) {
+      for (final e in _itemRate.entries) {
+        final r = v.itemRates[e.key];
+        if (r != null) e.value.text = qtyText(r);
+      }
+    }
+    if (!copying && v != null) {
+      for (final l in supportedLangs) {
+        _alt[l]!.text = v.personIn(l);
+      }
+    }
+    _rate = TextEditingController(
+        text: num(v == null || v.kind == VendorKind.staff ? v?.rate : price));
+    _qty = TextEditingController(text: v == null ? '1' : qtyText(v.defaultQty));
+    _unit = TextEditingController(text: v?.unit ?? '');
+    _salary = TextEditingController(
+        text: num(v == null || v.kind != VendorKind.staff ? v?.salary : price));
+    _leaves = TextEditingController(text: (v?.paidLeaves ?? 0).toString());
+    _phone = TextEditingController(text: copying ? '' : v?.phone ?? '');
+    _upi = TextEditingController(text: copying ? '' : v?.upiId ?? '');
+  }
+
+  @override
+  void dispose() {
+    for (final c in [..._alt.values, ..._itemRate.values]) {
+      c.dispose();
+    }
+    for (final c in [_person, _name, _rate, _qty, _unit, _salary, _leaves, _phone, _upi]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final editing = widget.vendor != null;
+
+    // Prices may be left empty when adding: "we'll add the rate later".
+    // The helper's card then asks for it.
+    String? numberValidator(String? v) {
+      final t = (v ?? '').trim();
+      if (t.isEmpty) return null;
+      final n = parseNum(t);
+      if (n == null || n < 0) return l('invalidNumber');
+                if (n > maxAmount) return l('tooBig');
+      return null;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l(editing
+            ? 'editHelper'
+            : widget.copyFrom != null
+                ? 'copyHelper'
+                : 'addHelper')),
+        actions: [
+          if (editing)
+            IconButton(
+              tooltip: l('delete'),
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _delete(s),
+            ),
+        ],
+      ),
+      body: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (s.voiceIn && widget.vendor == null && widget.copyFrom == null) ...[
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong,
+                    minimumSize: const Size.fromHeight(56)),
+                onPressed: () => Navigator.pushReplacement(context,
+                    MaterialPageRoute(builder: (_) => const VoiceAddHelperScreen())),
+                icon: const Icon(Icons.mic),
+                label: Text(l('vaTitle'), style: const TextStyle(fontSize: 18)),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (editing && !_changeWork && _work != null)
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                decoration: AppDecor.card(radius: 18),
+                child: Row(
+                  children: [
+                    Text(_work!.isEmpty ? '🧾' : workPicture(_work!, _kind),
+                        style: const TextStyle(fontSize: 30)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                          _work!.isEmpty ? _name.text : tr(s.lang, _work!),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _changeWork = true),
+                      child: Text(l('changeWork')),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+            Text(l('workQ'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.05,
+              children: [
+                for (final k in [...presetKeys, ''])
+                  _workTile(s, k),
+              ],
+            ),
+            ],
+            if (_work == '') ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _name,
+                style: const TextStyle(fontSize: 18),
+                decoration: InputDecoration(
+                  labelText: l('workName'),
+                  suffixIcon: MicInField(onText: (t) => setState(() => _name.text = t)),
+                ),
+                textCapitalization: TextCapitalization.words,
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty ? l('required') : null,
+              ),
+            ],
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _person,
+              style: const TextStyle(fontSize: 18),
+              decoration: InputDecoration(
+                labelText: l('personName'),
+                hintText: l('personHint'),
+                suffixIcon: MicInField(onText: (t) => setState(() {
+                  _person.text = t;
+                  _refreshAlt(force: true);
+                })),
+              ),
+              textCapitalization: TextCapitalization.words,
+              onChanged: (_) => setState(() => _refreshAlt(force: true)),
+            ),
+            if (_person.text.trim().isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(l('nameOtherLangs'), style: const TextStyle(fontSize: 15)),
+                subtitle: Text(
+                    supportedLangs.map((x) => _alt[x]!.text).where((x) => x.isNotEmpty).join(' · '),
+                    style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                children: [
+                  for (final lang in supportedLangs)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: TextField(
+                        controller: _alt[lang],
+                        style: const TextStyle(fontSize: 17),
+                        decoration: InputDecoration(labelText: langNames[lang], isDense: true),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  Text(l('nameOtherLangsHint'),
+                      style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            const SizedBox(height: 16),
+            // The work sets the pay type (maid = monthly salary). Only
+            // "other" work, or a tap on "change", shows the choices.
+            if (_work == '' || _showKind || _work == null) ...[
+            Text(l('payType'),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700, color: AppColors.muted)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final k in VendorKind.values)
+                    ChoiceChip(
+                      label: Text(l('kind_${k.name}')),
+                      selected: _kind == k,
+                      onSelected: (_) => setState(() => _kind = k),
+                    ),
+                ],
+              ),
+            ] else
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _showKind = true),
+                  icon: const Icon(Icons.tune, size: 18),
+                  label: Text('${l('payType')}: ${l('kind_${_kind.name}')} · ${l('change')}'),
+                ),
+              ),
+            if (_kind == VendorKind.staff || _kind == VendorKind.delivery) ...[
+              const SizedBox(height: 16),
+              Text(l('whichDays'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Material(
+                          color: _days[i] ? AppColors.primary : AppColors.card,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: AppColors.border),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => setState(() => _days[i] = !_days[i]),
+                            child: SizedBox(
+                              height: 52,
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                      weekdayNames[s.lang]![i].characters.take(s.lang == 'en' ? 3 : 2).toString(),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: _days[i] ? Colors.white : AppColors.ink)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                  _days.every((d) => d)
+                      ? l('everyDay')
+                      : l('onlyDays').replaceAll('{n}', '${_days.where((d) => d).length}'),
+                  style: TextStyle(color: AppColors.muted)),
+            ],
+            const SizedBox(height: 16),
+            // Since when do they come: days from here on are counted.
+            Card(
+              child: ListTile(
+                leading: Icon(Icons.event_outlined, color: AppColors.primary),
+                title: Text(l('sinceWhen')),
+                subtitle: Text(
+                    '${_start.day} ${monthNames[s.lang]![_start.month - 1]} ${_start.year}',
+                    style: TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                trailing: Text(l('change'),
+                    style: TextStyle(
+                        color: AppColors.primary, fontWeight: FontWeight.w600)),
+                onTap: () => _pickStart(s),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (!_priceEditable(s)) ...[
+              _priceRow(s),
+              const SizedBox(height: 12),
+            ],
+            if (_kind == VendorKind.delivery) ...[
+              if (_priceEditable(s)) ...[
+                AmountBox(
+                  question: l('askRate'),
+                  controller: _rate,
+                  hint: l('amountLater'),
+                  validator: numberValidator,
+                ),
+                const SizedBox(height: 12),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _qty,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: l('usualQty')),
+                      validator: (v) {
+                        final n = parseNum((v ?? '').trim());
+                        if (n == null || n <= 0) return l('invalidNumber');
+                if (n > maxAmount) return l('tooBig');
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _unit,
+                      decoration: InputDecoration(labelText: l('unit')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_kind == VendorKind.staff) ...[
+              if (_priceEditable(s)) ...[
+                AmountBox(
+                  question: l('askSalary'),
+                  controller: _salary,
+                  hint: l('amountLater'),
+                  validator: numberValidator,
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _leaves,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: l('paidLeavesLabel')),
+                // Paid leaves a month: 0 to 31 (5000 is a slip, e.g. the
+                // salary typed in the wrong box).
+                validator: (v) {
+                  final n = parseIntAny((v ?? '').trim());
+                  return n == null || n < 0 || n > 31 ? l('leavesBad') : null;
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_kind == VendorKind.fixed && _priceEditable(s))
+              AmountBox(
+                  question: l('askMonthly'),
+                  controller: _rate,
+                  hint: l('amountLater'),
+                  validator: numberValidator,
+                ),
+            if (_kind == VendorKind.dhobi && _priceEditable(s))
+              AmountBox(
+                  question: l('askPiece'),
+                  controller: _rate,
+                  hint: l('amountLater'),
+                  validator: numberValidator,
+                ),
+            const SizedBox(height: 12),
+            if (_kind == VendorKind.dhobi) ...[
+              Text(l('itemPrices'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(l('itemPricesHint'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              const SizedBox(height: 8),
+              for (final e in _itemRate.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Text(dhobiItemPics[e.key]!, style: const TextStyle(fontSize: 24)),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(l('item_${e.key}'), style: const TextStyle(fontSize: 17))),
+                      SizedBox(
+                        width: 130,
+                        child: TextFormField(
+                          controller: e.value,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                          decoration: InputDecoration(prefixText: '₹ ', isDense: true, hintText: _rate.text),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+            ],
+            Card(
+              child: ListTile(
+                leading: Icon(Icons.calendar_month_outlined, color: AppColors.primary),
+                title: Text(l('billStartDay')),
+                subtitle: Text(billPeriodHint(s.lang, _billStartDay),
+                    style: TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                trailing: Text(l('change'),
+                    style: TextStyle(
+                        color: AppColors.primary, fontWeight: FontWeight.w600)),
+                onTap: () async {
+                  final d = await pickBillDay(context, s.lang, _billStartDay);
+                  if (d != null) setState(() => _billStartDay = d);
+                },
+              ),
+            ),
+            if (_kind != VendorKind.fixed)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l('paysDailyLabel')),
+                subtitle: Text(l('paysDailySub')),
+                value: _paysDaily,
+                onChanged: (on) => setState(() => _paysDaily = on),
+              ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(labelText: l('phone')),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _upi,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                  labelText: l('upiId'), hintText: 'name@okaxis'),
+              validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.isEmpty || isValidUpiId(t)) return null;
+                return l('invalidUpi');
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+      // Save stays fixed at the bottom, always visible.
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong, minimumSize: const Size.fromHeight(56)),
+          onPressed: () => _save(s),
+          child: Text(l('save'), style: const TextStyle(fontSize: 19)),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save(AppState s) async {
+    if (_work == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr(s.lang, 'workQ'))));
+      return;
+    }
+    if (!_form.currentState!.validate()) return;
+    // Two helpers for the same work need a person's name to tell them apart.
+    final clash = s.vendors.any((x) =>
+        x.id != widget.vendor?.id &&
+        x.worksOn(s.now()) &&
+        _work!.isNotEmpty &&
+        x.presetKey == _work &&
+        x.person.trim().toLowerCase() == _person.text.trim().toLowerCase());
+    if (clash) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(s.lang, 'needPersonName'))));
+      return;
+    }
+    final old = widget.vendor;
+    if (old != null && old.billStartDay != _billStartDay) {
+      final count = await s.paymentCount(old);
+      if (count > 0) {
+        if (!mounted) return;
+        String l(String k) => tr(s.lang, k);
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(l('startDayChangeTitle')),
+            content: Text(l('startDayChangeBody')
+                .replaceAll('{n}', '$count')
+                .replaceAll('{old}', '${old.billStartDay}')
+                .replaceAll('{new}', '$_billStartDay')),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(l('cancel'))),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(l('changeAnyway'))),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
+    }
+    double d(TextEditingController c) => parseNum(c.text.trim()) ?? 0;
+    final base = old ?? Vendor(name: '', kind: _kind, startDate: ymd(_start));
+    final newPrice = _kind == VendorKind.staff ? d(_salary) : d(_rate);
+    // The price typed here is the STARTING price (new helper, first price,
+    // or a new pay type). Later changes go through "change rate".
+    final editable = _priceEditable(s);
+
+    final work = _work!;
+    final v = base.copyWith(
+      name: work.isEmpty ? _name.text.trim() : tr(s.lang, work),
+      presetKey: work,
+      person: _person.text.trim(),
+      personAlt: _altToSave,
+      itemRates: _kind == VendorKind.dhobi
+          ? {
+              for (final e in _itemRate.entries)
+                if ((parseNum(e.value.text) ?? 0) > 0) e.key: parseNum(e.value.text)!
+            }
+          : const {},
+      kind: _kind,
+      startDate: ymd(_start),
+      rate: _kind == VendorKind.staff ? 0 : (editable ? newPrice : old!.rate),
+      defaultQty: _kind == VendorKind.delivery ? d(_qty) : 1,
+      unit: _kind == VendorKind.dhobi ? 'pc' : _unit.text.trim(),
+      salary: _kind == VendorKind.staff ? (editable ? newPrice : old!.salary) : 0,
+      paidLeaves: _kind == VendorKind.staff
+          ? parseIntAny(_leaves.text.trim()) ?? 0
+          : 0,
+      // The day chips replace the old single weekly off.
+      weeklyOff: 0,
+      workDays: (_kind == VendorKind.staff || _kind == VendorKind.delivery) &&
+              !_days.every((d) => d)
+          ? [for (var i = 0; i < 7; i++) if (_days[i]) 1 << i].fold<int>(0, (a, b) => a | b)
+          : 0,
+      phone: _phone.text.trim(),
+      upiId: _upi.text.trim(),
+      billStartDay: _billStartDay,
+      paysDaily: _kind != VendorKind.fixed && _paysDaily,
+    );
+    if (old == null) {
+      await s.addVendor(v);
+    } else {
+      await s.updateVendor(v);
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  static const _workKind = {
+    'milk': (VendorKind.delivery, 'L'),
+    'maid': (VendorKind.staff, ''),
+    'cook': (VendorKind.staff, ''),
+    'water': (VendorKind.delivery, 'can'),
+    'newspaper': (VendorKind.fixed, ''),
+    'dhobi': (VendorKind.dhobi, 'pc'),
+    'driver': (VendorKind.staff, ''),
+    'flowers': (VendorKind.delivery, ''),
+  };
+
+  /// A big picture tile for one kind of work.
+  Widget _workTile(AppState s, String key) {
+    final on = _work == key;
+    return Material(
+      color: on ? AppColors.primarySoft : AppColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: on ? AppColors.primary : AppColors.border, width: on ? 3 : 1),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => setState(() {
+          _work = key;
+          // A new helper takes the usual pay type for that work.
+          final d = _workKind[key];
+          if (d != null && widget.vendor == null) {
+            _kind = d.$1;
+            _unit.text = d.$2;
+          }
+        }),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(key.isEmpty ? '➕' : workPicture(key, _kind),
+                style: const TextStyle(fontSize: 34)),
+            const SizedBox(height: 4),
+            Text(tr(s.lang, key.isEmpty ? 'workOther' : key),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                    fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Fills the other-language spellings from the typed name.
+  void _refreshAlt({bool force = false}) {
+    final p = _person.text.trim();
+    for (final l in supportedLangs) {
+      if (force || _alt[l]!.text.isEmpty) _alt[l]!.text = p.isEmpty ? '' : transliterate(p, l);
+    }
+  }
+
+  /// Only spellings that differ from the automatic one are stored.
+  Map<String, String> get _altToSave {
+    final p = _person.text.trim();
+    return {
+      for (final l in supportedLangs)
+        if (p.isNotEmpty &&
+            _alt[l]!.text.trim().isNotEmpty &&
+            _alt[l]!.text.trim() != transliterate(p, l))
+          l: _alt[l]!.text.trim()
+    };
+  }
+
+  /// The price can be typed only when it is the STARTING price: a new
+  /// helper, one that never had a price, or a new pay type. Otherwise it is
+  /// changed with the step-by-step "change rate" screen.
+  bool _priceEditable(AppState s) {
+    final old = widget.vendor;
+    if (old == null || old.kind != _kind) return true;
+    return priceOn(old, s.now()) == 0 && old.rateChanges.isEmpty;
+  }
+
+  /// "Current rate ₹40 · Change" for helpers that already have a price.
+  Widget _priceRow(AppState s) {
+    String l(String k) => tr(s.lang, k);
+    final v = widget.vendor!;
+    final price = priceOn(v, s.now());
+    final what = v.kind == VendorKind.staff
+        ? l('salary')
+        : v.kind == VendorKind.fixed
+            ? l('monthlyAmount')
+            : v.kind == VendorKind.dhobi
+                ? l('ratePerPiece')
+                : l('ratePerUnit');
+    return Card(
+      child: ListTile(
+        leading: Icon(Icons.currency_rupee, color: AppColors.primary),
+        title: Text(what),
+        subtitle: Text(rupees(price),
+            style: TextStyle(
+                fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink)),
+        trailing: Text(l('change'),
+            style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => RateChangeScreen(vendorId: v.id!))),
+      ),
+    );
+  }
+
+  Future<void> _pickStart(AppState s) async {
+    final today = s.now();
+    final picked = await showDatePicker(
+      context: context,
+      helpText: tr(s.lang, 'sinceWhen'),
+      initialDate: _start.isAfter(today) ? today : _start,
+      firstDate: DateTime(today.year - 2, 1, 1),
+      lastDate: today,
+      locale: Locale(s.lang),
+    );
+    if (picked != null) setState(() => _start = picked);
+  }
+
+  Future<void> _delete(AppState s) async {
+    String l(String k) => tr(s.lang, k);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(l('deleteConfirm')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.warn),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l('delete'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final undo = await s.deleteVendorUndoable(widget.vendor!);
+    messenger.showSnackBar(SnackBar(
+      content: Text(tr(s.lang, 'helperDeleted')),
+      duration: const Duration(seconds: 8),
+      persist: false,
+      action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: undo),
+    ));
+    if (!mounted) return;
+    // Close the form and the detail screen behind it.
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+}

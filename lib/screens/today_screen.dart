@@ -1,0 +1,905 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'dhobi_photos.dart';
+import 'checkin_screen.dart' show CheckInButton;
+import 'attention_cards.dart' show NeedsAttentionCard, UpcomingCard;
+import 'expenses_screen.dart' show ExpenseActionsRow;
+
+import '../app_state.dart';
+import '../billing.dart';
+import '../models.dart';
+import '../strings.dart';
+import '../theme.dart';
+import '../voice.dart';
+import 'quick_setup_screen.dart';
+import 'settings_screen.dart' show SettingsScreen, askUserName, runBackup;
+import 'voice_screen.dart';
+import 'vendor_detail_screen.dart';
+import 'vendor_form_screen.dart';
+import 'widgets.dart';
+
+class TodayScreen extends StatefulWidget {
+  const TodayScreen({super.key});
+
+  @override
+  State<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends State<TodayScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Last month is needed for the "less/more than last month" chip.
+    final s = context.read<AppState>();
+    final now = s.now();
+    s.ensureMonths([DateTime(now.year, now.month - 1)]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final today = s.now();
+    final vendors = s.activeVendors;
+    final dateLabel =
+        '${weekdayNames[s.lang]![today.weekday - 1]}, ${today.day} ${monthNames[s.lang]![today.month - 1]}';
+    final pendingDhobi = vendors
+        .where((v) => v.kind == VendorKind.dhobi)
+        .map((v) => s.dhobiPendingFor(v))
+        .fold(0.0, (a, b) => a + b);
+
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(dateLabel,
+                      style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                ),
+                if (s.voiceIn)
+                  IconButton.outlined(
+                    tooltip: l('speakToTell'),
+                    style: IconButton.styleFrom(
+                        backgroundColor: AppColors.successSoft,
+                        side: BorderSide(color: AppColors.border),
+                        minimumSize: const Size(48, 48)),
+                    icon: Icon(Icons.mic, color: AppColors.success),
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const VoiceScreen())),
+                  ),
+                if (s.voiceOut)
+                  IconButton.outlined(
+                    tooltip: l('readAloud'),
+                    style: IconButton.styleFrom(
+                        backgroundColor: AppColors.card,
+                        side: BorderSide(color: AppColors.border),
+                        minimumSize: const Size(48, 48)),
+                    icon: ValueListenableBuilder<bool>(valueListenable: Voice.speaking, builder: (_, on, __) => Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
+                    onPressed: () => Voice.toggle(
+                        l('voiceTotal').replaceAll('{x}', rupees(s.totalDueNow())), s.lang),
+                  ),
+                const ModeToggle(),
+                const SizedBox(width: 4),
+                IconButton.outlined(
+                  tooltip: l('settings'),
+                  style: IconButton.styleFrom(
+                      backgroundColor: AppColors.card,
+                      side: BorderSide(color: AppColors.border),
+                      minimumSize: const Size(48, 48)),
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // The greeting gets the whole width (the buttons are on the line above).
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: GreetingText(
+                  greeting: s.greetingOnly(),
+                  name: s.userName,
+                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+            ),
+            const NameNudge(),
+            const CheckInButton(),
+            const SizedBox(height: 10),
+            _DueCard(today: today),
+            const SizedBox(height: 12),
+            const ExpenseActionsRow(),
+            const NeedsAttentionCard(),
+            const UpcomingCard(),
+            if (s.backupNudge) ...[
+              const SizedBox(height: 12),
+              const BackupNudge(),
+            ],
+            const SizedBox(height: 18),
+            if (vendors.isEmpty)
+              _Empty(lang: s.lang)
+            else ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Text(l('today'),
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w700)),
+                    ),
+                    Flexible(
+                      child: Text(l('markToday'),
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                              fontSize: 13, color: AppColors.muted)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final v in vendors) ...[
+                _VendorCard(vendor: v),
+                const SizedBox(height: 10),
+              ],
+
+              if (pendingDhobi > 0)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.warnSoft,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE3B77D)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.lightbulb_outline, color: AppColors.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                            l('dhobiPendingNote')
+                                .replaceAll('{n}', qtyText(pendingDhobi)),
+                            style: TextStyle(
+                                fontSize: 14, color: AppColors.warnText)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DueCard extends StatelessWidget {
+  const _DueCard({required this.today});
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final due = s.totalDueNow();
+
+    // Compare spend so far with last month up to the same day is noisy;
+    // compare with last month's full spend only once it is loaded.
+    final last = DateTime(today.year, today.month - 1);
+    String? compare;
+    if (s.isMonthLoaded(last)) {
+      final lastSpend = s.totalSpend(last);
+      final thisSpend = s.totalSpend(today);
+      final daysIn = daysInMonth(today.year, today.month);
+      // Project this month to a full month so the comparison is fair.
+      final projected = thisSpend / today.day * daysIn;
+      final diff = roundRupees(projected - lastSpend);
+      if (lastSpend > 0 && diff.abs() >= 1) {
+        compare = tr(s.lang, diff < 0 ? 'vsLastMonthLess' : 'vsLastMonthMore')
+            .replaceAll('{x}', rupees(diff.abs().roundToDouble()));
+      }
+    }
+    final daysLeft = daysInMonth(today.year, today.month) - today.day;
+    final billChip = daysLeft == 0
+        ? l('billToday')
+        : daysLeft == 1
+            ? l('billTomorrow')
+            : l('daysToBill').replaceAll('{n}', '$daysLeft');
+
+    return HeroCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l('dueSoFar').toUpperCase(),
+              style: TextStyle(
+                  color: AppColors.gold,
+                  fontSize: 12.5,
+                  letterSpacing: 1.4,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(rupees(due),
+              style: const TextStyle(
+                  fontFamily: amountFont,
+                  color: Colors.white,
+                  fontSize: 44,
+                  height: 1.1,
+                  letterSpacing: -0.8,
+                  fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (compare != null) _chip(compare),
+              _chip(billChip),
+            ],
+          ),
+          const BudgetBar(),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(text,
+            style: const TextStyle(color: Color(0xFFFFF8EF), fontSize: 13)),
+      );
+}
+
+/// "Last backup was N days ago" with Back up now / Later.
+class BackupNudge extends StatelessWidget {
+  const BackupNudge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final days = s.daysSinceBackup;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
+      decoration: BoxDecoration(
+        color: AppColors.warnSoft,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE3B77D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.cloud_upload_outlined, color: AppColors.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                    days == null
+                        ? l('backupNudgeNever')
+                        : l('backupNudgeDays').replaceAll('{n}', '$days'),
+                    style: TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700,
+                        color: AppColors.warnText)),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 34, top: 2),
+            child: Text(l('backupNudgeSub'),
+                style: TextStyle(fontSize: 13, color: AppColors.warnText)),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(onPressed: s.snoozeBackup, child: Text(l('later'))),
+              const SizedBox(width: 4),
+              FilledButton(
+                onPressed: () => runBackup(context, s),
+                child: Text(l('backupNow')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.lang});
+  final String lang;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Text(tr(lang, 'noVendors'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(tr(lang, 'addFirst'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const VendorFormScreen())),
+              icon: const Icon(Icons.add),
+              label: Text(tr(lang, 'addHelper')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Square tinted icon for a helper kind.
+class KindIcon extends StatelessWidget {
+  const KindIcon(this.kind, {super.key, this.size = 48, this.preset = '', this.color});
+  final VendorKind kind;
+  final double size;
+  final String preset;
+  /// The helper's own colour (see [helperColor]); the kind's colour if null.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = kindStyle(kind);
+    final soft = color == null ? k.soft : color!.withValues(alpha: 0.15);
+    // A picture only: TalkBack reads the helper's name next to it instead.
+    return ExcludeSemantics(child: Container(
+      width: size,
+      height: size,
+      // Tinted squircle with a light top edge and the helper's colour as a
+      // soft rim (premium look; still tells helpers apart).
+      decoration: BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color.alphaBlend(Colors.white.withValues(alpha: AppColors.dark ? 0.04 : 0.35), soft), soft]),
+          borderRadius: BorderRadius.circular(size * 0.33),
+          border: color == null
+              ? null
+              : Border.all(color: color!.withValues(alpha: 0.55), width: 1.5)),
+      alignment: Alignment.center,
+      child: Text(workPicture(preset, kind),
+          style: TextStyle(fontSize: size * 0.55, height: 1.1)),
+    ));
+  }
+}
+
+class _VendorCard extends StatelessWidget {
+  const _VendorCard({required this.vendor});
+  final Vendor vendor;
+
+  bool get _needsRate {
+    switch (vendor.kind) {
+      case VendorKind.staff:
+        return vendor.salary <= 0;
+      case VendorKind.delivery:
+      case VendorKind.fixed:
+      case VendorKind.dhobi:
+        return vendor.rate <= 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final today = s.now();
+    final bill = s.currentBill(vendor);
+    final owed = s.outstandingFor(vendor); // includes earlier unpaid bills
+
+    String subtitle;
+    switch (vendor.kind) {
+      case VendorKind.delivery:
+        subtitle =
+            '${l('asUsual')}: ${qtyLabel(vendor.defaultQty)} ${vendor.unitText(s.lang)} · ${rupees(bill.gross)} ${l('thisMonth')}';
+        break;
+      case VendorKind.staff:
+        subtitle =
+            '${l('leaves')}: ${qtyText(bill.absences)} / ${vendor.paidLeaves} · ${rupees(owed < 0 ? 0 : owed)}';
+        break;
+      case VendorKind.fixed:
+        subtitle = '${l('fixedAuto')} · ${rupees(vendor.rate)}';
+        break;
+      case VendorKind.dhobi:
+        subtitle =
+            '${qtyText(s.dhobiPendingFor(vendor))} ${l('pending')} · ${rupees(bill.gross)} ${l('thisMonth')}';
+        break;
+    }
+
+    final compact = vendor.kind == VendorKind.delivery ||
+        vendor.kind == VendorKind.fixed;
+
+    final header = Row(
+      children: [
+        KindIcon(vendor.kind, preset: vendor.presetKey, color: helperColor(vendor.id)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(vendor.displayName(s.lang),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                  ),
+                  // Straight to the edit page (no need to open the helper
+                  // page first). Big enough to tap, quiet to look at.
+                  SizedBox(
+                    width: 48,
+                    height: 40,
+                    child: IconButton(
+                      tooltip: l('editHelperTip'),
+                      padding: EdgeInsets.zero,
+                      iconSize: 20,
+                      icon: Icon(Icons.edit_outlined, color: AppColors.muted),
+                      onPressed: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: vendor))),
+                    ),
+                  ),
+                ],
+              ),
+              if (vendor.person.isNotEmpty)
+                Text(vendor.personIn(s.lang),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+                        color: AppColors.ink)),
+              Text(subtitle,
+                  style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            ],
+          ),
+        ),
+        // Today's price, shown first (point 8).
+        if (!_needsRate &&
+            (vendor.kind == VendorKind.delivery || vendor.kind == VendorKind.staff))
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(rupees(s.todayAmount(vendor)),
+                    style: const TextStyle(
+                        fontFamily: amountFont, fontSize: 20, fontWeight: FontWeight.w700)),
+                Text(l('today'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ],
+            ),
+          ),
+        if (vendor.paysDaily)
+          // Paid on delivery: nothing to settle at month end.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.successSoft,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(l('paysDailyBadge'),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.success)),
+          )
+
+      ],
+    );
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (_) => VendorDetailScreen(vendorId: vendor.id!))),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              if (_needsRate) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => QuickSetupScreen(vendorId: vendor.id!))),
+                  icon: const Icon(Icons.currency_rupee),
+                  label: Text(vendor.kind == VendorKind.staff
+                      ? l('salary')
+                      : vendor.kind == VendorKind.fixed
+                          ? l('monthlyAmount')
+                          : vendor.kind == VendorKind.dhobi
+                              ? l('ratePerPiece')
+                              : l('ratePerUnit')),
+                ),
+                const SizedBox(height: 6),
+                NotNeededButton(vendor: vendor),
+              ] else if (vendor.kind != VendorKind.fixed) ...[
+                SizedBox(height: compact ? 10 : 12),
+                _actions(context, s, today),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+
+  Widget _actions(BuildContext context, AppState s, DateTime today) {
+    String l(String k) => tr(s.lang, k);
+    final entry = s.entryFor(vendor, today);
+
+    Future<void> record(DayStatus status, {double? qty}) async {
+      final before = entry;
+      final totalBefore = s.totalDueNow();
+      await s.setDay(vendor, today, status, qty: qty);
+      final diff = s.totalDueNow() - totalBefore;
+      final change = diff.abs() < 0.5
+          ? ''
+          : l(diff > 0 ? 'totalUp' : 'totalDown').replaceAll('{x}', rupees(diff.abs()));
+      s.sayDay(vendor, status);
+      if (!context.mounted) return;
+      showSaved(context, s.lang, text: change.isEmpty ? null : '✓ $change', onUndo: () {
+        if (before == null) {
+          s.clearDay(vendor, today);
+        } else {
+          s.setDay(vendor, today, before.status, qty: before.qty, note: before.note);
+        }
+      });
+    }
+
+    switch (vendor.kind) {
+      case VendorKind.delivery:
+        // Not one of their days (e.g. water comes Mon/Thu only): nothing today.
+        final offToday = entry == null && vendor.isOffDay(today);
+        final qty = entry == null
+            ? (offToday ? 0.0 : vendor.defaultQty)
+            : (entry.status == DayStatus.came ? entry.qty : 0.0);
+        final step = vendor.qtyStep;
+        return Row(
+          children: [
+            _RoundButton(
+              icon: Icons.remove,
+              label: '-',
+              onPressed: qty <= 0
+                  ? null
+                  : () {
+                      final next = roundRupees(qty - step);
+                      record(next <= 0 ? DayStatus.skipped : DayStatus.came,
+                          qty: next <= 0 ? 0 : next);
+                    },
+            ),
+            Expanded(
+              child: Text(
+                offToday
+                    ? l('notTheirDay')
+                    : qty <= 0 ? l('skip') : '${qtyLabel(qty)} ${vendor.unitText(s.lang)}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: offToday ? 16 : 20,
+                    fontWeight: FontWeight.w700,
+                    color: offToday
+                        ? AppColors.muted
+                        : qty <= 0 ? AppColors.warn : AppColors.ink),
+              ),
+            ),
+            _RoundButton(
+              icon: Icons.add,
+              label: '+',
+              onPressed: () => record(DayStatus.came, qty: roundRupees(qty + step)),
+            ),
+            const SizedBox(width: 10),
+            if (qty > 0)
+              OutlinedButton(
+                onPressed: () => record(DayStatus.skipped, qty: 0),
+                child: Text(l('skip')),
+              )
+            else
+              FilledButton(
+                onPressed: () => record(DayStatus.came, qty: vendor.defaultQty),
+                child: Text(l('came')),
+              ),
+          ],
+        );
+
+      case VendorKind.staff:
+        final isOff = vendor.isOffDay(today) &&
+            entry == null;
+        final status = entry?.status ?? (isOff ? DayStatus.holiday : DayStatus.came);
+        Widget choice(DayStatus st, String label, Color color, Color soft) {
+          final on = status == st;
+          return Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                backgroundColor: on ? soft : AppColors.card,
+                foregroundColor: on ? color : AppColors.ink,
+                side: BorderSide(
+                    color: on ? color : AppColors.line, width: on ? 2 : 1),
+              ),
+              onPressed: on ? null : () => record(st),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(on ? '$label ✓' : label,
+                    style: TextStyle(color: on ? color : AppColors.ink)),
+              ),
+            ),
+          );
+        }
+
+        // Weekly off: absent / half day make no sense. Only "came on the off
+        // day" (or back to off).
+        final offDay =
+            vendor.isOffDay(today);
+        if (offDay) {
+          final came = status == DayStatus.came;
+          return Row(
+            children: [
+              Expanded(
+                child: Text(l('notTheirDay'),
+                    style: TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600,
+                        color: AppColors.muted)),
+              ),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: came ? AppColors.successSoft : AppColors.card,
+                  foregroundColor: came ? AppColors.success : AppColors.ink,
+                  side: BorderSide(
+                      color: came ? AppColors.success : AppColors.line,
+                      width: came ? 2 : 1),
+                ),
+                onPressed: () async {
+                  if (came) {
+                    await s.clearDay(vendor, today);
+                  } else {
+                    await record(DayStatus.came);
+                  }
+                },
+                child: Text(came ? '${l('workedOnOff')} ✓' : l('workedOnOff')),
+              ),
+            ],
+          );
+        }
+
+        final extra = status == DayStatus.paidLeave || status == DayStatus.holiday;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                choice(DayStatus.came, l('came'), AppColors.success,
+                    AppColors.successSoft),
+                const SizedBox(width: 8),
+                choice(DayStatus.skipped, l('absent'), AppColors.warn,
+                    AppColors.softRed),
+                const SizedBox(width: 8),
+                choice(DayStatus.halfDay, l('halfDay'), AppColors.primary,
+                    AppColors.primarySoft),
+                PopupMenuButton<DayStatus>(
+                  tooltip: l('markDay'),
+                  onSelected: (st) => record(st),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                        value: DayStatus.paidLeave, child: Text(l('paidLeave'))),
+                    PopupMenuItem(value: DayStatus.holiday, child: Text(l('holiday'))),
+                  ],
+                  child: const SizedBox(
+                      width: 40, height: 50, child: Icon(Icons.more_vert)),
+                ),
+              ],
+            ),
+            if (extra) ...[
+              const SizedBox(height: 6),
+              Text(
+                  '${l(status == DayStatus.paidLeave ? 'paidLeave' : 'holiday')}${isOff ? ' · ${l('weeklyOffLabel')}' : ''}',
+                  style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            ],
+          ],
+        );
+
+      case VendorKind.fixed:
+        return const SizedBox.shrink();
+
+      case VendorKind.dhobi:
+        return DhobiButtons(vendor: vendor);
+    }
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton(
+      {required this.icon, required this.label, required this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton.outlined(
+        tooltip: label,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          backgroundColor: AppColors.ground,
+          side: BorderSide(color: AppColors.line),
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon),
+      );
+}
+
+
+/// "Not needed": for a helper that was added but never set up. Removes it
+/// from Today (deleted if nothing was ever paid, otherwise stopped, so the
+/// history stays). The setup list can be added again from "Add helper".
+class NotNeededButton extends StatelessWidget {
+  const NotNeededButton({super.key, required this.vendor, this.big = false});
+  final Vendor vendor;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    String l(String k) => tr(s.lang, k);
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+          foregroundColor: AppColors.muted,
+          minimumSize: Size.fromHeight(big ? 52 : 44)),
+      icon: const Icon(Icons.visibility_off_outlined),
+      label: Text(l('notNeeded'), style: TextStyle(fontSize: big ? 17 : 15)),
+      onPressed: () async {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            content: Text(l('notNeededQ').replaceAll('{name}', vendor.fullName(s.lang)),
+                style: const TextStyle(fontSize: 18, height: 1.5)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('notNeededYes'))),
+            ],
+          ),
+        );
+        if (ok != true) return;
+        if (await s.paymentCount(vendor) == 0) {
+          if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+          final undo = await s.deleteVendorUndoable(vendor);
+          messenger.showSnackBar(SnackBar(
+            content: Text(tr(s.lang, 'helperDeleted')),
+            duration: const Duration(seconds: 8),
+            persist: false,
+            action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: undo),
+          ));
+        } else {
+          final t = s.now();
+          await s.stopVendor(vendor, DateTime(t.year, t.month, t.day - 1));
+        }
+      },
+    );
+  }
+}
+
+
+/// Quick switch between the Simple and Full versions, on Today.
+class ModeToggle extends StatelessWidget {
+  const ModeToggle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    // A small pill naming the OTHER version: tap to switch.
+    return Tooltip(
+      message: l('appType'),
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          backgroundColor: AppColors.card,
+          side: BorderSide(color: AppColors.border),
+          shape: const StadiumBorder(),
+        ),
+        onPressed: () => s.setSimpleMode(!s.simpleMode),
+        icon: const Icon(Icons.swap_horiz, size: 20),
+        label: Text(l(s.simpleMode ? 'fullTitle' : 'simpleTitle'),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+}
+
+
+/// Once, on Today: "Tell us your name" so the greeting can use it.
+class NameNudge extends StatelessWidget {
+  const NameNudge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    if (!s.askNameOnToday) return const SizedBox.shrink();
+    String l(String k) => tr(s.lang, k);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Card(
+        child: ListTile(
+          leading: const Text('👋', style: TextStyle(fontSize: 28)),
+          title: Text(l('yourNameHint'),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          onTap: () => askUserName(context, s),
+          trailing: IconButton(
+            tooltip: l('cancel'),
+            icon: const Icon(Icons.close),
+            onPressed: s.hideNameNudge,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+
+/// "Safe to spend" on the total card: this month's spending against the
+/// budget set in Settings. Nothing when no budget is set.
+class BudgetBar extends StatelessWidget {
+  const BudgetBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final budget = s.monthlyBudget;
+    if (budget <= 0) return const SizedBox.shrink();
+    String l(String k) => tr(s.lang, k);
+    final t = s.now();
+    final spent = s.totalSpend(DateTime(t.year, t.month));
+    final left = budget - spent;
+    final frac = (spent / budget).clamp(0.0, 1.0);
+    const light = Color(0xFFFFF8EF);
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A marigold bar on the saffron card.
+          Container(
+            height: 7,
+            decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(6)),
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: frac,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  gradient: LinearGradient(
+                      colors: left < 0
+                          ? const [Color(0xFFFFB4A8), Color(0xFFFFD2CA)]
+                          : const [Color(0xFFF3C77A), Color(0xFFFFE8B8)]),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+              left >= 0
+                  ? l('budgetLeft')
+                      .replaceAll('{x}', rupees(left))
+                      .replaceAll('{b}', rupees(budget))
+                  : l('budgetOver').replaceAll('{x}', rupees(-left)),
+              style: const TextStyle(color: light, fontSize: 14, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}

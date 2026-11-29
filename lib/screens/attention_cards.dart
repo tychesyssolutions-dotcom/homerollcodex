@@ -1,0 +1,342 @@
+// Today's "Needs attention" (bills due, earlier bills unpaid, nudges) and
+// "Next 7 days" (bills and pay days) cards.
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../expenses.dart';
+import '../models.dart';
+import '../nudges.dart';
+import '../strings.dart';
+import '../theme.dart';
+import 'expenses_screen.dart' show payBillFlow;
+import 'grocery_screen.dart' show GroceryHomeScreen;
+import 'pay_screen.dart';
+import 'vendor_detail_screen.dart';
+import 'widgets.dart';
+
+/// Does what a nudge suggests (open the helper, add the bonus...).
+Future<void> runNudge(BuildContext context, AppState s, Nudge n) async {
+  String l(String k) => tr(s.lang, k);
+  final v = s.vendors.where((x) => x.id == n.vendorId).firstOrNull;
+  switch (n.action) {
+    case NudgeAction.openHelper:
+      if (v == null) return;
+      await Navigator.push(
+          context, MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!)));
+    case NudgeAction.addBonus:
+      if (v == null) return;
+      final res = await askNumber(context,
+          lang: s.lang,
+          title: '${l('festivalBonus')} · ${v.fullName(s.lang)}',
+          label: '₹',
+          initial: n.amount);
+      if (res == null || res.value <= 0) return;
+      await s.addPayment(v, s.currentPeriodMonth(v), res.value, PaymentKind.extra,
+          note: l('festivalBonus'));
+      await s.dismissNudge(n.id);
+      if (context.mounted) showSaved(context, s.lang);
+    case NudgeAction.openGroceries:
+      await Navigator.push(
+          context, MaterialPageRoute(builder: (_) => const GroceryHomeScreen()));
+    case NudgeAction.none:
+      break;
+  }
+}
+
+String _dueWhen(String lang, int days) => switch (days) {
+      < 0 => tr(lang, 'expLate').replaceAll('{n}', '${-days}'),
+      0 => tr(lang, 'expDueToday'),
+      1 => tr(lang, 'expDueTomorrow'),
+      _ => tr(lang, 'expDueIn').replaceAll('{n}', '$days'),
+    };
+
+/// One row: picture, two lines, one action.
+class _Row {
+  _Row(this.emoji, this.tint, this.title, this.sub, this.action, this.onAction,
+      {this.subColor, this.button = _Btn.saffron, this.onDismiss});
+  final String emoji;
+  final Color tint;
+  final String title;
+  final String sub;
+  final String action;
+  final VoidCallback onAction;
+  final Color? subColor;
+  final _Btn button;
+  final VoidCallback? onDismiss;
+}
+
+enum _Btn { saffron, green, plain }
+
+/// Everything that needs doing, in one card. [big]: the Simple version.
+class NeedsAttentionCard extends StatefulWidget {
+  const NeedsAttentionCard({super.key, this.big = false});
+  final bool big;
+
+  @override
+  State<NeedsAttentionCard> createState() => _NeedsAttentionCardState();
+}
+
+class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final today = s.now();
+    final big = widget.big;
+    final rows = <_Row>[];
+
+    for (final b in billsDueSoon(s.bills, today, days: 3)) {
+      final d = b.daysLeft(today);
+      rows.add(_Row(
+        expenseCat(b.category).emoji,
+        const Color(0xFFFFF3E0),
+        b.title(s.lang),
+        [_dueWhen(s.lang, d), if (b.amount > 0) '~${rupees(b.amount)}'].join(' · '),
+        l(big ? 'expPaidBig' : 'expPaid'),
+        () => payBillFlow(context, b),
+        subColor: d <= 1 ? AppColors.warn : null,
+      ));
+    }
+    s.payDue.forEach((v, owed) {
+      rows.add(_Row(
+        workPicture(v.presetKey, v.kind),
+        kindStyle(v.kind).soft,
+        l('attnPay').replaceAll('{name}', v.fullName(s.lang)),
+        rupees(owed),
+        l('attnPayBtn'),
+        () {
+          final pm = s.currentPeriodMonth(v);
+          Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => PayScreen(
+                      vendorId: v.id!, periodMonth: DateTime(pm.year, pm.month - 1))));
+        },
+        button: _Btn.green,
+      ));
+    });
+    for (final n in s.nudges) {
+      rows.add(_Row(
+        n.icon,
+        AppColors.primarySoft,
+        n.text,
+        '',
+        l(n.action == NudgeAction.addBonus ? 'nudgeAddBonus' : 'nudgeOpen'),
+        () => runNudge(context, s, n),
+        button: _Btn.plain,
+        onDismiss: () => s.dismissNudge(n.id),
+      ));
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    final shown = _all ? rows : rows.take(big ? 3 : 4).toList();
+    final hidden = rows.length - shown.length;
+
+    Widget button(_Row r) {
+      final style = switch (r.button) {
+        _Btn.saffron => FilledButton.styleFrom(
+            backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+        _Btn.green => FilledButton.styleFrom(
+            backgroundColor: AppColors.success, foregroundColor: AppColors.onStrong),
+        _Btn.plain => FilledButton.styleFrom(
+            backgroundColor: AppColors.card,
+            foregroundColor: AppColors.ink,
+            side: BorderSide(color: AppColors.line, width: 1.5)),
+      };
+      return FilledButton(
+        style: style.copyWith(
+          minimumSize: WidgetStatePropertyAll(Size(0, big ? 52 : 40)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
+          shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        ),
+        onPressed: r.onAction,
+        child: Text(r.action,
+            style: TextStyle(fontSize: big ? 17 : 14, fontWeight: FontWeight.w700)),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 6),
+        decoration: big
+            ? BoxDecoration(
+                color: AppColors.warnSoft,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFE3B77D), width: 2),
+                boxShadow: AppDecor.shadow,
+              )
+            : AppDecor.card(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(l('needsAttention'),
+                    style: TextStyle(fontSize: big ? 19 : 15, fontWeight: FontWeight.w800)),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                  decoration: BoxDecoration(
+                      color: AppColors.warn, borderRadius: BorderRadius.circular(999)),
+                  child: Text('${rows.length}',
+                      style: TextStyle(
+                          color: AppColors.dark ? Colors.black : Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+            for (var i = 0; i < shown.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: AppColors.divider),
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: big ? 10 : 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: big ? 52 : 40,
+                      height: big ? 52 : 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          color: big ? AppColors.card : shown[i].tint,
+                          borderRadius: BorderRadius.circular(12)),
+                      child: ExcludeSemantics(
+                          child: Text(shown[i].emoji,
+                              style: TextStyle(fontSize: big ? 28 : 20))),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(shown[i].title,
+                              style: TextStyle(
+                                  fontSize: big ? 17 : 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.35)),
+                          if (shown[i].sub.isNotEmpty)
+                            Text(shown[i].sub,
+                                style: TextStyle(
+                                    fontSize: big ? 15 : 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: shown[i].subColor ?? AppColors.muted)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    button(shown[i]),
+                    if (shown[i].onDismiss != null)
+                      IconButton(
+                        tooltip: l('cancel'),
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.close, size: 18, color: AppColors.muted),
+                        onPressed: shown[i].onDismiss,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (hidden > 0 || _all && rows.length > (big ? 3 : 4))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() => _all = !_all),
+                  child: Text(_all ? l('attnLess') : l('attnMore').replaceAll('{n}', '$hidden'),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bills and pay days in the next 7 days, with the dates in small boxes.
+class UpcomingCard extends StatelessWidget {
+  const UpcomingCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final items = s.upcoming;
+    if (items.isEmpty) return const SizedBox.shrink();
+    final total = items.fold(0.0, (a, u) => a + u.amount);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+        decoration: AppDecor.card(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(l('next7'),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                ),
+                if (total > 0)
+                  Text(l('aboutX').replaceAll('{x}', rupees(total)),
+                      style: TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+              ],
+            ),
+            for (final u in items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      decoration: BoxDecoration(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(12)),
+                      child: Column(
+                        children: [
+                          Text('${u.date.day}',
+                              style: const TextStyle(
+                                  fontFamily: amountFont,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.1)),
+                          Text(weekdayNames[s.lang]![u.date.weekday - 1],
+                              maxLines: 1,
+                              overflow: TextOverflow.clip,
+                              style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(u.emoji.isEmpty ? u.title : '${u.emoji} ${u.title}',
+                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                          Text(
+                              [
+                                if (u.emoji.isEmpty) l('payDayLabel'),
+                                if (u.amount > 0)
+                                  u.approx ? '~${rupees(u.amount)}' : rupees(u.amount),
+                              ].join(' · '),
+                              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light mode (dark values in values-night/widget.xml) -->
+    <color name="widget_bg">#FFFBF6EE</color>
+    <color name="widget_text">#FF2B2118</color>
+    <color name="widget_muted">#FF6B5E52</color>
+    <color name="widget_accent">#FF9A4A08</color>
+    <color name="widget_btn">#FFFFFFFF</color>
+    <color name="widget_btn_border">#FFE8DCCB</color>
+    <color name="widget_done">#FFE7F3EC</color>
+    <color name="widget_done_border">#FF2F7D4F</color>
+    <color name="widget_done_text">#FF1F5C38</color>
+
+    <!-- Shown only until the app first fills the widget. -->
+    <string name="widget_title">Homeroll · Today</string>
+    <string name="widget_open_app">Open app to add helpers</string>
+    <string name="widget_description">Mark today\'s helpers from the home screen</string>
+
+    <style name="WidgetButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:background">@drawable/widget_btn_todo</item>
+    </style>
+    <style name="WidgetButtonName">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetButtonStatus">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <string name="widget_checkin">Daily check-in</string>
+</resources>

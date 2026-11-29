@@ -93,6 +93,13 @@ Track milk, maid, water cans, newspaper and dhobi dues. You tap once a day, and 
 - **Unpaid leave:** a day mark for staff that is always cut, even when paid leaves are left (Absent uses paid leaves first). Shown on the bill as its own line.
 - **Bill explained in words:** under the bill, "How it's worked out" spells out the daily rate, which absences were covered by paid leaves and which were cut, unpaid leave, extras, advances and earlier balances. The shared WhatsApp picture stays short.
 - **Society maintenance and Water bill:** their own kinds of monthly bill and expense.
+- **My home** (Helpers tab, and in ＋ Add): appliances, documents, upkeep and contacts in one place.
+  - **Appliances:** kind, brand, when bought, price, shop, warranty end (with a bar of time left), bill photo, and a service schedule (AC every 6 months, purifier every 3...). **Done** records a service or repair with its cost; costs are also written as Repairs expenses. "Spent on it so far" per appliance.
+  - **Documents:** photos of the gas book, rent agreement, insurance... kept inside the app (not the gallery), behind the app lock, with an optional renewal date.
+  - Services due within a week, warranties ending within 30 days and renewals within 14 days show in Needs attention and Next 7 days, and as 9 AM reminders (Settings: My home reminders).
+- **Per visit pay** (gardener, car wash): a pay type where each day they come is one visit; Today shows Came / Not today; the bill reads "8 visits × ₹300".
+- **Same every month** (expenses): school van, tea money... written automatically on the 1st (🔁), changeable or stoppable.
+- **Advance bigger than the bill:** the bill says "Nothing to give · ₹1,000 carried to next month", and Today shows "₹1,000 ahead".
 - **Reports:** every helper (and groceries / vegetables / each kind of expense) has its own colour on every chart. The last 6 months are stacked bars (tap a month to open it). For any month: a ring chart, who got how much, and a table of days, bill, paid and left.
 - **Marking a day shows the money:** after came / didn't come, the app shows and says how the total moved ("మొత్తం ₹80 తగ్గింది"), or that a paid leave doesn't cut the salary.
 - **Design:** warm colours and large buttons. Noto Sans Telugu, Noto Sans Devanagari and Noto Sans are bundled so they work offline, with extra line spacing for Telugu and Hindi.

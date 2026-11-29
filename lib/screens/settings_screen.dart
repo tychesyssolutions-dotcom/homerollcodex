@@ -156,6 +156,11 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (on) => s.setPayAlerts(on),
                 ),
                 SwitchListTile(
+                  title: Text(l('homeAlertsSet')),
+                  value: s.homeAlerts,
+                  onChanged: (on) => s.setHomeAlerts(on),
+                ),
+                SwitchListTile(
                   title: Text(l('dailyReminder')),
                   value: s.reminderOn,
                   onChanged: (on) async {

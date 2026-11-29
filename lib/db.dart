@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'bulk.dart';
 import 'contacts.dart';
+import 'vault.dart';
 import 'expenses.dart';
 import 'grocery.dart';
 import 'models.dart';
@@ -27,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 15,
+      version: 16,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -100,6 +101,13 @@ class AppDb {
           await _createTrash(db);
         }
         if (oldVersion < 15) await _createContacts(db);
+        if (oldVersion < 16) {
+          await _createVault(db);
+          final cols = await db.rawQuery('PRAGMA table_info(expenses)');
+          if (!cols.any((c) => c['name'] == 'repeat_id')) {
+            await db.execute('ALTER TABLE expenses ADD COLUMN repeat_id INTEGER');
+          }
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -154,6 +162,7 @@ class AppDb {
         await _createExpenses(db);
         await _createTrash(db);
         await _createContacts(db);
+        await _createVault(db);
       },
     ));
     return AppDb._(db);
@@ -181,6 +190,125 @@ class AppDb {
         paid INTEGER NOT NULL DEFAULT 1,
         bill_date TEXT NOT NULL DEFAULT ''
       )''');
+
+  /// My home: appliances and their service log, documents, repeating
+  /// expenses.
+  static Future<void> _createVault(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS appliances(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'other',
+        brand TEXT NOT NULL DEFAULT '',
+        bought TEXT NOT NULL DEFAULT '',
+        price REAL NOT NULL DEFAULT 0,
+        shop TEXT NOT NULL DEFAULT '',
+        warranty_until TEXT NOT NULL DEFAULT '',
+        service_months INTEGER NOT NULL DEFAULT 0,
+        last_service TEXT NOT NULL DEFAULT '',
+        photo TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        since TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS appliance_logs(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        appliance_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        what TEXT NOT NULL DEFAULT '',
+        cost REAL NOT NULL DEFAULT 0,
+        by TEXT NOT NULL DEFAULT '',
+        expense_id INTEGER
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS documents(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'other',
+        photo TEXT NOT NULL DEFAULT '',
+        renew_date TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT ''
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS repeats(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category TEXT NOT NULL,
+        amount REAL NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT '',
+        method TEXT NOT NULL DEFAULT 'cash',
+        last_month TEXT NOT NULL DEFAULT ''
+      )''');
+  }
+
+  // ---- My home ----
+
+  Future<List<Appliance>> appliances() async =>
+      (await _db.query('appliances', orderBy: 'name COLLATE NOCASE'))
+          .map((r) => Appliance.fromMap(_in('appliances', r)))
+          .toList();
+
+  Future<int> saveAppliance(Appliance a) async {
+    if (a.id == null) return _db.insert('appliances', _out('appliances', a.toMap()));
+    await _db.update('appliances', _out('appliances', a.toMap()), where: 'id = ?', whereArgs: [a.id]);
+    return a.id!;
+  }
+
+  Future<List<ApplianceLog>> applianceLogs() async =>
+      (await _db.query('appliance_logs', orderBy: 'date DESC, id DESC'))
+          .map((r) => ApplianceLog.fromMap(_in('appliance_logs', r)))
+          .toList();
+
+  Future<int> saveApplianceLog(ApplianceLog g) async {
+    if (g.id == null) return _db.insert('appliance_logs', _out('appliance_logs', g.toMap()));
+    await _db.update('appliance_logs', _out('appliance_logs', g.toMap()),
+        where: 'id = ?', whereArgs: [g.id]);
+    return g.id!;
+  }
+
+  Future<void> deleteApplianceLog(int id) =>
+      _db.delete('appliance_logs', where: 'id = ?', whereArgs: [id]);
+
+  Future<List<HomeDoc>> documents() async =>
+      (await _db.query('documents', orderBy: 'title COLLATE NOCASE')).map(HomeDoc.fromMap).toList();
+
+  Future<int> saveDocument(HomeDoc d) async {
+    if (d.id == null) return _db.insert('documents', d.toMap());
+    await _db.update('documents', d.toMap(), where: 'id = ?', whereArgs: [d.id]);
+    return d.id!;
+  }
+
+  Future<List<RepeatExpense>> repeats() async =>
+      (await _db.query('repeats', orderBy: 'id'))
+          .map((r) => RepeatExpense.fromMap(_in('repeats', r)))
+          .toList();
+
+  Future<int> saveRepeat(RepeatExpense r) async {
+    if (r.id == null) return _db.insert('repeats', _out('repeats', r.toMap()));
+    await _db.update('repeats', _out('repeats', r.toMap()), where: 'id = ?', whereArgs: [r.id]);
+    return r.id!;
+  }
+
+  Future<void> deleteRepeat(int id) => _db.delete('repeats', where: 'id = ?', whereArgs: [id]);
+
+  /// Photo files named in bin items deleted before [before] (or all), so
+  /// they can be removed with them.
+  Future<List<String>> trashPhotos([DateTime? before]) async {
+    final rows = before == null
+        ? await _db.query('trash')
+        : await _db.query('trash',
+            where: 'deleted_at < ?', whereArgs: [before.toIso8601String()]);
+    final out = <String>[];
+    for (final r in rows) {
+      final snap = jsonDecode(r['rows'] as String) as Map<String, dynamic>;
+      for (final t in ['appliances', 'documents']) {
+        for (final row in (snap[t] as List?) ?? const []) {
+          final p = (row as Map)['photo'];
+          if (p is String && p.isNotEmpty) out.add(p);
+        }
+      }
+    }
+    return out;
+  }
 
   static Future<void> _createContacts(DatabaseExecutor db) async {
     await db.execute('''
@@ -225,7 +353,8 @@ class AppDb {
         amount REAL NOT NULL,
         note TEXT NOT NULL DEFAULT '',
         method TEXT NOT NULL DEFAULT 'cash',
-        bill_id INTEGER
+        bill_id INTEGER,
+        repeat_id INTEGER
       )''');
     await db.execute('''
       CREATE TABLE bills(
@@ -473,10 +602,26 @@ class AppDb {
     List<Expense>? expenses,
     List<RecurringBill>? bills,
     List<HomeContact>? contacts,
+    List<Appliance>? appliances,
+    List<ApplianceLog>? applianceLogs,
+    List<HomeDoc>? documents,
+    List<RepeatExpense>? repeats,
   }) async {
     await _db.transaction((txn) async {
       // The bin refers to the old data: start it afresh.
       await txn.delete('trash');
+      Future<void> put(String t, List<Map<String, Object?>>? rows) async {
+        if (rows == null) return;
+        await txn.delete(t);
+        for (final r in rows) {
+          await txn.insert(t, _out(t, r), conflictAlgorithm: ConflictAlgorithm.abort);
+        }
+      }
+
+      await put('appliances', appliances?.map((x) => x.toMap()).toList());
+      await put('appliance_logs', applianceLogs?.map((x) => x.toMap()).toList());
+      await put('documents', documents?.map((x) => x.toMap()).toList());
+      await put('repeats', repeats?.map((x) => x.toMap()).toList());
       if (contacts != null) {
         await txn.delete('contacts');
         for (final c in contacts) {
@@ -538,6 +683,9 @@ class AppDb {
     'grocery_lists': ['total'],
     'expenses': ['amount'],
     'bills': ['amount', 'part_total'],
+    'appliances': ['price'],
+    'appliance_logs': ['cost'],
+    'repeats': ['amount'],
   };
 
   static num _p(Object? v) => v is num ? (v * 100).round() : 0;
@@ -594,7 +742,14 @@ class AppDb {
 
   /// One-time upgrade of an existing database from rupees to paise.
   static Future<void> _toPaise(DatabaseExecutor db) async {
+    // Only tables that exist at this point of the upgrade (newer ones are
+    // made later, already in paise).
+    final have = {
+      for (final r in await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'"))
+        r['name'] as String
+    };
     for (final e in _money.entries) {
+      if (!have.contains(e.key)) continue;
       for (final col in e.value) {
         await db.execute('UPDATE ${e.key} SET $col = ROUND($col * 100)');
       }
@@ -614,7 +769,8 @@ class AppDb {
 
   /// Restore order: helpers before their days and payments.
   static const _trashOrder = [
-    'vendors', 'entries', 'payments', 'rates', 'bills', 'expenses', 'grocery_lists', 'contacts'
+    'vendors', 'entries', 'payments', 'rates', 'bills', 'expenses', 'grocery_lists', 'contacts',
+    'appliances', 'appliance_logs', 'documents', 'repeats'
   ];
 
   /// Moves the rows matched by [parts] (table, where, args) into the bin as

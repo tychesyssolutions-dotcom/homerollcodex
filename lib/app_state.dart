@@ -11,6 +11,7 @@ import 'billing.dart';
 import 'app_lock.dart' show setScreenPrivacy;
 import 'backup_crypto.dart';
 import 'contacts.dart';
+import 'vault.dart';
 import 'expenses.dart';
 import 'grocery.dart';
 import 'share_dir.dart';
@@ -291,6 +292,13 @@ class AppState extends ChangeNotifier {
 
   bool get billAlerts => _prefs.getBool('billAlerts') ?? true;
   bool get payAlerts => _prefs.getBool('payAlerts') ?? true;
+  bool get homeAlerts => _prefs.getBool('homeAlerts') ?? true;
+
+  Future<void> setHomeAlerts(bool on) async {
+    await _prefs.setBool('homeAlerts', on);
+    notifyListeners();
+    await syncAlerts(ask: on);
+  }
 
   Future<void> setBillAlerts(bool on) async {
     await _prefs.setBool('billAlerts', on);
@@ -341,6 +349,50 @@ class AppState extends ChangeNotifier {
               .replaceAll('{name}', v.fullName(lang)),
           l('alertPayBody'),
         ));
+      }
+    }
+    if (homeAlerts) {
+      // 9 AM on [d]; when that has passed but [end] has not, the next 9 AM
+      // (added late, inside the warning window: remind now, not never).
+      DateTime? at9(DateTime d, {DateTime? end}) {
+        final x = DateTime(d.year, d.month, d.day, 9);
+        if (x.isAfter(t)) return x;
+        if (end == null || DateTime(end.year, end.month, end.day).isBefore(DateTime(t.year, t.month, t.day))) {
+          return null;
+        }
+        final today9 = DateTime(t.year, t.month, t.day, 9);
+        return today9.isAfter(t) ? today9 : today9.add(const Duration(days: 1));
+      }
+      for (final a in appliances) {
+        if (a.id == null) continue;
+        final due = a.nextService();
+        if (due != null) {
+          final at = billAlertTime(due, t);
+          if (at != null) {
+            out.add(Alert(9000 + a.id! % 3000, at,
+                l('alertService').replaceAll('{e}', a.emoji).replaceAll('{name}', a.name),
+                l('alertServiceBody')));
+          }
+        }
+        final w = DateTime.tryParse(a.warrantyUntil);
+        final wAt = w == null ? null : at9(DateTime(w.year, w.month, w.day - 30), end: w);
+        if (wAt != null) {
+          out.add(Alert(12000 + a.id! % 3000, wAt,
+              l('alertWarranty')
+                  .replaceAll('{e}', a.emoji)
+                  .replaceAll('{name}', a.name)
+                  .replaceAll('{d}', shortDate(lang, w!)),
+              l('alertWarrantyBody')));
+        }
+      }
+      for (final d in documents) {
+        final r = DateTime.tryParse(d.renewDate);
+        final at = r == null || d.id == null ? null : at9(DateTime(r.year, r.month, r.day - 14), end: r);
+        if (at != null) {
+          out.add(Alert(15000 + d.id! % 3000, at,
+              l('alertRenew').replaceAll('{e}', d.emoji).replaceAll('{name}', d.title),
+              l('alertRenewBody').replaceAll('{d}', shortDate(lang, r!))));
+        }
       }
     }
     return out;
@@ -775,8 +827,22 @@ class AppState extends ChangeNotifier {
   int get attentionCount =>
       billsDueSoon(bills, now(), days: 3).length + payDue.length + nudges.length;
 
-  /// Bills and pay days in the next 7 days.
-  List<Upcoming> get upcoming => upcomingEvents(
+  /// Bills, pay days, services and renewals in the next 7 days.
+  List<Upcoming> get upcoming => [
+        ..._upcomingMoney,
+        for (final (a, d) in servicesDue())
+          if (!d.isBefore(DateTime(now().year, now().month, now().day)))
+            Upcoming(date: d, emoji: a.emoji, title: '${a.name} · ${tr(lang, 'serviceWord')}', amount: 0),
+        for (final d in documents)
+          if (d.renewDaysLeft(now()) case final n? when n >= 0 && n <= 7)
+            Upcoming(
+                date: DateTime.parse(d.renewDate),
+                emoji: d.emoji,
+                title: '${d.title} · ${tr(lang, 'renewWord')}',
+                amount: 0),
+      ]..sort((a, b) => a.date.compareTo(b.date));
+
+  List<Upcoming> get _upcomingMoney => upcomingEvents(
         today: now(),
         bills: bills,
         vendors: vendors,
@@ -868,15 +934,194 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> emptyBin() async {
+    await _deleteFiles(await _db.trashPhotos());
     await _db.purgeTrash();
     notifyListeners();
   }
 
-  /// Clears what has been in the bin longer than [binDays].
+  /// Clears what has been in the bin longer than [binDays] (with the photos
+  /// of appliances and documents that go for good).
   Future<void> purgeOldBin() async {
     final t = now();
-    await _db.purgeTrash(DateTime(t.year, t.month, t.day - binDays));
+    final before = DateTime(t.year, t.month, t.day - binDays);
+    await _deleteFiles(await _db.trashPhotos(before));
+    await _db.purgeTrash(before);
   }
+
+  Future<void> _deleteFiles(List<String> paths) async {
+    for (final p in paths) {
+      try {
+        final f = File(p);
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+  }
+
+  bool isDismissed(String id) => _dismissedNudges.contains(id);
+
+  // ---- My home: appliances, documents, repeating expenses ----
+
+  List<Appliance> appliances = [];
+  List<ApplianceLog> applianceLogs = [];
+  List<HomeDoc> documents = [];
+  List<RepeatExpense> repeats = [];
+
+  Future<void> _reloadHome() async {
+    appliances = await _db.appliances();
+    applianceLogs = await _db.applianceLogs();
+    documents = await _db.documents();
+    repeats = await _db.repeats();
+  }
+
+  Future<void> saveAppliance(Appliance a) async {
+    a.id = await _db.saveAppliance(a);
+    await _reloadHome();
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
+
+  /// To the bin with its service record. Returns the bin item's id.
+  Future<int> deleteAppliance(Appliance a) async {
+    final binId = await _db.trashRows('appliance', '${a.emoji} ${a.name}', [
+      ('appliance_logs', 'appliance_id = ?', [a.id]),
+      ('appliances', 'id = ?', [a.id]),
+    ], at: now());
+    await _reloadHome();
+    notifyListeners();
+    unawaited(syncAlerts());
+    return binId;
+  }
+
+  List<ApplianceLog> logsFor(Appliance a) =>
+      [for (final g in applianceLogs) if (g.applianceId == a.id) g];
+
+  /// What [a] has cost in services and repairs.
+  double upkeepCost(Appliance a) =>
+      roundRupees(logsFor(a).fold(0.0, (x, g) => x + g.cost));
+
+  /// Records a service or repair. A cost is also written as a Repairs
+  /// expense, so Reports and the budget stay complete. A service moves the
+  /// next one on.
+  Future<void> logService(Appliance a, ApplianceLog g, {required bool isService}) async {
+    if (g.cost > 0) {
+      final e = Expense(
+          date: g.date, category: 'repairs', amount: g.cost, note: '${a.name} · ${g.what}'.trim());
+      g.expenseId = await _db.saveExpense(e);
+    }
+    g.id = await _db.saveApplianceLog(g);
+    if (isService && g.date.compareTo(a.lastService) > 0) {
+      a.lastService = g.date;
+      await _db.saveAppliance(a);
+    }
+    expenses = await _db.expenses();
+    await _reloadHome();
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
+
+  /// Removes a record (and the expense it wrote).
+  Future<void> deleteLog(ApplianceLog g) async {
+    if (g.expenseId != null) await _db.deleteExpense(g.expenseId!);
+    await _db.deleteApplianceLog(g.id!);
+    expenses = await _db.expenses();
+    await _reloadHome();
+    notifyListeners();
+  }
+
+  Future<void> saveDocument(HomeDoc d) async {
+    d.id = await _db.saveDocument(d);
+    await _reloadHome();
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
+
+  Future<int> deleteDocument(HomeDoc d) async {
+    final binId = await _db.trashRows(
+        'document', '${d.emoji} ${d.title}', [('documents', 'id = ?', [d.id])], at: now());
+    await _reloadHome();
+    notifyListeners();
+    unawaited(syncAlerts());
+    return binId;
+  }
+
+  /// "Same every month": [e] (just saved) is this month's; later months are
+  /// written on the 1st.
+  Future<void> startRepeat(Expense e) async {
+    final r = RepeatExpense(
+        category: e.category, amount: e.amount, note: e.note, method: e.method,
+        lastMonth: e.date.substring(0, 7));
+    r.id = await _db.saveRepeat(r);
+    e.repeatId = r.id;
+    await _db.saveExpense(e);
+    expenses = await _db.expenses();
+    await _reloadHome();
+    await applyRepeats(); // an older expense: catch up to this month
+    notifyListeners();
+  }
+
+  Future<void> saveRepeatChanges(RepeatExpense r) async {
+    await _db.saveRepeat(r);
+    await _reloadHome();
+    notifyListeners();
+  }
+
+  /// Stops repeating (expenses already written stay).
+  Future<void> stopRepeat(int repeatId) async {
+    await _db.deleteRepeat(repeatId);
+    await _reloadHome();
+    notifyListeners();
+  }
+
+  RepeatExpense? repeatOf(Expense e) =>
+      e.repeatId == null ? null : repeats.where((r) => r.id == e.repeatId).firstOrNull;
+
+  /// Writes this month's (and any missed months') repeating expenses, dated
+  /// the 1st. Returns how many were written.
+  Future<int> applyRepeats() async {
+    var n = 0;
+    for (final r in repeats) {
+      final due = repeatMonthsDue(r, now());
+      if (due.isEmpty) continue;
+      for (final m in due) {
+        await _db.saveExpense(Expense(
+            date: ymd(m), category: r.category, amount: r.amount, note: r.note,
+            method: r.method, repeatId: r.id));
+        n++;
+      }
+      r.lastMonth = ymKey(due.last);
+      await _db.saveRepeat(r);
+    }
+    if (n > 0) {
+      expenses = await _db.expenses();
+      repeats = await _db.repeats();
+    }
+    return n;
+  }
+
+  /// Appliances whose service is due within [days] (or late), soonest first.
+  List<(Appliance, DateTime)> servicesDue({int days = 7}) {
+    final t = now();
+    final last = DateTime(t.year, t.month, t.day + days);
+    final out = <(Appliance, DateTime)>[
+      for (final a in appliances)
+        if (a.nextService() case final d? when !d.isAfter(last)) (a, d),
+    ]..sort((x, y) => x.$2.compareTo(y.$2));
+    return out;
+  }
+
+  /// Warranties ending within 30 days (not dismissed).
+  List<Appliance> warrantiesEnding() => [
+        for (final a in appliances)
+          if (a.warrantyDaysLeft(now()) case final d? when d >= 0 && d <= 30)
+            if (!isDismissed('warranty-${a.id}-${a.warrantyUntil}')) a,
+      ];
+
+  /// Documents to renew within 14 days (or up to 30 days late), not dismissed.
+  List<HomeDoc> renewalsDue() => [
+        for (final d in documents)
+          if (d.renewDaysLeft(now()) case final n? when n >= -30 && n <= 14)
+            if (!isDismissed('renew-${d.id}-${d.renewDate}')) d,
+      ];
 
   // ---- Helpers ----
 
@@ -906,6 +1151,9 @@ class AppState extends ChangeNotifier {
     expenses = await _db.expenses();
     bills = await _db.bills();
     contacts = await _db.contacts();
+    await _reloadHome();
+    // Repeating expenses for a new month are written as soon as the app opens.
+    await applyRepeats();
     _dhobiAll.clear();
     for (final v in vendors.where((v) => v.kind == VendorKind.dhobi)) {
       _dhobiAll[v.id!] = await _db.entriesForVendor(v.id!);

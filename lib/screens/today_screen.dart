@@ -403,12 +403,13 @@ class _VendorCard extends StatelessWidget {
     String subtitle;
     switch (vendor.kind) {
       case VendorKind.delivery:
-        subtitle =
-            '${l('asUsual')}: ${qtyLabel(vendor.defaultQty)} ${vendor.unitText(s.lang)} · ${rupees(bill.gross)} ${l('thisMonth')}';
+        subtitle = vendor.isVisit
+            ? '${qtyText(bill.units)} ${l('visitsWord')} · ${rupees(bill.gross)} ${l('thisMonth')}'
+            : '${l('asUsual')}: ${qtyLabel(vendor.defaultQty)} ${vendor.unitText(s.lang)} · ${rupees(bill.gross)} ${l('thisMonth')}';
         break;
       case VendorKind.staff:
         subtitle =
-            '${l('leaves')}: ${qtyText(bill.absences)} / ${vendor.paidLeaves} · ${rupees(owed < 0 ? 0 : owed)}';
+            '${l('leaves')}: ${qtyText(bill.absences)} / ${vendor.paidLeaves} · ${owed < 0 ? l('aheadBy').replaceAll('{x}', rupees(-owed)) : rupees(owed)}';
         break;
       case VendorKind.fixed:
         subtitle = '${l('fixedAuto')} · ${rupees(vendor.rate)}';
@@ -568,6 +569,29 @@ class _VendorCard extends StatelessWidget {
             ? (offToday ? 0.0 : vendor.defaultQty)
             : (entry.status == DayStatus.came ? entry.qty : 0.0);
         final step = vendor.qtyStep;
+        // Per visit (gardener, car wash): came or not, no amounts.
+        if (vendor.isVisit) {
+          final came = qty > 0;
+          Widget btn(bool on, String text, Color color, Color soft, VoidCallback tap) => Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: on ? soft : AppColors.card,
+                    foregroundColor: on ? color : AppColors.ink,
+                    side: BorderSide(color: on ? color : AppColors.line, width: on ? 2 : 1),
+                  ),
+                  onPressed: on ? null : tap,
+                  child: Text(on ? '$text ✓' : text,
+                      style: TextStyle(color: on ? color : AppColors.ink)),
+                ),
+              );
+          return Row(children: [
+            btn(came, l('came'), AppColors.success, AppColors.successSoft,
+                () => record(DayStatus.came, qty: 1)),
+            const SizedBox(width: 8),
+            btn(!came, offToday ? l('notTheirDay') : l('notToday'), AppColors.warn,
+                AppColors.softRed, () => record(DayStatus.skipped, qty: 0)),
+          ]);
+        }
         return Row(
           children: [
             _RoundButton(

@@ -61,7 +61,11 @@ List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
       break;
     case VendorKind.delivery:
     case VendorKind.dhobi:
-      final unit = v.kind == VendorKind.dhobi ? l('pieces') : v.unitText(lang);
+      final unit = v.kind == VendorKind.dhobi
+          ? l('pieces')
+          : v.isVisit
+              ? l('visitsWord')
+              : v.unitText(lang);
       if (b.priceParts.isEmpty) add('0 $unit', rupees(0));
       for (final p in b.priceParts) {
         add('${qtyText(p.units)} $unit × ${rupees(p.price)}${span(p)}',
@@ -85,6 +89,9 @@ List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
   // Carried from earlier bills: unpaid adds, overpaid (credit) subtracts.
   if (previous > 0) add(l('previousDue'), '+ ${rupees(previous)}', -1);
   if (previous < 0) add(l('previousCredit'), '− ${rupees(-previous)}', 1);
+  // An advance bigger than the bill: the rest comes off next month's.
+  final total = roundRupees(b.due + previous);
+  if (total < -0.5) add(l('carriedNext').replaceAll('{x}', rupees(-total)), '', 1);
   return rows;
 }
 
@@ -139,7 +146,7 @@ List<String> billExplain(MonthBill b, String lang,
         }));
       }
     case VendorKind.delivery:
-      final unit = v.unitText(lang);
+      final unit = v.isVisit ? l('visitsWord') : v.unitText(lang);
       for (final p in b.priceParts) {
         out.add(f('whyDelivery', {
           'q': qtyText(p.units),
@@ -161,6 +168,8 @@ List<String> billExplain(MonthBill b, String lang,
   if (b.settled > 0) out.add(f('whySettled', {'x': rupees(b.settled)}));
   if (previous > 0) out.add(f('whyPrevious', {'x': rupees(previous)}));
   if (previous < 0) out.add(f('whyCredit', {'x': rupees(-previous)}));
+  final total = roundRupees(b.due + previous);
+  if (total < -0.5) out.add(f('whyCarried', {'x': rupees(-total)}));
   return out;
 }
 

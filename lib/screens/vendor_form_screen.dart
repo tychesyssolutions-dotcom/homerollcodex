@@ -40,6 +40,10 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
   /// [_name] is what they call it), or null while nothing is picked.
   String? _work;
   bool _showKind = false;
+
+  /// "Per visit" pay type: a daily delivery whose unit is one visit.
+  bool get _isVisit =>
+      _kind == VendorKind.delivery && _unit.text.trim().toLowerCase() == 'visit';
   /// Editing: the work grid stays folded (one line) unless "Change" is
   /// tapped, so the fields people actually edit come first.
   bool _changeWork = false;
@@ -263,12 +267,27 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final k in VendorKind.values)
+                  for (final k in VendorKind.values) ...[
                     ChoiceChip(
                       label: Text(l('kind_${k.name}')),
-                      selected: _kind == k,
-                      onSelected: (_) => setState(() => _kind = k),
+                      selected: _kind == k && !_isVisit,
+                      onSelected: (_) => setState(() {
+                        _kind = k;
+                        if (_isVisit) _unit.text = '';
+                      }),
                     ),
+                    // Per visit (gardener, car wash): a delivery of one visit.
+                    if (k == VendorKind.delivery)
+                      ChoiceChip(
+                        label: Text(l('kind_visit')),
+                        selected: _isVisit,
+                        onSelected: (_) => setState(() {
+                          _kind = VendorKind.delivery;
+                          _unit.text = 'visit';
+                          _qty.text = '1';
+                        }),
+                      ),
+                  ],
                 ],
               ),
             ] else
@@ -277,7 +296,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 child: TextButton.icon(
                   onPressed: () => setState(() => _showKind = true),
                   icon: const Icon(Icons.tune, size: 18),
-                  label: Text('${l('payType')}: ${l('kind_${_kind.name}')} · ${l('change')}'),
+                  label: Text('${l('payType')}: ${l(_isVisit ? 'kind_visit' : 'kind_${_kind.name}')} · ${l('change')}'),
                 ),
               ),
             if (_kind == VendorKind.staff || _kind == VendorKind.delivery) ...[
@@ -350,13 +369,14 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             if (_kind == VendorKind.delivery) ...[
               if (_priceEditable(s)) ...[
                 AmountBox(
-                  question: l('askRate'),
+                  question: l(_isVisit ? 'askVisitRate' : 'askRate'),
                   controller: _rate,
                   hint: l('amountLater'),
                   validator: numberValidator,
                 ),
                 const SizedBox(height: 12),
               ],
+              if (!_isVisit)
               Row(
                 children: [
                   Expanded(
@@ -610,6 +630,8 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     'dhobi': (VendorKind.dhobi, 'pc'),
     'driver': (VendorKind.staff, ''),
     'flowers': (VendorKind.delivery, ''),
+    'gardener': (VendorKind.delivery, 'visit'),
+    'carwash': (VendorKind.delivery, 'visit'),
   };
 
   /// A big picture tile for one kind of work.

@@ -285,6 +285,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _scanning = false;
   bool _catMissing = false;
 
+  /// "Same every month" (school van, tea money): written on the 1st.
+  late bool _repeat = widget.edit?.repeatId != null &&
+      context.read<AppState>().repeatOf(widget.edit!) != null;
+
   @override
   void initState() {
     super.initState();
@@ -364,6 +368,20 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       ..note = _note.text.trim()
       ..method = _method;
     await s.saveExpense(e);
+    final rep = s.repeatOf(e);
+    if (_repeat && rep == null) {
+      await s.startRepeat(e);
+    } else if (!_repeat && rep != null) {
+      await s.stopRepeat(rep.id!);
+    } else if (rep != null) {
+      // Keep the next months the same as this one.
+      rep
+        ..amount = e.amount
+        ..category = e.category
+        ..note = e.note
+        ..method = e.method;
+      await s.saveRepeatChanges(rep);
+    }
     if (!mounted) return;
     showSaved(context, s.lang,
         text: _fill(tr(s.lang, 'expSaved'),
@@ -589,6 +607,24 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   hintText: l('expNoteHint'),
                   suffixIcon:
                       s.voiceIn ? MicInField(onText: (t) => setState(() => _note.text = t)) : null),
+            ),
+            const SizedBox(height: 4),
+            Material(
+              color: AppColors.card,
+              elevation: AppColors.dark ? 0 : 2,
+              shadowColor: const Color(0x55502D0A),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: AppColors.dark ? BorderSide(color: AppColors.border) : BorderSide.none),
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile(
+                secondary: const Text('🔁', style: TextStyle(fontSize: 22)),
+                title: Text(l('repeatMonthly'),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(l('repeatMonthlySub')),
+                value: _repeat,
+                onChanged: (v) => setState(() => _repeat = v),
+              ),
             ),
           ],
         ),
@@ -1078,6 +1114,7 @@ class _ExpensesListState extends State<ExpensesList> {
                                           [
                                             if (e.note.isNotEmpty) e.note,
                                             e.method == 'upi' ? 'UPI' : l('expCash'),
+                                            if (e.repeatId != null) '🔁',
                                           ].join(' · '),
                                           style: TextStyle(fontSize: 13, color: AppColors.muted)),
                                     ],

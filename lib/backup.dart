@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'db.dart';
 import 'contacts.dart';
+import 'vault.dart';
 import 'expenses.dart';
 import 'numbers.dart' show maxAmount;
 import 'grocery.dart';
@@ -24,7 +25,7 @@ import 'strings.dart' show supportedLangs;
 const backupApp = 'ghar_hisab';
 /// 2 adds the price history (`rates`), 3 the grocery lists. Older files
 /// still restore (and keep the grocery lists already on the phone).
-const backupVersion = 5; // 4 adds expenses and monthly bills, 5 contacts
+const backupVersion = 6; // 4 expenses and bills, 5 contacts, 6 My home
 
 class BackupException implements Exception {
   BackupException(this.reason);
@@ -47,6 +48,10 @@ class BackupData {
     this.expenses,
     this.bills,
     this.contacts,
+    this.appliances,
+    this.applianceLogs,
+    this.documents,
+    this.repeats,
   });
   final int version;
   final DateTime exportedAt;
@@ -66,6 +71,12 @@ class BackupData {
 
   /// Null for files from before contacts existed (the phone's are kept).
   final List<HomeContact>? contacts;
+
+  /// My home (null for files before version 6). Photos are not in backups.
+  final List<Appliance>? appliances;
+  final List<ApplianceLog>? applianceLogs;
+  final List<HomeDoc>? documents;
+  final List<RepeatExpense>? repeats;
 }
 
 /// Settings carried in the backup, with their types.
@@ -95,6 +106,10 @@ String encodeBackup({
   List<Expense> expenses = const [],
   List<RecurringBill> bills = const [],
   List<HomeContact> contacts = const [],
+  List<Appliance> appliances = const [],
+  List<ApplianceLog> applianceLogs = const [],
+  List<HomeDoc> documents = const [],
+  List<RepeatExpense> repeats = const [],
   required String lang,
   required DateTime exportedAt,
 }) {
@@ -111,6 +126,10 @@ String encodeBackup({
     'expenses': [for (final e in expenses) e.toMap()],
     'bills': [for (final b in bills) b.toMap()],
     'contacts': [for (final c in contacts) c.toMap()],
+    'appliances': [for (final a in appliances) a.toMap()],
+    'appliance_logs': [for (final g in applianceLogs) g.toMap()],
+    'documents': [for (final d in documents) d.toMap()],
+    'repeats': [for (final r in repeats) r.toMap()],
   });
 }
 
@@ -126,6 +145,10 @@ Future<String> exportBackup(AppDb db,
     expenses: await db.expenses(),
     bills: await db.bills(),
     contacts: await db.contacts(),
+    appliances: await db.appliances(),
+    applianceLogs: await db.applianceLogs(),
+    documents: await db.documents(),
+    repeats: await db.repeats(),
     prefs: prefs,
     lang: lang,
     exportedAt: now,
@@ -186,6 +209,34 @@ BackupData parseBackup(String text) {
   final expenses = version >= 4 ? rows('expenses', Expense.fromMap) : null;
   final bills = version >= 4 ? rows('bills', RecurringBill.fromMap) : null;
   final contacts = version >= 5 ? rows('contacts', HomeContact.fromMap) : null;
+  final appliances = version >= 6 ? rows('appliances', Appliance.fromMap) : null;
+  final applianceLogs = version >= 6 ? rows('appliance_logs', ApplianceLog.fromMap) : null;
+  final documents = version >= 6 ? rows('documents', HomeDoc.fromMap) : null;
+  final repeats = version >= 6 ? rows('repeats', RepeatExpense.fromMap) : null;
+  if (appliances != null) {
+    unique0('appliances', appliances.map((a) => a.id));
+    for (final a in appliances) {
+      for (final d in [a.bought, a.warrantyUntil, a.lastService]) {
+        if (d.isNotEmpty && !_date.hasMatch(d)) throw BackupException('bad appliance date');
+      }
+      if (!_date.hasMatch(a.since) || a.serviceMonths < 0 || a.serviceMonths > 120) {
+        throw BackupException('bad appliance');
+      }
+    }
+    final ids = {for (final a in appliances) a.id};
+    for (final g in applianceLogs ?? const <ApplianceLog>[]) {
+      if (!ids.contains(g.applianceId) || !_date.hasMatch(g.date)) {
+        throw BackupException('bad service record');
+      }
+    }
+  }
+  if (documents != null) unique0('documents', documents.map((d) => d.id));
+  if (repeats != null) {
+    unique0('repeats', repeats.map((r) => r.id));
+    for (final r in repeats) {
+      if (r.amount <= 0 || r.amount > maxAmount) throw BackupException('bad repeating expense');
+    }
+  }
   if (contacts != null) {
     unique0('contacts', contacts.map((c) => c.id));
     for (final c in contacts) {
@@ -268,6 +319,10 @@ BackupData parseBackup(String text) {
     expenses: expenses,
     bills: bills,
     contacts: contacts,
+    appliances: appliances,
+    applianceLogs: applianceLogs,
+    documents: documents,
+    repeats: repeats,
     prefs: {
       if (settings is Map)
         for (final e in backupPrefKeys.entries)
@@ -294,6 +349,10 @@ Future<void> restoreBackup(AppDb db, BackupData data) => db.replaceAll(
       expenses: data.expenses,
       bills: data.bills,
       contacts: data.contacts,
+      appliances: data.appliances,
+      applianceLogs: data.applianceLogs,
+      documents: data.documents,
+      repeats: data.repeats,
     );
 
 /// Whether to remind about a backup on the Today screen: [days] or more since

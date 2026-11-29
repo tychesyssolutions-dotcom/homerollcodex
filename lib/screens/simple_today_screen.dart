@@ -274,7 +274,7 @@ class _SimpleCard extends StatelessWidget {
               ],
             ),
             // Milk / water that came: how much today, with big − and +.
-            if (came && v.kind == VendorKind.delivery) ...[
+            if (came && v.kind == VendorKind.delivery && !v.isVisit) ...[
               const SizedBox(height: 10),
               Row(
                 children: [

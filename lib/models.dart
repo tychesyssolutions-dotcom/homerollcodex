@@ -206,6 +206,9 @@ class Vendor {
   /// How much one − / + tap changes the day's amount. Milk and other things
   /// in litres or kilos go by a quarter (¼, ½, ¾, 1, 1¼ L); cans and pieces
   /// by one.
+  /// Paid per visit (gardener, car wash): a daily delivery of one "visit".
+  bool get isVisit => kind == VendorKind.delivery && unit.trim().toLowerCase() == 'visit';
+
   double get qtyStep {
     final u = unit.trim().toLowerCase();
     final half = const {'l', 'ltr', 'litre', 'liter', 'kg', 'లీటర్', 'लीटर', 'కేజీ', 'किलो'}

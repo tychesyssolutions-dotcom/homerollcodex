@@ -12,6 +12,7 @@ import '../strings.dart';
 import '../theme.dart';
 import 'expenses_screen.dart' show payBillFlow;
 import 'grocery_screen.dart' show GroceryHomeScreen;
+import 'home_vault_screen.dart' show ApplianceScreen, DocForm, logServiceFlow;
 import 'pay_screen.dart';
 import 'vendor_detail_screen.dart';
 import 'widgets.dart';
@@ -116,6 +117,46 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
         l(part ? 'partPayRest' : big ? 'expPaidBig' : 'expPaid'),
         () => payBillFlow(context, b),
         subColor: d <= 1 ? AppColors.warn : null,
+      ));
+    }
+    // My home: services due within a week, warranties ending, renewals.
+    for (final (a, d) in s.servicesDue()) {
+      final n = d.difference(DateTime(today.year, today.month, today.day)).inDays;
+      rows.add(_Row(
+        a.emoji,
+        AppColors.primarySoft,
+        '${a.name} · ${l('serviceWord')}',
+        _dueWhen(s.lang, n),
+        l('doneBtn'),
+        () => logServiceFlow(context, a, isService: true),
+        button: _Btn.plain,
+        subColor: n <= 1 ? AppColors.warn : null,
+      ));
+    }
+    for (final a in s.warrantiesEnding()) {
+      final n = a.warrantyDaysLeft(today)!;
+      rows.add(_Row(
+        a.emoji,
+        AppColors.primarySoft,
+        '${a.name} · ${l('warrantyEnds')}',
+        l('expDueIn').replaceAll('{n}', '$n'),
+        l('open'),
+        () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => ApplianceScreen(id: a.id!))),
+        button: _Btn.plain,
+        onDismiss: () => s.dismissNudge('warranty-${a.id}-${a.warrantyUntil}'),
+      ));
+    }
+    for (final d in s.renewalsDue()) {
+      rows.add(_Row(
+        d.emoji,
+        AppColors.primarySoft,
+        '${d.title} · ${l('renewWord')}',
+        _dueWhen(s.lang, d.renewDaysLeft(today)!),
+        l('open'),
+        () => Navigator.push(context, MaterialPageRoute(builder: (_) => DocForm(edit: d))),
+        button: _Btn.plain,
+        onDismiss: () => s.dismissNudge('renew-${d.id}-${d.renewDate}'),
       ));
     }
     s.payDue.forEach((v, owed) {

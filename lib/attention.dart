@@ -101,3 +101,15 @@ DateTime payAlertTime(Vendor v, DateTime now, {int hour = 9}) {
   }
   return at;
 }
+
+/// Something on a calendar day besides the helpers: a bill, a pay day, a
+/// service, a renewal, a warranty end, a to-do. [ref] is the thing itself.
+class CalEvent {
+  const CalEvent(this.kind, this.emoji, this.title, this.sub, this.ref);
+  /// 'bill', 'pay', 'service', 'renew', 'warranty' or 'todo'.
+  final String kind;
+  final String emoji;
+  final String title;
+  final String sub;
+  final Object ref;
+}

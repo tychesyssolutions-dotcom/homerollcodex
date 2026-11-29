@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../attention.dart' show CalEvent;
+import '../expenses.dart' show RecurringBill;
+import '../vault.dart' show Appliance, HomeDoc, Todo;
+import 'expenses_screen.dart' show payBillFlow;
+import 'home_vault_screen.dart' show ApplianceScreen, DocForm, logServiceFlow;
+import 'pay_screen.dart';
+import 'todos_screen.dart' show completeTodoFlow, editTodo;
 import '../app_state.dart';
 import '../billing.dart';
 import '../models.dart';
@@ -52,12 +59,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Future<void> _change(AppState s, int delta) async {
     final m = DateTime(_month.year, _month.month + delta);
     final now = s.now();
-    if (m.isAfter(DateTime(now.year, now.month))) return;
+    // Up to a year ahead: bills, services, renewals and to-dos are planned.
+    if (m.isAfter(DateTime(now.year + 1, now.month))) return;
     await s.ensureMonth(m);
     final isCurrent = m.year == now.year && m.month == now.month;
+    final ahead = m.isAfter(DateTime(now.year, now.month));
     setState(() {
       _month = m;
-      _selected = isCurrent ? now.day : daysInMonth(m.year, m.month);
+      _selected = isCurrent ? now.day : ahead ? 1 : daysInMonth(m.year, m.month);
     });
   }
 
@@ -96,6 +105,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       }
     });
     final monthTotal = dayTotal.values.fold(0.0, (a, b) => a + b);
+    // Bills, pay days, services, renewals, to-dos: shown always.
+    final events = s.eventsIn(_month);
 
     final firstWeekday = DateTime(_month.year, _month.month, 1).weekday; // 1=Mon
     final cells = <Widget>[
@@ -105,10 +116,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
           day: d,
           amount: dayTotal[d],
           dots: dayDots[d] ?? [],
+          marks: switch (events[d]) {
+            null => '',
+            final e when e.length == 1 => e.first.emoji,
+            final e => '${e.first.emoji}+${e.length - 1}',
+          },
           selected: !_selecting && d == _selected,
           inRange: _selecting && _inRange(DateTime(_month.year, _month.month, d)),
           today: isCurrent && d == now.day,
-          future: isCurrent && d > now.day,
+          future: DateTime(_month.year, _month.month, d)
+              .isAfter(DateTime(now.year, now.month, now.day)),
           onTap: () => setState(() {
             final date = DateTime(_month.year, _month.month, d);
             if (!_selecting) {
@@ -156,7 +173,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 IconButton(
                     tooltip: '>',
                     iconSize: 28,
-                    onPressed: isCurrent ? null : () => _change(s, 1),
+                    onPressed: () => _change(s, 1),
                     icon: const Icon(Icons.chevron_right)),
               ],
             ),
@@ -217,9 +234,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
             if (!_selecting)
             _DayPanel(
               date: DateTime(_month.year, _month.month, _selected),
-              future: isCurrent && _selected > now.day,
+              future: DateTime(_month.year, _month.month, _selected)
+                  .isAfter(DateTime(now.year, now.month, now.day)),
               perVendor: perVendor,
               total: dayTotal[_selected] ?? 0,
+              events: events[_selected] ?? const [],
             ),
           ],
         ),
@@ -259,6 +278,7 @@ class _DayCell extends StatelessWidget {
     required this.day,
     required this.amount,
     required this.dots,
+    this.marks = '',
     required this.selected,
     this.inRange = false,
     required this.today,
@@ -268,6 +288,9 @@ class _DayCell extends StatelessWidget {
   final int day;
   final double? amount;
   final List<Color> dots;
+
+  /// The day's events, as their first picture ("⚡", "⚡+2").
+  final String marks;
   final bool selected, today, future;
 
   /// Part of the range being selected.
@@ -277,7 +300,8 @@ class _DayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Opacity(
-      opacity: future ? 0.4 : 1,
+      // Future days stay readable when something is planned on them.
+      opacity: future && marks.isEmpty ? 0.4 : 1,
       child: Material(
         color: inRange
             ? AppColors.primary
@@ -334,6 +358,11 @@ class _DayCell extends StatelessWidget {
                         height: 1.2,
                         color: inRange ? Colors.white : AppColors.muted)),
               ),
+              if (marks.isNotEmpty)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(marks, style: const TextStyle(fontSize: 10, height: 1.2)),
+                ),
             ],
           ),
         ),
@@ -348,11 +377,13 @@ class _DayPanel extends StatelessWidget {
     required this.future,
     required this.perVendor,
     required this.total,
+    this.events = const [],
   });
   final DateTime date;
   final bool future;
   final Map<Vendor, Map<int, DayItem>> perVendor;
   final double total;
+  final List<CalEvent> events;
 
   @override
   Widget build(BuildContext context) {
@@ -403,9 +434,12 @@ class _DayPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
+            // Bills, pay days, services, renewals, to-dos on this day.
+            for (final e in events) _event(context, s, e),
+            if (events.isNotEmpty) Divider(height: 14, color: AppColors.divider),
             if (future)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(l('futureDay'),
                     style: TextStyle(color: AppColors.muted)),
               )
@@ -421,8 +455,67 @@ class _DayPanel extends StatelessWidget {
               Text(l('tapToEdit'),
                   style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => editTodo(context, null, date: date),
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(l('addTodoThisDay')),
+              ),
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// One event, with what can be done about it there and then.
+  Widget _event(BuildContext context, AppState s, CalEvent e) {
+    String l(String k) => tr(s.lang, k);
+    final (String? label, VoidCallback? tap) = switch (e.ref) {
+      final RecurringBill b when e.kind == 'bill' => (l('expPaid'), () => payBillFlow(context, b)),
+      final Vendor v when e.kind == 'pay' => (
+          l('attnPayBtn'),
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) => PayScreen(vendorId: v.id!)))
+        ),
+      final Appliance a when e.kind == 'service' => (l('doneBtn'), () => logServiceFlow(context, a, isService: true)),
+      final Appliance a => (l('open'),
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) => ApplianceScreen(id: a.id!)))),
+      final HomeDoc d => (l('open'),
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) => DocForm(edit: d)))),
+      final Todo t => (l('doneBtn'), () => completeTodoFlow(context, t)),
+      _ => (null, null),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: AppColors.primarySoft, borderRadius: BorderRadius.circular(10)),
+            child: Text(e.emoji, style: const TextStyle(fontSize: 18)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                if (e.sub.isNotEmpty)
+                  Text(e.sub, style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              ],
+            ),
+          ),
+          if (label != null)
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38)),
+              onPressed: tap,
+              child: Text(label),
+            ),
+        ],
       ),
     );
   }

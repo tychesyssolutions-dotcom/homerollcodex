@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../models.dart' show ymd;
+import '../vault.dart' show Todo;
+import 'todos_screen.dart' show editTodo, todoLine;
 import '../models.dart';
 import '../strings.dart';
 import '../theme.dart';
@@ -100,9 +105,22 @@ class _VoiceScreenState extends State<VoiceScreen> {
       });
       return;
     }
-    final intent = parseVoice(r.text, s.vendors);
+    final intent = parseVoice(r.text, s.vendors, today: s.now());
     setState(() { _heard = r.text; _intent = intent; });
 
+    if (intent.action == VoiceAction.remind) {
+      // "Remind me to…": say what was understood, then show it to check and
+      // save (nothing is saved without the user's tap).
+      final r = intent.reminder!;
+      final draft = Todo(title: r.title, date: ymd(r.date), minutes: r.minutes);
+      final said = l('remindHeard')
+          .replaceAll('{t}', r.title)
+          .replaceAll('{d}', todoLine(s.lang, draft, s.now()));
+      setState(() { _step = 'answer'; _message = said; });
+      unawaited(Voice.say(said, s.lang));
+      await editTodo(context, null, draft: draft);
+      return;
+    }
     if (intent.action == VoiceAction.askSpend || intent.action == VoiceAction.askWeek) {
       final text =
           intent.action == VoiceAction.askSpend ? s.answerSpent() : s.answerWeek();
@@ -278,7 +296,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
           ],
           Text(l('voiceYouCanSay'), style: TextStyle(fontSize: 18, color: AppColors.muted)),
           const SizedBox(height: 10),
-          for (final k in ['voiceEx1', 'voiceEx2', 'voiceEx3', 'voiceEx4', 'voiceEx5', 'voiceEx6'])
+          for (final k in ['voiceEx1', 'voiceEx2', 'voiceEx3', 'voiceEx4', 'voiceEx5', 'voiceEx6', 'voiceEx7'])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: card('“${l(k)}”'),

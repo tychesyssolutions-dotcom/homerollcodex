@@ -9,6 +9,7 @@ import '../models.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'home_vault_screen.dart';
+import 'todos_screen.dart' show editTodo;
 import 'days_flow_screen.dart';
 import 'expenses_screen.dart' show AddBillScreen, openAddExpense;
 import 'grocery_screen.dart' show GroceryPickScreen;
@@ -70,6 +71,7 @@ Future<void> showAddSheet(BuildContext context) async {
     ('📅', 'severalDays', () => go(const DaysFlowScreen())),
     ('🎤', 'speakToTell', () => go(const VoiceScreen())),
     ('🧮', 'whatIf', () => go(const WhatIfScreen())),
+    ('✓', 'todoTile', () => editTodo(context, null)),
     ('🏠', 'myHome', () => go(const MyHomeScreen())),
   ];
 

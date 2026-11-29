@@ -8,11 +8,11 @@
 import 'models.dart';
 import 'strings.dart';
 
-enum VoiceAction { mark, qty, paid, askDue, askSpend, askWeek, unknown }
+enum VoiceAction { mark, qty, paid, askDue, askSpend, askWeek, remind, unknown }
 
 class VoiceIntent {
   const VoiceIntent(this.action,
-      {this.vendor, this.status, this.number, this.daysAgo = 0});
+      {this.vendor, this.status, this.number, this.daysAgo = 0, this.reminder});
   final VoiceAction action;
   final Vendor? vendor;
   final DayStatus? status;
@@ -20,6 +20,9 @@ class VoiceIntent {
 
   /// 0 = today, 1 = yesterday.
   final int daysAgo;
+
+  /// "Remind me to…": what, which day, what time (minutes after midnight).
+  final ({String title, DateTime date, int minutes})? reminder;
 }
 
 /// Everyday words people use for each kind of helper, in all languages.
@@ -152,7 +155,9 @@ const _came = ['వచ్చారు', 'వచ్చింది', 'వచ్�
 const _qtyUnits = ['లీటర్', 'లీటర్లు', 'క్యాన్', 'లీ', 'लीटर', 'कैन', 'litre', 'liter', 'can'];
 const _yesterday = ['నిన్న', 'कल', 'yesterday'];
 
-VoiceIntent parseVoice(String text, List<Vendor> vendors) {
+VoiceIntent parseVoice(String text, List<Vendor> vendors, {DateTime? today}) {
+  final r = parseReminder(text, today ?? DateTime.now());
+  if (r != null) return VoiceIntent(VoiceAction.remind, reminder: r);
   final t = _norm(text);
   final v = matchVendor(t, vendors);
   final n = parseNumber(t);
@@ -208,4 +213,136 @@ bool? parseYesNo(String text) {
   if (no.any(t.contains)) return false;
   if (yes.any(t.contains)) return true;
   return null;
+}
+
+// ---- "Remind me to…" ----
+
+const _remindWords = [
+  'remind me to', 'remind me about', 'remind me', 'reminder to', 'set a reminder to', 'set a reminder',
+  'గుర్తు చెయ్యి', 'గుర్తు చేయి', 'గుర్తు చేయండి', 'గుర్తుచెయ్యి', 'గుర్తు పెట్టు',
+  'याद दिलाना', 'याद दिलाओ', 'याद दिलाइए', 'याद दिला देना', 'याद दिला',
+];
+
+const _weekdays = {
+  1: ['monday', 'సోమవారం', 'सोमवार'],
+  2: ['tuesday', 'మంగళవారం', 'मंगलवार'],
+  3: ['wednesday', 'బుధవారం', 'बुधवार'],
+  4: ['thursday', 'గురువారం', 'गुरुवार'],
+  5: ['friday', 'శుక్రవారం', 'शुक्रवार'],
+  6: ['saturday', 'శనివారం', 'शनिवार'],
+  7: ['sunday', 'ఆదివారం', 'रविवार', 'इतवार'],
+};
+
+/// "Remind me to pay rent on the 5th at 6 pm", "రేపు గ్యాస్ బుక్ చేయాలని
+/// గుర్తు చెయ్యి", "कल सुबह गैस बुक करना याद दिलाना": the task, the day and
+/// the time (9 AM when no time is said). Null when it isn't a reminder.
+({String title, DateTime date, int minutes})? parseReminder(String text, DateTime today) {
+  var t = ' ${text.toLowerCase().replaceAll(RegExp(r'[,!?।"“”]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim()} ';
+  final trigger = _remindWords.where((w) => t.contains(w)).fold<String?>(
+      null, (a, w) => a == null || w.length > a.length ? w : a);
+  if (trigger == null) return null;
+  t = t.replaceAll(trigger, ' ');
+  final day0 = DateTime(today.year, today.month, today.day);
+  var date = day0;
+  void cut(String w) => t = t.replaceAll(RegExp('(^|\\s)${RegExp.escape(w)}(?=\\s|\$)'), ' ');
+
+  // The time first ("at 6:30 pm", "సాయంత్రం 6", "शाम 6 बजे").
+  var minutes = 9 * 60;
+  var pm = false, am = false;
+  for (final w in ['evening', 'night', 'సాయంత్రం', 'రాత్రి', 'शाम', 'रात', 'afternoon', 'మధ్యాహ్నం', 'दोपहर']) {
+    if (t.contains(w)) {
+      pm = true;
+      cut(w);
+    }
+  }
+  for (final w in ['morning', 'ఉదయం', 'పొద్దున', 'सुबह']) {
+    if (t.contains(w)) {
+      am = true;
+      cut(w);
+    }
+  }
+  final tm = RegExp(r'(?:\bat\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|o.?clock|గంటలకు|గంటకి|బజే|बजे)?')
+      .allMatches(t)
+      .where((m) =>
+          m.group(3) != null ||
+          m.group(2) != null ||
+          m.group(0)!.trimLeft().startsWith('at') ||
+          t.substring(0, m.start).trimRight().endsWith('at') ||
+          pm || am)
+      .where((m) => !RegExp(r'^\s*(st|nd|rd|th|వ|తేదీ|తారీఖు|तारीख)').hasMatch(t.substring(m.end)))
+      .firstOrNull;
+  if (tm != null) {
+    var h = int.parse(tm.group(1)!);
+    final m = int.tryParse(tm.group(2) ?? '') ?? 0;
+    final suffix = tm.group(3) ?? '';
+    if (h <= 23 && m <= 59) {
+      if (suffix.startsWith('p') || pm) {
+        if (h < 12) h += 12;
+      } else if (suffix.startsWith('a') || am) {
+        if (h == 12) h = 0;
+      } else if (h >= 1 && h <= 7) {
+        h += 12; // "at 6": evening is likelier at home
+      }
+      minutes = h * 60 + m;
+      t = t.replaceRange(tm.start, tm.end, ' ');
+      t = t.replaceAll(RegExp(r'(^|\s)at(?=\s|$)'), ' ');
+    }
+  } else if (pm) {
+    minutes = 18 * 60;
+  }
+
+  // The day.
+  if (RegExp(r'day after tomorrow|ఎల్లుండి|परसों').hasMatch(t)) {
+    date = day0.add(const Duration(days: 2));
+    for (final w in ['day after tomorrow', 'ఎల్లుండి', 'परसों']) {
+      cut(w);
+    }
+  } else if (RegExp(r'tomorrow|రేపు|कल').hasMatch(t)) {
+    date = day0.add(const Duration(days: 1));
+    for (final w in ['tomorrow', 'రేపు', 'कल']) {
+      cut(w);
+    }
+  } else if (RegExp(r'today|ఈరోజు|ఈ రోజు|आज').hasMatch(t)) {
+    for (final w in ['today', 'ఈరోజు', 'ఈ రోజు', 'आज']) {
+      cut(w);
+    }
+  } else {
+    var found = false;
+    for (final e in _weekdays.entries) {
+      for (final w in e.value) {
+        if (!found && t.contains(w)) {
+          var add = (e.key - day0.weekday) % 7;
+          if (add == 0) add = 7;
+          date = day0.add(Duration(days: add));
+          t = t.replaceAll(w, ' ');
+          found = true;
+        }
+      }
+    }
+    final dm = RegExp(r'(?:the\s+)?(\d{1,2})\s*(st|nd|rd|th|వ\s*తేదీ|వ తారీఖు|తేదీ|తారీఖు|తారీఖున|तारीख़?\s*(?:को)?)')
+        .firstMatch(t);
+    if (!found && dm != null) {
+      final n = int.parse(dm.group(1)!);
+      if (n >= 1 && n <= 31) {
+        DateTime on(int y, int m) {
+          final last = DateTime(y, m + 1, 0).day;
+          return DateTime(y, m, n > last ? last : n);
+        }
+        final here = on(day0.year, day0.month);
+        date = here.isBefore(day0) ? on(day0.year, day0.month + 1) : here;
+        t = t.replaceRange(dm.start, dm.end, ' ');
+      }
+    }
+  }
+
+  // What is left is the task, minus little linking words.
+  for (final w in ['on', 'to', 'the', 'about', 'that', 'కి', 'న', 'అని', 'कि', 'को', 'के लिए', 'है', 'please', 'ప్లీజ్']) {
+    cut(w);
+  }
+  var title = t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  // "చేయాలని" → "చేయాలి" (the "that" joined to the verb).
+  title = title.replaceAll(RegExp(r'ాలని$'), 'ాలి').replaceAll(RegExp(r'అని$'), '').trim();
+  if (title.isEmpty) return null;
+  title = title[0].toUpperCase() + title.substring(1);
+  return (title: title, date: date, minutes: minutes);
 }

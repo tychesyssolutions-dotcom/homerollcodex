@@ -25,7 +25,7 @@ import 'strings.dart' show supportedLangs;
 const backupApp = 'ghar_hisab';
 /// 2 adds the price history (`rates`), 3 the grocery lists. Older files
 /// still restore (and keep the grocery lists already on the phone).
-const backupVersion = 6; // 4 expenses and bills, 5 contacts, 6 My home
+const backupVersion = 7; // 4 expenses and bills, 5 contacts, 6 My home, 7 to-dos
 
 class BackupException implements Exception {
   BackupException(this.reason);
@@ -52,6 +52,7 @@ class BackupData {
     this.applianceLogs,
     this.documents,
     this.repeats,
+    this.todos,
   });
   final int version;
   final DateTime exportedAt;
@@ -77,6 +78,7 @@ class BackupData {
   final List<ApplianceLog>? applianceLogs;
   final List<HomeDoc>? documents;
   final List<RepeatExpense>? repeats;
+  final List<Todo>? todos;
 }
 
 /// Settings carried in the backup, with their types.
@@ -91,6 +93,10 @@ const backupPrefKeys = <String, Type>{
   'bonusDate': String,
   'themeMode': String,
   'monthlyBudget': double,
+  'categoryBudgets': String,
+  'billAlerts': bool,
+  'payAlerts': bool,
+  'homeAlerts': bool,
   'reminderOn': bool,
   'reminderHour': int,
   'reminderMinute': int,
@@ -110,6 +116,7 @@ String encodeBackup({
   List<ApplianceLog> applianceLogs = const [],
   List<HomeDoc> documents = const [],
   List<RepeatExpense> repeats = const [],
+  List<Todo> todos = const [],
   required String lang,
   required DateTime exportedAt,
 }) {
@@ -130,6 +137,7 @@ String encodeBackup({
     'appliance_logs': [for (final g in applianceLogs) g.toMap()],
     'documents': [for (final d in documents) d.toMap()],
     'repeats': [for (final r in repeats) r.toMap()],
+    'todos': [for (final t in todos) t.toMap()],
   });
 }
 
@@ -149,6 +157,7 @@ Future<String> exportBackup(AppDb db,
     applianceLogs: await db.applianceLogs(),
     documents: await db.documents(),
     repeats: await db.repeats(),
+    todos: await db.todos(),
     prefs: prefs,
     lang: lang,
     exportedAt: now,
@@ -213,6 +222,18 @@ BackupData parseBackup(String text) {
   final applianceLogs = version >= 6 ? rows('appliance_logs', ApplianceLog.fromMap) : null;
   final documents = version >= 6 ? rows('documents', HomeDoc.fromMap) : null;
   final repeats = version >= 6 ? rows('repeats', RepeatExpense.fromMap) : null;
+  final todos = version >= 7 ? rows('todos', Todo.fromMap) : null;
+  if (todos != null) {
+    unique0('todos', todos.map((t) => t.id));
+    for (final t in todos) {
+      if (t.title.trim().isEmpty ||
+          (t.date.isNotEmpty && !_date.hasMatch(t.date)) ||
+          t.minutes < -1 || t.minutes >= 24 * 60 ||
+          !const ['none', 'week', 'month', 'quarter'].contains(t.repeat)) {
+        throw BackupException('bad to-do');
+      }
+    }
+  }
   if (appliances != null) {
     unique0('appliances', appliances.map((a) => a.id));
     for (final a in appliances) {
@@ -323,6 +344,7 @@ BackupData parseBackup(String text) {
     applianceLogs: applianceLogs,
     documents: documents,
     repeats: repeats,
+    todos: todos,
     prefs: {
       if (settings is Map)
         for (final e in backupPrefKeys.entries)
@@ -353,6 +375,7 @@ Future<void> restoreBackup(AppDb db, BackupData data) => db.replaceAll(
       applianceLogs: data.applianceLogs,
       documents: data.documents,
       repeats: data.repeats,
+      todos: data.todos,
     );
 
 /// Whether to remind about a backup on the Today screen: [days] or more since

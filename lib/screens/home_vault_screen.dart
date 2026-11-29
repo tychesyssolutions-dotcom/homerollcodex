@@ -14,7 +14,9 @@ import '../numbers.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../vault.dart';
+import 'budgets_screen.dart';
 import 'contacts_screen.dart';
+import 'todos_screen.dart';
 import 'dhobi_photos.dart' show askPhotoSource;
 import 'widgets.dart';
 
@@ -150,6 +152,13 @@ class MyHomeScreen extends StatelessWidget {
                       : '${next.first.$1.name}: ${_when(s.lang, next.first.$2, today)}',
                   () => go(const AppliancesScreen(scheduledOnly: true))),
               tile('📞', l('contactsTitle'), l('contactsTile'), () => go(const ContactsScreen())),
+              tile('✓', l('todos'),
+                  s.todosDue.isEmpty
+                      ? _f(l('todosTile'), {'n': '${s.todos.where((x) => !x.done).length}'})
+                      : _f(l('todosToday'), {'n': '${s.todosDue.length}'}),
+                  () => go(const TodosScreen())),
+              tile('🎯', l('budgets'), _f(l('budgetsTile'), {'n': '${s.categoryBudgets.length}'}),
+                  () => go(const BudgetsScreen())),
             ],
           ),
           if (soon.isNotEmpty) ...[

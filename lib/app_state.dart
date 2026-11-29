@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -351,6 +352,14 @@ class AppState extends ChangeNotifier {
         ));
       }
     }
+    for (final x in todos) {
+      if (x.done || x.minutes < 0 || x.day == null || x.id == null) continue;
+      final d = x.day!;
+      final at = DateTime(d.year, d.month, d.day, x.minutes ~/ 60, x.minutes % 60);
+      if (at.isAfter(t)) {
+        out.add(Alert(20000 + x.id! % 5000, at, '✓ ${x.title}', l('todoAlertBody')));
+      }
+    }
     if (homeAlerts) {
       // 9 AM on [d]; when that has passed but [end] has not, the next 9 AM
       // (added late, inside the warning window: remind now, not never).
@@ -643,6 +652,7 @@ class AppState extends ChangeNotifier {
     e.id = await _db.saveExpense(e);
     expenses = await _db.expenses();
     notifyListeners();
+    unawaited(_checkBudget(e.category));
   }
 
   /// Moves [e] to the bin (Deleted items). Returns the bin item's id, for
@@ -833,6 +843,11 @@ class AppState extends ChangeNotifier {
         for (final (a, d) in servicesDue())
           if (!d.isBefore(DateTime(now().year, now().month, now().day)))
             Upcoming(date: d, emoji: a.emoji, title: '${a.name} · ${tr(lang, 'serviceWord')}', amount: 0),
+        for (final x in todos)
+          if (!x.done && x.day != null)
+            if (x.day!.difference(DateTime(now().year, now().month, now().day)).inDays case final n
+                when n >= 0 && n <= 7)
+              Upcoming(date: x.day!, emoji: '✓', title: x.title, amount: 0),
         for (final d in documents)
           if (d.renewDaysLeft(now()) case final n? when n >= 0 && n <= 7)
             Upcoming(
@@ -873,6 +888,7 @@ class AppState extends ChangeNotifier {
     expenses = await _db.expenses();
     bills = await _db.bills();
     notifyListeners();
+    unawaited(_checkBudget('groceries'));
     return g;
   }
 
@@ -958,6 +974,199 @@ class AppState extends ChangeNotifier {
   }
 
   bool isDismissed(String id) => _dismissedNudges.contains(id);
+
+  // ---- To-dos ----
+
+  List<Todo> todos = [];
+
+  Future<void> saveTodo(Todo t) async {
+    t.id = await _db.saveTodo(t);
+    todos = await _db.todos();
+    notifyListeners();
+    unawaited(syncAlerts(ask: t.minutes >= 0));
+  }
+
+  /// Done: a repeating to-do moves to its next date; others are ticked.
+  /// Returns what it was, for Undo.
+  Future<Todo> completeTodo(Todo t) async {
+    final before = Todo.fromMap(t.toMap());
+    final d = t.day;
+    final next = d == null ? null : t.nextAfter(d);
+    if (next != null) {
+      t.date = ymd(next);
+    } else {
+      t.doneAt = ymd(now());
+    }
+    await _db.saveTodo(t);
+    todos = await _db.todos();
+    notifyListeners();
+    unawaited(syncAlerts());
+    return before;
+  }
+
+  Future<void> restoreTodo(Todo before) async {
+    await _db.saveTodo(before);
+    todos = await _db.todos();
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
+
+  Future<int> deleteTodo(Todo t) async {
+    final binId = await _db.trashRows('todo', '✓ ${t.title}', [('todos', 'id = ?', [t.id])], at: now());
+    todos = await _db.todos();
+    notifyListeners();
+    unawaited(syncAlerts());
+    return binId;
+  }
+
+  /// Bills, pay days, services, renewals, warranty ends and to-dos in
+  /// [month], by day.
+  Map<int, List<CalEvent>> eventsIn(DateTime month) {
+    final first = DateTime(month.year, month.month, 1);
+    final last = DateTime(month.year, month.month + 1, 0);
+    final out = <int, List<CalEvent>>{};
+    void add(DateTime d, CalEvent e) {
+      if (d.isBefore(first) || d.isAfter(last)) return;
+      out.putIfAbsent(d.day, () => []).add(e);
+    }
+
+    final today = DateTime(now().year, now().month, now().day);
+    for (final b in bills) {
+      // This month's due date; for "every N days", each one in the month.
+      if (b.everyDays > 0) {
+        var d = b.nextDue(today);
+        while (d.isAfter(first)) {
+          d = DateTime(d.year, d.month, d.day - b.everyDays);
+        }
+        for (; !d.isAfter(last); d = DateTime(d.year, d.month, d.day + b.everyDays)) {
+          add(d, CalEvent('bill', expenseCat(b.category).emoji, b.title(lang),
+              b.amount > 0 ? '~${rupees(b.amount)}' : '', b));
+        }
+      } else if (b.dueDay > 0) {
+        final ld = last.day;
+        add(DateTime(month.year, month.month, b.dueDay > ld ? ld : b.dueDay),
+            CalEvent('bill', expenseCat(b.category).emoji, b.title(lang),
+                b.amount > 0 ? '~${rupees(b.amount)}' : '', b));
+      }
+    }
+    for (final v in vendors) {
+      if (!paidMonthly(v, today) || priceOn(v, today) <= 0) continue;
+      add(DateTime(month.year, month.month, v.billStartDay),
+          CalEvent('pay', workPicture(v.presetKey, v.kind), '${v.fullName(lang)} · ${tr(lang, 'payDayLabel')}',
+              '', v));
+    }
+    for (final a in appliances) {
+      final d = a.nextService();
+      if (d != null) {
+        add(d, CalEvent('service', a.emoji, '${a.name} · ${tr(lang, 'serviceWord')}', '', a));
+      }
+      final w = DateTime.tryParse(a.warrantyUntil);
+      if (w != null) add(w, CalEvent('warranty', a.emoji, '${a.name} · ${tr(lang, 'warrantyEnds')}', '', a));
+    }
+    for (final d in documents) {
+      final r = DateTime.tryParse(d.renewDate);
+      if (r != null) add(r, CalEvent('renew', d.emoji, '${d.title} · ${tr(lang, 'renewWord')}', '', d));
+    }
+    for (final x in todos) {
+      if (x.done || x.day == null) continue;
+      add(x.day!, CalEvent('todo', '✓', x.title,
+          x.minutes >= 0 ? '🔔 ${(x.minutes ~/ 60) % 12 == 0 ? 12 : (x.minutes ~/ 60) % 12}${x.minutes % 60 == 0 ? '' : ':${'${x.minutes % 60}'.padLeft(2, '0')}'} ${x.minutes < 720 ? 'AM' : 'PM'}' : '',
+          x));
+    }
+    return out;
+  }
+
+  /// Not done and dated today or earlier (Needs attention).
+  List<Todo> get todosDue {
+    final t = ymd(now());
+    return [for (final x in todos) if (!x.done && x.date.isNotEmpty && x.date.compareTo(t) <= 0) x];
+  }
+
+  // ---- Category budgets ----
+
+  /// Monthly limits by kind: an expense kind, 'groceries' or 'helpers'.
+  Map<String, double> get categoryBudgets {
+    final raw = _prefs.getString('categoryBudgets');
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      return {
+        for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries)
+          if (e.value is num && (e.value as num) > 0) e.key: (e.value as num).toDouble()
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> setCategoryBudget(String key, double amount) async {
+    final m = categoryBudgets;
+    if (amount <= 0) {
+      m.remove(key);
+    } else {
+      m[key] = amount;
+    }
+    await _prefs.setString('categoryBudgets', jsonEncode(m));
+    notifyListeners();
+  }
+
+  /// What was spent on [key] in [month].
+  double spentOn(String key, DateTime month) {
+    final m = DateTime(month.year, month.month);
+    if (key == 'groceries') return grocerySpend(groceries, m);
+    if (key == 'helpers') {
+      var x = 0.0;
+      for (final v in vendors) {
+        x += billFor(v, periodMonthInView(v, m)).gross;
+      }
+      return roundRupees(x);
+    }
+    return spendByCategory(expenses, m)[key] ?? 0;
+  }
+
+  /// Budgets this month at 80% or more (not dismissed), most used first.
+  List<(String, double, double)> get budgetsNearLimit {
+    final t = now();
+    final out = <(String, double, double)>[];
+    categoryBudgets.forEach((k, limit) {
+      final spent = spentOn(k, t);
+      final level = spent >= limit ? 100 : 80;
+      if (spent >= limit * 0.8 && !isDismissed('budget-$k-${ymKey(t)}-$level')) {
+        out.add((k, spent, limit));
+      }
+    });
+    out.sort((a, b) => (b.$2 / b.$3).compareTo(a.$2 / a.$3));
+    return out;
+  }
+
+  /// After spending on [key]: a notification the moment its budget is
+  /// crossed (once a month).
+  Future<void> _checkBudget(String key) async {
+    final limit = categoryBudgets[key];
+    if (limit == null) return;
+    final t = now();
+    final spent = spentOn(key, t);
+    final flag = 'budgetCrossed-$key-${ymKey(t)}';
+    if (spent < limit || (_prefs.getBool(flag) ?? false)) return;
+    await _prefs.setBool(flag, true);
+    try {
+      await Reminder.showAlert(
+          30000 + key.hashCode % 1000,
+          tr(lang, 'budgetCrossedTitle')
+              .replaceAll('{name}', budgetName(key))
+              .replaceAll('{x}', rupees(limit)),
+          tr(lang, 'budgetCrossedBody').replaceAll('{x}', rupees(spent)),
+          lang);
+    } catch (e) {
+      debugPrint('Budget alert failed: $e');
+    }
+  }
+
+  /// "🍽️ Eating out", "🛒 Groceries", "👥 Helpers".
+  String budgetName(String key) => switch (key) {
+        'groceries' => '🛒 ${tr(lang, 'wiGroceries')}',
+        'helpers' => '👥 ${tr(lang, 'wiHelpers')}',
+        _ => '${expenseCat(key).emoji} ${expenseCat(key).name(lang)}',
+      };
 
   // ---- My home: appliances, documents, repeating expenses ----
 
@@ -1152,6 +1361,7 @@ class AppState extends ChangeNotifier {
     bills = await _db.bills();
     contacts = await _db.contacts();
     await _reloadHome();
+    todos = await _db.todos();
     // Repeating expenses for a new month are written as soon as the app opens.
     await applyRepeats();
     _dhobiAll.clear();

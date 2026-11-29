@@ -9,6 +9,7 @@ import '../grocery.dart';
 import '../models.dart';
 import '../expenses.dart';
 import '../strings.dart';
+import 'budgets_screen.dart';
 import 'whatif_screen.dart';
 import '../theme.dart';
 
@@ -115,21 +116,37 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(l('reports'),
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-                  ),
-                  // Try a raise, more milk, a new cook... on a copy of the numbers.
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary, foregroundColor: Colors.white),
-                    onPressed: () => Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => const WhatIfScreen())),
-                    icon: const Text('🧮', style: TextStyle(fontSize: 18)),
-                    label: Text(l('whatIf'),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(l('reports'),
+                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      // Try a raise, more milk, a new cook... on a copy of the numbers.
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                          onPressed: () => Navigator.push(
+                              context, MaterialPageRoute(builder: (_) => const WhatIfScreen())),
+                          icon: const Text('🧮', style: TextStyle(fontSize: 18)),
+                          label: Text(l('whatIf'),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                              context, MaterialPageRoute(builder: (_) => const BudgetsScreen())),
+                          icon: const Text('🎯', style: TextStyle(fontSize: 18)),
+                          label: Text(l('budgets'),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

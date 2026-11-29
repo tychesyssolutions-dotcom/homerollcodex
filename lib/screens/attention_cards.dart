@@ -11,7 +11,10 @@ import '../nudges.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'expenses_screen.dart' show payBillFlow;
+import 'budgets_screen.dart' show BudgetsScreen;
 import 'grocery_screen.dart' show GroceryHomeScreen;
+import 'todos_screen.dart' show completeTodoFlow, todoLine;
+import '../vault.dart' show ymKey;
 import 'home_vault_screen.dart' show ApplianceScreen, DocForm, logServiceFlow;
 import 'pay_screen.dart';
 import 'vendor_detail_screen.dart';
@@ -117,6 +120,36 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
         l(part ? 'partPayRest' : big ? 'expPaidBig' : 'expPaid'),
         () => payBillFlow(context, b),
         subColor: d <= 1 ? AppColors.warn : null,
+      ));
+    }
+    // To-dos for today (or late).
+    for (final x in s.todosDue) {
+      rows.add(_Row(
+        '✓',
+        AppColors.successSoft,
+        x.title,
+        todoLine(s.lang, x, today),
+        l('doneBtn'),
+        () => completeTodoFlow(context, x),
+        button: _Btn.green,
+      ));
+    }
+    // Budgets at 80% or crossed (dismissable for the month).
+    for (final (k, spent, limit) in s.budgetsNearLimit) {
+      final over = spent >= limit;
+      final left = DateTime(today.year, today.month + 1, 0).day - today.day;
+      rows.add(_Row(
+        s.budgetName(k).split(' ').first,
+        AppColors.softRed,
+        l(over ? 'budgetRowOver' : 'budgetRow')
+            .replaceAll('{name}', s.budgetName(k).substring(s.budgetName(k).indexOf(' ') + 1))
+            .replaceAll('{p}', '${(spent / limit * 100).floor()}'),
+        '${rupees(spent)} / ${rupees(limit)} · ${l('daysLeftN').replaceAll('{n}', '$left')}',
+        l('seeWord'),
+        () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BudgetsScreen())),
+        button: _Btn.plain,
+        subColor: AppColors.warn,
+        onDismiss: () => s.dismissNudge('budget-$k-${ymKey(today)}-${over ? 100 : 80}'),
       ));
     }
     // My home: services due within a week, warranties ending, renewals.

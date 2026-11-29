@@ -28,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 16,
+      version: 17,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -108,6 +108,7 @@ class AppDb {
             await db.execute('ALTER TABLE expenses ADD COLUMN repeat_id INTEGER');
           }
         }
+        if (oldVersion < 17) await _createTodos(db);
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -163,6 +164,7 @@ class AppDb {
         await _createTrash(db);
         await _createContacts(db);
         await _createVault(db);
+        await _createTodos(db);
       },
     ));
     return AppDb._(db);
@@ -190,6 +192,27 @@ class AppDb {
         paid INTEGER NOT NULL DEFAULT 1,
         bill_date TEXT NOT NULL DEFAULT ''
       )''');
+
+  static Future<void> _createTodos(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS todos(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        date TEXT NOT NULL DEFAULT '',
+        minutes INTEGER NOT NULL DEFAULT -1,
+        repeat TEXT NOT NULL DEFAULT 'none',
+        done_at TEXT NOT NULL DEFAULT ''
+      )''');
+  }
+
+  Future<List<Todo>> todos() async =>
+      (await _db.query('todos', orderBy: "date = '', date, minutes, id")).map(Todo.fromMap).toList();
+
+  Future<int> saveTodo(Todo t) async {
+    if (t.id == null) return _db.insert('todos', t.toMap());
+    await _db.update('todos', t.toMap(), where: 'id = ?', whereArgs: [t.id]);
+    return t.id!;
+  }
 
   /// My home: appliances and their service log, documents, repeating
   /// expenses.
@@ -606,6 +629,7 @@ class AppDb {
     List<ApplianceLog>? applianceLogs,
     List<HomeDoc>? documents,
     List<RepeatExpense>? repeats,
+    List<Todo>? todos,
   }) async {
     await _db.transaction((txn) async {
       // The bin refers to the old data: start it afresh.
@@ -622,6 +646,7 @@ class AppDb {
       await put('appliance_logs', applianceLogs?.map((x) => x.toMap()).toList());
       await put('documents', documents?.map((x) => x.toMap()).toList());
       await put('repeats', repeats?.map((x) => x.toMap()).toList());
+      await put('todos', todos?.map((x) => x.toMap()).toList());
       if (contacts != null) {
         await txn.delete('contacts');
         for (final c in contacts) {
@@ -770,7 +795,7 @@ class AppDb {
   /// Restore order: helpers before their days and payments.
   static const _trashOrder = [
     'vendors', 'entries', 'payments', 'rates', 'bills', 'expenses', 'grocery_lists', 'contacts',
-    'appliances', 'appliance_logs', 'documents', 'repeats'
+    'appliances', 'appliance_logs', 'documents', 'repeats', 'todos'
   ];
 
   /// Moves the rows matched by [parts] (table, where, args) into the bin as

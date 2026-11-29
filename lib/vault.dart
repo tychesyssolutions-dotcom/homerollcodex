@@ -235,3 +235,47 @@ List<DateTime> repeatMonthsDue(RepeatExpense r, DateTime today) {
 }
 
 String ymKey(DateTime d) => ymd(d).substring(0, 7);
+
+/// Something to remember for the home ("Book gas"), with an optional date,
+/// reminder time and repeat.
+class Todo {
+  Todo({this.id, required this.title, this.date = '', this.minutes = -1,
+      this.repeat = 'none', this.doneAt = ''});
+  int? id;
+  String title;
+  String date; // yyyy-MM-dd or '' (no date)
+  /// Reminder time in minutes after midnight (9 AM = 540), or -1 for none.
+  int minutes;
+  /// 'none', 'week', 'month' or 'quarter'.
+  String repeat;
+  String doneAt; // yyyy-MM-dd when done (repeating ones move on instead)
+
+  bool get done => doneAt.isNotEmpty;
+  DateTime? get day => date.isEmpty ? null : DateTime.tryParse(date);
+
+  /// The next date for a repeating to-do after [d].
+  DateTime? nextAfter(DateTime d) => switch (repeat) {
+        'week' => DateTime(d.year, d.month, d.day + 7),
+        'month' => _addMonths(d, 1),
+        'quarter' => _addMonths(d, 3),
+        _ => null,
+      };
+
+  Map<String, Object?> toMap() => {
+        if (id != null) 'id': id,
+        'title': title,
+        'date': date,
+        'minutes': minutes,
+        'repeat': repeat,
+        'done_at': doneAt,
+      };
+
+  factory Todo.fromMap(Map<String, Object?> m) => Todo(
+        id: m['id'] as int?,
+        title: m['title'] as String,
+        date: (m['date'] as String?) ?? '',
+        minutes: (m['minutes'] as int?) ?? -1,
+        repeat: (m['repeat'] as String?) ?? 'none',
+        doneAt: (m['done_at'] as String?) ?? '',
+      );
+}

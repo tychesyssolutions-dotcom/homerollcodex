@@ -106,6 +106,21 @@ class Reminder {
         iOS: const DarwinNotificationDetails(),
       );
 
+  /// A notification right away (a budget just crossed).
+  static Future<void> showAlert(int id, String title, String body, String lang) async {
+    await init();
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails('bills_pay', tr(lang, 'alertChannel'),
+            importance: Importance.defaultImportance, priority: Priority.defaultPriority),
+        iOS: const DarwinNotificationDetails(),
+      ),
+    );
+  }
+
   /// Shows the reminder right now. Debug builds only, for testing on a device.
   static Future<void> showNow(String lang) async {
     await init();

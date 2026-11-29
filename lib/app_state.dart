@@ -936,9 +936,21 @@ class AppState extends ChangeNotifier {
 
   /// Puts a deleted thing back, with everything that belonged to it.
   Future<void> restoreFromBin(int id) async {
+    final before = {for (final e in expenses) e.id};
     await _db.restoreTrash(id);
     _months.clear();
     await _reloadVendors();
+    // A bill's payment came back: the bill is paid again (unless it is
+    // being paid in parts, which counts the payments itself).
+    for (final e in expenses) {
+      if (before.contains(e.id) || e.billId == null) continue;
+      final b = bills.where((x) => x.id == e.billId).firstOrNull;
+      if (b != null && b.partTotal <= 0 && e.date.compareTo(b.lastPaid) > 0) {
+        b.lastPaid = e.date;
+        await _db.saveBill(b);
+        bills = await _db.bills();
+      }
+    }
     await ensureMonth(now());
     notifyListeners();
     unawaited(syncAlerts());
@@ -991,7 +1003,12 @@ class AppState extends ChangeNotifier {
   Future<Todo> completeTodo(Todo t) async {
     final before = Todo.fromMap(t.toMap());
     final d = t.day;
-    final next = d == null ? null : t.nextAfter(d);
+    var next = d == null ? null : t.nextAfter(d);
+    // Done late: move on until it's in the future, not to another past date.
+    final today = DateTime(now().year, now().month, now().day);
+    while (next != null && !next.isAfter(today)) {
+      next = t.nextAfter(next);
+    }
     if (next != null) {
       t.date = ymd(next);
     } else {

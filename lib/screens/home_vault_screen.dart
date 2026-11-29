@@ -137,7 +137,7 @@ class MyHomeScreen extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.25,
+            childAspectRatio: 0.95 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
             children: [
               tile('🧊', l('appliances'),
                   _f(l('appliancesSub'), {'n': '${s.appliances.length}', 'w': '$inWarranty'}),
@@ -937,7 +937,7 @@ class DocumentsScreen extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 0.95,
+              childAspectRatio: 0.95 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
               children: [
                 for (final d in s.documents)
                   Material(

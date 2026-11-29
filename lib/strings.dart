@@ -374,7 +374,7 @@ const Map<String, Map<String, String>> _t = {
   'dhobiPendingNote': {'en': "Dhobi still has {n} clothes", 'te': "ఇస్త్రీకి ఇచ్చిన {n} బట్టలు ఇంకా రావాలి", 'hi': "धोबी से {n} कपड़े अभी आने बाकी हैं"},
   'backup': {'en': "Backup", 'te': "బ్యాకప్", 'hi': "बैकअप"},
   'backupNow': {'en': "Backup now", 'te': "ఇప్పుడే బ్యాకప్ తీయండి", 'hi': "अभी बैकअप लें"},
-  'backupHint': {'en': "Save the file to Google Drive, WhatsApp or Files. Keep it safe.", 'te': "ఫైల్‌ని Google Drive, WhatsApp లేదా Files లో దాచుకోండి.", 'hi': "फ़ाइल को Google Drive, WhatsApp या Files में संभाल कर रखें।"},
+  'backupHint': {'en': "Save the file to Google Drive, WhatsApp or Files. Keep it safe. Photos (bills, documents, dhobi) are not in the backup.", 'te': "ఫైల్‌ని Google Drive, WhatsApp లేదా Files లో దాచుకోండి. ఫోటోలు (బిల్లులు, పత్రాలు, ఇస్త్రీ) బ్యాకప్‌లో ఉండవు.", 'hi': "फ़ाइल को Google Drive, WhatsApp या Files में संभाल कर रखें। फ़ोटो (बिल, काग़ज़, धोबी) बैकअप में नहीं होतीं।"},
   'restoreBackup': {'en': "Restore from backup", 'te': "బ్యాకప్ నుంచి వెనక్కి తెచ్చుకోండి", 'hi': "बैकअप से वापस लाएँ"},
   'lastBackup': {'en': "Last backup: {d}", 'te': "చివరి బ్యాకప్: {d}", 'hi': "आखिरी बैकअप: {d}"},
   'neverBackedUp': {'en': "No backup yet", 'te': "ఇంకా బ్యాకప్ తీయలేదు", 'hi': "अभी तक बैकअप नहीं लिया"},

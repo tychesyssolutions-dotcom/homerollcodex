@@ -196,7 +196,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: 1.05,
+              childAspectRatio: 1.05 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
               children: [
                 for (final k in [...presetKeys, ''])
                   _workTile(s, k),

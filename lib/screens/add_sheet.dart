@@ -95,7 +95,7 @@ Future<void> showAddSheet(BuildContext context) async {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 0.95,
+              childAspectRatio: 0.95 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
               children: [
                 for (final (emoji, key, onTap) in tiles)
                   Material(

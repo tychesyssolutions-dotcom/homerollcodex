@@ -196,7 +196,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             crossAxisCount: 2,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 2.4,
+            childAspectRatio: 2.4 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
             children: [
               for (final p in _presets)
                 _PickTile(

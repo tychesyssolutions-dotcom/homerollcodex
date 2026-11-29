@@ -42,6 +42,13 @@ Every day counts as "came" by default. Tap only when something is different: the
 • Monthly bills (electricity, rent, internet) and gas every N days: a reminder on Today and one-tap "Paid"
 • Reports show where all the money went: helpers, groceries and expenses
 
+**My home**
+• Appliances with warranty, bill photo, service schedule and repair costs
+• Documents (gas book, rent agreement, insurance) kept safely behind the app lock
+• Contacts with one-tap calling, and India's emergency numbers
+• To-dos and reminders: say "remind me to pay rent on the 5th"
+• Budgets per category, with a warning at 80%
+
 **Groceries**
 • About 140 items and a separate vegetable list, in Telugu, Hindi and English
 • Search in any language, or just say "kandipappu one kilo"
@@ -101,7 +108,10 @@ To redraw the icon and feature graphic: `flutter test test/store_graphics.dart`.
 | Can users request data deletion? | Yes: uninstalling deletes everything; items can be deleted in the app. |
 | Microphone | Used only on the device to turn speech into text, through the phone's speech service, after the user agrees. Not collected by the app. |
 | Photos | Bill photos are read on the device and not kept; dhobi bundle photos stay in the app's private storage. Not collected. |
-| Financial info (expenses, payments) | Stays on the device. Not collected. |
+| Financial info (expenses, payments, budgets) | Stays on the device. Not collected. |
+| Contacts you add | Typed into the app, kept on the device. Not collected. (The app does not read the phone's contacts.) |
+| Photos of bills and documents | Kept in the app's private storage on the device. Not collected. |
+| Calendar / to-dos | Kept on the device. Not collected. |
 
 ## Content rating (IARC questionnaire)
 

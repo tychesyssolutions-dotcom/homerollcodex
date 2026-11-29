@@ -324,7 +324,12 @@ class _DayCell extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
-          child: Column(
+          // Day, dots, amount and event marks: shrink together with large
+          // text instead of spilling out of the cell.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text('$day',
@@ -359,11 +364,9 @@ class _DayCell extends StatelessWidget {
                         color: inRange ? Colors.white : AppColors.muted)),
               ),
               if (marks.isNotEmpty)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(marks, style: const TextStyle(fontSize: 10, height: 1.2)),
-                ),
+                Text(marks, style: const TextStyle(fontSize: 10, height: 1.2)),
             ],
+          ),
           ),
         ),
       ),

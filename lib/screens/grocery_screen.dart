@@ -112,7 +112,10 @@ class GroceryHomeScreen extends StatelessWidget {
                   subtitle: Text('${listTitle(s.lang, g)} · '
                       '${l('grItems').replaceAll('{n}', '${g.lines.length}')}'),
                   trailing: g.amount > 0
-                      ? Column(
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -125,6 +128,7 @@ class GroceryHomeScreen extends StatelessWidget {
                               Text(l('grUnpaid'),
                                   style: TextStyle(fontSize: 12, color: AppColors.warn)),
                           ],
+                        ),
                         )
                       : Text(l('grAddBill'),
                           style: TextStyle(

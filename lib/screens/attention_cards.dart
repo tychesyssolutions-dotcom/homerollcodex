@@ -287,15 +287,21 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
                 ),
                 const Spacer(),
                 if (hidden > 0)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8)),
-                    onPressed: () => Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => NeedsAttentionScreen(big: big))),
-                    child: Text('${l('attnSeeAll')} ›',
-                        style: TextStyle(
-                            fontSize: big ? 16 : 13.5, fontWeight: FontWeight.w700)),
+                  Flexible(
+                    flex: 2,
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      onPressed: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => NeedsAttentionScreen(big: big))),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('${l('attnSeeAll')} ›',
+                            style: TextStyle(
+                                fontSize: big ? 16 : 13.5, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
                   ),
               ],
             ),

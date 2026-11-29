@@ -149,7 +149,7 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 2.6,
+            childAspectRatio: 2.6 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
             children: [
               tile(WiKind.salary, '🧹', 'wiSalary'),
               tile(WiKind.qty, '🥛', 'wiQty'),

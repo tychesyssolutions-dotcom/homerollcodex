@@ -547,7 +547,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: 0.82,
+              // Taller tiles with large text, so two-line names fit.
+              childAspectRatio: 0.82 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
               children: [
                 for (final c in expenseCats)
                   Material(

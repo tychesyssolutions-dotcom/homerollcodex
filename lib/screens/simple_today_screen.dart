@@ -82,12 +82,20 @@ class SimpleTodayScreen extends StatelessWidget {
                         child: Text(l('totalToGive'),
                             style: TextStyle(fontSize: 18, color: AppColors.gold)),
                       ),
-                      Text(rupees(total),
-                          style: const TextStyle(
-                              fontFamily: amountFont,
-                              fontSize: 34,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white)),
+                      // Big amounts with large text on a small phone: shrink,
+                      // never overflow.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(rupees(total),
+                              style: const TextStyle(
+                                  fontFamily: amountFont,
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white)),
+                        ),
+                      ),
                     ],
                   ),
                   const BudgetBar(),

@@ -1,6 +1,6 @@
 # Homeroll Privacy Policy
 
-*Last updated: 27 November 2026*
+*Last updated: 30 November 2026*
 
 Homeroll is an app for keeping a household's accounts: the helpers who come to your home (milk, maid, cook, water, newspaper, ironing and others), payments to them, grocery lists, daily expenses and monthly bills. This policy explains what happens to your information.
 
@@ -19,15 +19,18 @@ On your phone only, inside the app's private storage:
 - Grocery lists, amounts, and the shop's WhatsApp number (if you enter it).
 - Expenses you write (amount, kind, cash or UPI, date, note) and monthly bills (name, usual amount, due day, when last paid).
 - Photos of dhobi bundles, if you take them (kept inside the app until you delete them).
+- My home: appliances (name, brand, purchase date and price, warranty, service records), photos of their bills, and photos of documents you choose to keep (for example a gas book or an insurance paper), with renewal dates.
+- Contacts you add (name, what they do, phone number), to-dos with their dates, and the budgets you set.
 - Settings: language, your name for the greeting, Simple or Full, voice, reminders and appearance.
 
 ## When information leaves your phone (only when you choose)
 
-1. **Sharing.** When you tap Send or Share (a bill, a receipt, a grocery list or a backup), the app opens WhatsApp or your phone's share menu with that content. What happens next is up to you and the app you choose.
-2. **UPI payments.** When you tap "Pay in a UPI app", your UPI app opens with the helper's UPI ID and the amount. Homeroll does not process or see the payment.
-3. **Speak to tell (microphone).** If you turn on voice input and agree on the first use, your spoken words are turned into text by your phone's speech service (usually Google's). That service may process the audio under its own privacy policy. Homeroll does not record or keep audio.
-4. **Read aloud.** Spoken replies use your phone's own text-to-speech voice.
-5. **Backups.**
+1. **Calling.** Tapping 📞 on a contact opens your phone's dialler with the number; the call is made by your phone, not by Homeroll.
+2. **Sharing.** When you tap Send or Share (a bill, a receipt, a grocery list or a backup), the app opens WhatsApp or your phone's share menu with that content. What happens next is up to you and the app you choose.
+3. **UPI payments.** When you tap "Pay in a UPI app", your UPI app opens with the helper's UPI ID and the amount. Homeroll does not process or see the payment.
+4. **Speak to tell (microphone).** If you turn on voice input and agree on the first use, your spoken words are turned into text by your phone's speech service (usually Google's). That service may process the audio under its own privacy policy. Homeroll does not record or keep audio.
+5. **Read aloud.** Spoken replies use your phone's own text-to-speech voice.
+6. **Backups.**
    - "Backup now" creates a file and opens the share menu; you decide where it goes (for example Google Drive or WhatsApp). You can lock it with a password (AES-256 encryption): then only someone who knows the password can open it. Without the password a locked backup cannot be recovered, so keep it safe.
    - Once a week the app also saves a backup file inside the app (the newest 5 are kept).
    - If your phone's own Google backup is turned on, Android may copy the app's data and those weekly files to your Google account, so they can be restored on a new phone. This is handled by Android and Google, not by Homeroll, and you can turn it off in your phone's settings.
@@ -35,14 +38,14 @@ On your phone only, inside the app's private storage:
 ## Photos
 
 - **Bill photos** (grocery bills and expenses): the total is read **on your phone** by an on-device text-recognition model (Google ML Kit, bundled in the app). The photo is not saved by Homeroll and is not uploaded.
-- **Dhobi bundle photos**: saved in the app's private storage so you can check the clothes later. You can delete each photo in the app; uninstalling deletes them all. They are not included in backups.
+- **Dhobi bundle photos, appliance bill photos and document photos**: saved in the app's private storage (not in your gallery). You can delete each one in the app; uninstalling deletes them all. They are **not included in backups**, so keep the paper originals. With the app lock on, they are behind your fingerprint or screen lock.
 
 ## Permissions the app asks for
 
 | Permission | Why |
 |---|---|
 | Microphone | Only for "Speak to tell" and the voice check-in, after you agree |
-| Notifications | Only if you turn on the daily reminder |
+| Notifications | For the reminders you choose: the daily reminder, bills, pay days, services, renewals, to-dos and budgets (each can be switched off in Settings) |
 | Fingerprint / face / screen lock | Only if you turn on the app lock |
 | Run at start-up | To set the daily reminder again after the phone restarts |
 | Vibrate, keep awake | Small technical permissions used by the reminder and the home-screen widget |

@@ -1010,8 +1010,12 @@ class _LoanList extends StatelessWidget {
 // ─────────────────────────────── Add / change an EMI ───────────────────────────────
 
 class AddLoanScreen extends StatefulWidget {
-  const AddLoanScreen({super.key, this.edit});
+  const AddLoanScreen({super.key, this.edit, this.startEmi, this.startMonths});
   final RecurringBill? edit;
+
+  /// From What if › Take a loan: the EMI and how many.
+  final double? startEmi;
+  final int? startMonths;
 
   @override
   State<AddLoanScreen> createState() => _AddLoanScreenState();
@@ -1019,16 +1023,24 @@ class AddLoanScreen extends StatefulWidget {
 
 class _AddLoanScreenState extends State<AddLoanScreen> {
   late String _kind = widget.edit == null
-      ? 'home'
+      ? (widget.startEmi != null ? 'personal' : 'home')
       : widget.edit!.isCardEmi
           ? 'card'
           : widget.edit!.loanKind;
   late final _bank = TextEditingController(text: widget.edit?.bank ?? '');
   late final _name = TextEditingController(text: widget.edit?.name ?? '');
   late final _amount = TextEditingController(
-      text: (widget.edit?.amount ?? 0) > 0 ? qtyText(widget.edit!.amount) : '');
+      text: (widget.edit?.amount ?? 0) > 0
+          ? qtyText(widget.edit!.amount)
+          : widget.startEmi != null
+              ? qtyText(widget.startEmi!)
+              : '');
   late final _total = TextEditingController(
-      text: (widget.edit?.emiTotal ?? 0) > 0 ? '${widget.edit!.emiTotal}' : '');
+      text: (widget.edit?.emiTotal ?? 0) > 0
+          ? '${widget.edit!.emiTotal}'
+          : widget.startMonths != null
+              ? '${widget.startMonths}'
+              : '');
   late final _before = TextEditingController(
       text: (widget.edit?.emiBefore ?? 0) > 0 ? '${widget.edit!.emiBefore}' : '');
   late int _day = widget.edit?.dueDay ?? 5;

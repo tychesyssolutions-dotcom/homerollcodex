@@ -17,7 +17,7 @@ import 'expenses.dart';
 import 'grocery.dart';
 import 'share_dir.dart';
 import 'nudges.dart';
-import 'strings.dart' show shortDate, tr;
+import 'strings.dart' show monthNames, shortDate, tr;
 import 'bulk.dart';
 import 'db.dart';
 import 'models.dart';
@@ -25,6 +25,7 @@ import 'reminder.dart';
 import 'theme.dart' show rupees, workPicture;
 import 'voice.dart';
 import 'widget_sync.dart';
+import 'whatif.dart';
 
 class _MonthData {
   List<DayEntry> entries;
@@ -909,6 +910,84 @@ class AppState extends ChangeNotifier {
   /// rows), not loans already paid off.
   List<RecurringBill> dueBills({int days = 7}) =>
       billsDueSoon(bills, now(), days: days).where((b) => !loanDone(b)).toList();
+
+  // ---- Next 12 months (What if) ----
+
+  /// The usual monthly cost of a bill (gas every 30 days ≈ one a month).
+  double _billMonthly(RecurringBill b) => b.everyDays > 0 ? b.amount * 30 / b.everyDays : b.amount;
+
+  /// Spending not tied to a bill (groceries and plain expenses) in [m].
+  double _otherSpend(DateTime m) {
+    final key = ymd(m).substring(0, 7);
+    final e = expenses
+        .where((x) => x.billId == null && x.category != cardRepay && x.date.startsWith(key))
+        .fold(0.0, (a, x) => a + x.amount);
+    return grocerySpend(groceries, m) + e;
+  }
+
+  /// The next [count] months, each with its usual cost and what is known
+  /// about it: renewals, the festival bonus, a loan's last EMI, and last
+  /// year's same month when it was high (school fees, insurance…).
+  List<FcMonth> forecast({int count = 12}) {
+    final t = now();
+    String l(String k) => tr(lang, k);
+    final helpers = activeVendors.fold(0.0, (a, v) => a + usualMonthly(v, t));
+    final plain = bills
+        .where((b) => !b.isCard && !b.isCardEmi && !b.isLoan)
+        .fold(0.0, (a, b) => a + _billMonthly(b));
+    // Usual other spending: the last 3 full months that have any.
+    final past = [
+      for (var i = 1; i <= 3; i++) _otherSpend(DateTime(t.year, t.month - i)),
+    ].where((x) => x > 0).toList();
+    final other = past.isEmpty ? 0.0 : past.reduce((a, b) => a + b) / past.length;
+    final out = <FcMonth>[];
+    for (var i = 1; i <= count; i++) {
+      final m = DateTime(t.year, t.month + i);
+      final items = <FcItem>[];
+      var loansNow = 0.0;
+      for (final b in [...loans, ...cardEmis]) {
+        final end = loanEnds(b);
+        if (end != null && end.isBefore(m)) continue; // finished by then
+        if (b.isLoan) loansNow += b.amount;
+        if (end != null && end.year == m.year && end.month == m.month) {
+          items.add(FcItem('🎉', l('fcLoanEnds').replaceAll('{name}', b.fullTitle(lang))));
+        }
+      }
+      for (final d in documents) {
+        final r = DateTime.tryParse(d.renewDate);
+        if (r != null && r.year == m.year && r.month == m.month) {
+          items.add(FcItem(d.emoji, '${d.title} · ${l('renewWord')}'));
+        }
+      }
+      final bd = bonusDate;
+      if (bd != null && bd.month == m.month) {
+        items.add(FcItem('🪔', l('festivalBonus')));
+      }
+      // Last year's same month, when it was well above the usual.
+      final ly = DateTime(m.year - 1, m.month);
+      final lyKey = ymd(ly).substring(0, 7);
+      if (other > 0) {
+        final byCat = <String, double>{};
+        for (final e in expenses) {
+          if (e.billId != null || e.category == cardRepay || !e.date.startsWith(lyKey)) continue;
+          byCat[e.category] = (byCat[e.category] ?? 0) + e.amount;
+        }
+        final extra = _otherSpend(ly) - other;
+        if (extra > 1000 && extra > other * 0.2) {
+          final top = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+          final c = top.isEmpty ? null : expenseCat(top.first.key);
+          items.add(FcItem(
+              c?.emoji ?? '📈',
+              l('fcLastYear')
+                  .replaceAll('{what}', c?.name(lang) ?? l('wiExpenses'))
+                  .replaceAll('{m}', monthNames[lang]![ly.month - 1]),
+              roundRupees(extra)));
+        }
+      }
+      out.add(FcMonth(m, roundRupees(helpers + plain + loansNow + other), items));
+    }
+    return out;
+  }
 
   // ---- Credit cards, loans, card EMIs ----
 

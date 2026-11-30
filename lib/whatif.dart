@@ -2,20 +2,28 @@
 // see the effect on a month. Plain arithmetic on the household's own
 // numbers; nothing real is changed. Pure Dart, unit tested.
 
+import 'dart:math' as math;
+
 import 'billing.dart' show roundRupees;
 import 'models.dart';
 
-enum WiKind { salary, qty, hire, monthly, purchase, grocery }
+enum WiKind { salary, qty, hire, monthly, purchase, grocery, bill, letGo }
 
 /// One change being tried.
 class WiChange {
-  const WiChange(this.kind, this.value, {this.vendorId, this.label = ''});
+  const WiChange(this.kind, this.value,
+      {this.vendorId, this.label = '', this.billId, this.was = 0});
   final WiKind kind;
 
   /// New salary / price (salary), litres a day (qty), ₹ a month (hire,
-  /// monthly), ₹ once (purchase), % less (grocery).
+  /// monthly), ₹ once (purchase), % less (grocery), a bill's new amount
+  /// (bill: 0 = stopped), unused (letGo).
   final double value;
   final int? vendorId;
+
+  /// bill: which bill, and what it usually is now.
+  final int? billId;
+  final double was;
 
   /// What the user called it ("Cook", "Car wash").
   final String label;
@@ -89,6 +97,11 @@ WiResult whatIf(WiMonth base, List<WiChange> changes, List<Vendor> vendors, Date
         once += c.value;
       case WiKind.grocery:
         groceries -= base.groceries * c.value.clamp(0, 100) / 100;
+      case WiKind.bill:
+        expenses += c.value - c.was;
+      case WiKind.letGo:
+        if (v == null) break;
+        helpers -= usualMonthly(v, today);
     }
   }
   return WiResult(
@@ -100,4 +113,79 @@ WiResult whatIf(WiMonth base, List<WiChange> changes, List<Vendor> vendors, Date
     ),
     roundRupees(once),
   );
+}
+
+// ─────────────────────────── Loans and cards ───────────────────────────
+
+/// Monthly EMI for [principal] at [ratePctYear] % a year over [months].
+double emiFor(double principal, double ratePctYear, int months) {
+  if (principal <= 0 || months <= 0) return 0;
+  final r = ratePctYear / 1200;
+  // Banks round the EMI to the rupee.
+  if (r == 0) return (principal / months).roundToDouble();
+  final f = math.pow(1 + r, months).toDouble();
+  return (principal * r * f / (f - 1)).roundToDouble();
+}
+
+/// What is still owed on a loan with [left] EMIs of [emi] at [ratePctYear].
+double loanBalance(double emi, double ratePctYear, int left) {
+  if (left <= 0) return 0;
+  final r = ratePctYear / 1200;
+  if (r == 0) return roundRupees(emi * left);
+  return roundRupees(emi * (1 - math.pow(1 + r, -left)) / r);
+}
+
+/// Paying [balance] at [ratePctYear] with [payment] each month (or, with
+/// [minPct], the bigger of that % of what's left and [minFloor]): how many
+/// months and how much interest. months == -1: it never ends (the payment
+/// doesn't even cover the interest).
+({int months, double interest}) payOff(double balance, double ratePctYear,
+    {double payment = 0, double minPct = 0, double minFloor = 0}) {
+  final r = ratePctYear / 1200;
+  var bal = balance, interest = 0.0, n = 0;
+  while (bal > 0.5) {
+    if (n >= 600) return (months: -1, interest: roundRupees(interest));
+    final i = bal * r;
+    final pay = minPct > 0 ? math.max(bal * minPct / 100, minFloor) : payment;
+    if (pay <= i) return (months: -1, interest: roundRupees(interest));
+    interest += i;
+    bal = bal + i - pay;
+    n++;
+  }
+  return (months: n, interest: interest.roundToDouble()); // an estimate: whole rupees
+}
+
+/// Usual yearly interest by kind of loan, as a starting point the user can
+/// change.
+const loanRateGuess = {
+  'home': 8.5,
+  'car': 9.5,
+  'bike': 11.0,
+  'personal': 12.0,
+  'gold': 10.0,
+  'education': 10.0,
+  'app': 24.0,
+  'other': 12.0,
+};
+
+// ─────────────────────────── Next 12 months ───────────────────────────
+
+/// Something known about a month ahead: a renewal, a bonus, a loan ending,
+/// or last year's same month being high. [amount] 0 = not known.
+class FcItem {
+  const FcItem(this.emoji, this.text, [this.amount = 0]);
+  final String emoji;
+  final String text;
+  final double amount;
+}
+
+class FcMonth {
+  FcMonth(this.month, this.usual, this.items);
+  final DateTime month;
+
+  /// Helpers, bills, EMIs still running, and the usual other spending.
+  final double usual;
+  final List<FcItem> items;
+  double get extra => items.fold(0.0, (a, x) => a + (x.amount > 0 ? x.amount : 0));
+  double get total => roundRupees(usual + extra);
 }

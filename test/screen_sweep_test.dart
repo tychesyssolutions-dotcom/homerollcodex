@@ -39,6 +39,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:ghar_hisab/screens/cards_screen.dart';
+import 'package:ghar_hisab/screens/whatif_more.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -128,6 +129,11 @@ void main() {
         'Groceries': (_) => const GroceryHomeScreen(),
         'Grocery list': (s) => GroceryListScreen(list: s.groceries.first),
         'What if': (_) => const WhatIfScreen(),
+        'Take a loan': (_) => const LoanCalcScreen(),
+        'Prepay': (_) => const PrepayScreen(),
+        'Card minimum': (_) => const CardMinScreen(),
+        'Year ahead': (_) => const YearAheadScreen(),
+        'Save goal': (_) => const GoalScreen(),
         'Budgets': (_) => const BudgetsScreen(),
         'My home': (_) => const MyHomeScreen(),
         'Appliances': (_) => const AppliancesScreen(),

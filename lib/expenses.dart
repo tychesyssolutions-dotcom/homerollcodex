@@ -261,6 +261,8 @@ class RecurringBill {
   /// already show the kind (reminders, Today, calendar).
   String fullTitle(String lang) => isCard
       ? cardTitle
+      : isCardEmi
+          ? [if (name.isNotEmpty) name, 'EMI'].join(' ')
       : isLoan
           ? [tr(lang, 'loan_$loanKind'), bank, name].where((x) => x.isNotEmpty).join(' · ')
           : name.isEmpty

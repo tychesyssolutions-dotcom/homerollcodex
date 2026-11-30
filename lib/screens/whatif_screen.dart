@@ -6,13 +6,14 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../billing.dart' show roundRupees;
-import '../expenses.dart' show expenseSpend;
+import '../expenses.dart' show RecurringBill, expenseCat, expenseSpend;
 import '../grocery.dart' show grocerySpend;
 import '../models.dart';
 import '../numbers.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../whatif.dart';
+import 'whatif_more.dart';
 import 'widgets.dart';
 
 class WhatIfScreen extends StatefulWidget {
@@ -63,6 +64,10 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
       WiKind.monthly => '🔁 ${c.label.isEmpty ? l('wiMonthly') : c.label}: ${rupees(c.value)}',
       WiKind.purchase => '🛍️ ${c.label.isEmpty ? l('wiPurchase') : c.label}: ${rupees(c.value)}',
       WiKind.grocery => '🛒 ${l('wiPct').replaceAll('{p}', qtyText(c.value))}',
+      WiKind.bill => c.value == 0
+          ? '⚡ ${c.label}: ${l('wiBillStop')}'
+          : '⚡ ${c.label}: ${rupees(c.was)} → ${rupees(c.value)}',
+      WiKind.letGo => '👋 ${v!.fullName(s.lang)}: ${l('wiLetGoShort')}',
     };
   }
 
@@ -84,30 +89,19 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
     final r = whatIf(base, _changes, s.vendors, s.now());
     final budget = s.monthlyBudget;
 
-    Widget tile(WiKind k, String emoji, String key) => Material(
-          color: AppColors.card,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: AppColors.line, width: 1.5)),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _add(s, k),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Text(emoji, style: const TextStyle(fontSize: 24)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(l(key),
-                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
-            ),
-          ),
+    Widget tile(WiKind k, String emoji, String key) => _Tile(emoji, l(key), () => _add(s, k));
+    Widget go(String emoji, String key, Widget page) => _Tile(emoji, l(key),
+        () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)));
+    final ratio = 2.6 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    Widget grid(List<Widget> tiles) => GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: ratio, // taller with large text
+          children: tiles,
         );
-
     Widget kindRow(String label, double a, double b) {
       final d = roundRupees(b - a);
       return Padding(
@@ -143,24 +137,32 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
         children: [
           Text(l('whatIfSub'), style: TextStyle(fontSize: 15, color: AppColors.muted)),
           const SizedBox(height: 14),
-          SectionLabel(l('wiPick')),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.6 /
-                MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
-            children: [
-              tile(WiKind.salary, '🧹', 'wiSalary'),
-              tile(WiKind.qty, '🥛', 'wiQty'),
-              tile(WiKind.hire, '👩‍🍳', 'wiHire'),
-              tile(WiKind.monthly, '🔁', 'wiMonthly'),
-              tile(WiKind.purchase, '📺', 'wiPurchase'),
-              tile(WiKind.grocery, '🛒', 'wiGrocery'),
-            ],
-          ),
+          // Loans and cards: each its own page, with the real numbers.
+          SectionLabel(l('wiGroupLoans')),
+          grid([
+            go('🏦', 'wiLoan', const LoanCalcScreen()),
+            go('⏩', 'wiPrepay', const PrepayScreen()),
+            go('💳', 'wiCardMin', const CardMinScreen()),
+          ]),
+          const SizedBox(height: 14),
+          // Changes to the month: added below and summed up.
+          SectionLabel(l('wiGroupMonth')),
+          grid([
+            tile(WiKind.salary, '🧹', 'wiSalary'),
+            tile(WiKind.qty, '🥛', 'wiQty'),
+            tile(WiKind.hire, '👩‍🍳', 'wiHire'),
+            tile(WiKind.letGo, '👋', 'wiLetGo'),
+            tile(WiKind.bill, '⚡', 'wiBill'),
+            tile(WiKind.monthly, '🔁', 'wiMonthly'),
+            tile(WiKind.purchase, '📺', 'wiPurchase'),
+            tile(WiKind.grocery, '🛒', 'wiGrocery'),
+          ]),
+          const SizedBox(height: 14),
+          SectionLabel(l('wiGroupAhead')),
+          grid([
+            go('📈', 'wiYearTitle', const YearAheadScreen()),
+            go('🎯', 'wiGoal', const GoalScreen()),
+          ]),
           const SizedBox(height: 16),
           if (_changes.isEmpty)
             Padding(
@@ -335,6 +337,8 @@ class _ChangeSheetState extends State<_ChangeSheet> {
   final _amount = TextEditingController();
   final _label = TextEditingController();
   Vendor? _v;
+  RecurringBill? _bill;
+  bool _stop = false;
   double _qty = 0;
   double _pct = 10;
 
@@ -360,10 +364,15 @@ class _ChangeSheetState extends State<_ChangeSheet> {
         .where((v) => switch (k) {
               WiKind.salary => v.kind != VendorKind.dhobi && priceOn(v, s.now()) > 0,
               WiKind.qty => v.kind == VendorKind.delivery,
+              WiKind.letGo => usualMonthly(v, s.now()) > 0,
               _ => false,
             })
         .toList();
-    final needsHelper = k == WiKind.salary || k == WiKind.qty;
+    final needsHelper = k == WiKind.salary || k == WiKind.qty || k == WiKind.letGo;
+    final bills = [
+      for (final b in s.bills)
+        if (!b.isCard && !b.isCardEmi && !s.loanDone(b) && b.amount > 0) b,
+    ];
     final v = _v;
 
     WiChange? result() {
@@ -375,6 +384,15 @@ class _ChangeSheetState extends State<_ChangeSheet> {
           return v == null ? null : WiChange(k, _qty, vendorId: v.id);
         case WiKind.grocery:
           return WiChange(k, _pct);
+        case WiKind.letGo:
+          return v == null ? null : WiChange(k, 0, vendorId: v.id);
+        case WiKind.bill:
+          final b = _bill;
+          if (b == null) return null;
+          final n = _stop ? 0.0 : parseAmount(_amount.text);
+          return n == null
+              ? null
+              : WiChange(k, n, billId: b.id, was: b.amount, label: b.fullTitle(s.lang));
         case WiKind.hire || WiKind.monthly || WiKind.purchase:
           final n = parseAmount(_amount.text);
           return n == null || n <= 0 ? null : WiChange(k, n, label: _label.text.trim());
@@ -388,6 +406,8 @@ class _ChangeSheetState extends State<_ChangeSheet> {
       WiKind.monthly => 'wiMonthly',
       WiKind.purchase => 'wiPurchase',
       WiKind.grocery => 'wiGrocery',
+      WiKind.bill => 'wiBill',
+      WiKind.letGo => 'wiLetGo',
     };
 
     return Padding(
@@ -487,6 +507,56 @@ class _ChangeSheetState extends State<_ChangeSheet> {
                 controller: _amount,
               ),
             ],
+            if (k == WiKind.letGo && v != null)
+              Text(
+                  l('wiLetGoNote')
+                      .replaceAll('{x}', rupees(roundRupees(usualMonthly(v, s.now())))),
+                  style: TextStyle(fontSize: 15, color: AppColors.muted)),
+            if (k == WiKind.bill) ...[
+              if (bills.isEmpty)
+                Text(l('wiNoBills'), style: TextStyle(color: AppColors.muted))
+              else ...[
+                SectionLabel(l('expWhichBill')),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final b in bills)
+                    ChoiceChip(
+                      label: Text('${expenseCat(b.category).emoji} ${b.fullTitle(s.lang)}',
+                          style: const TextStyle(fontSize: 15)),
+                      selected: _bill?.id == b.id,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() {
+                        _bill = b;
+                        _stop = false;
+                        _amount.text = qtyText(b.amount);
+                      }),
+                    ),
+                ]),
+                if (_bill != null) ...[
+                  const SizedBox(height: 12),
+                  Text('${l('wiNow')}: ${rupees(_bill!.amount)}',
+                      style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                  const SizedBox(height: 8),
+                  if (!_stop) AmountBox(question: l('wiBillNew'), controller: _amount),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, children: [
+                    for (final p in [10, 20])
+                      ActionChip(
+                        label: Text('+$p%'),
+                        onPressed: () => setState(() {
+                          _stop = false;
+                          _amount.text = qtyText((_bill!.amount * (100 + p) / 100).roundToDouble());
+                        }),
+                      ),
+                    ChoiceChip(
+                      label: Text(l('wiBillStop')),
+                      selected: _stop,
+                      showCheckmark: false,
+                      onSelected: (on) => setState(() => _stop = on),
+                    ),
+                  ]),
+                ],
+              ],
+            ],
             if (k == WiKind.grocery)
               Wrap(
                 spacing: 8,
@@ -503,7 +573,7 @@ class _ChangeSheetState extends State<_ChangeSheet> {
               ),
             const SizedBox(height: 18),
             ListenableBuilder(
-              listenable: _amount,
+              listenable: _amount, // and setState for the chips
               builder: (context, _) {
                 final c = result();
                 return FilledButton(
@@ -518,4 +588,34 @@ class _ChangeSheetState extends State<_ChangeSheet> {
       ),
     );
   }
+}
+
+/// A choice on the What-if page.
+class _Tile extends StatelessWidget {
+  const _Tile(this.emoji, this.text, this.onTap);
+  final String emoji;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AppColors.line, width: 1.5)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              Text(emoji, style: const TextStyle(fontSize: 24)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(text, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+        ),
+      );
 }

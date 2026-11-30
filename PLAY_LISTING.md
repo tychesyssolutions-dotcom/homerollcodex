@@ -40,6 +40,10 @@ Every day counts as "came" by default. Tap only when something is different: the
 • Write any expense in seconds: type it, say "petrol 500", or take a photo of the bill
 • 13 kinds: electricity, gas, petrol, rent, mobile, medicines, school, travel, eating out and more
 • Monthly bills (electricity, rent, internet) and gas every N days: a reminder on Today and one-tap "Paid"
+• Rent and EMIs that are the same every month write themselves; no tapping
+• Several bills of the same kind (three electricity meters, two gas connections) told apart by name
+• Credit cards: bill date, pay-by date, total and minimum, with reminders. Only the last 4 digits, never the full number
+• EMIs and loans (home, car, personal, gold, loan apps, card EMIs): how many paid, when they end
 • Reports show where all the money went: helpers, groceries and expenses
 
 **My home**

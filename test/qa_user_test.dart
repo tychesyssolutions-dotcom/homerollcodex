@@ -269,4 +269,139 @@ void main() {
     expect(s.billsDue, isEmpty);
     expect(s.expenses.single.amount, 15000);
   });
+
+  group('several bills of one kind', () {
+    Future<AppState> three() async {
+      final s = await fresh(DateTime(2026, 11, 30, 8));
+      for (final (n, a) in [('Home', 1200.0), ('Parents\' house', 800.0), ('Shop', 1450.0)]) {
+        await s.saveBill(RecurringBill(
+            category: 'electricity', name: n, amount: a, dueDay: 1, since: '2026-11-29'));
+      }
+      return s;
+    }
+
+    test('one notification for the same day, naming each', () async {
+      final s = await three();
+      final a = s.alertsNow().where((x) => x.title.contains('Electricity')).toList();
+      expect(a, hasLength(1));
+      expect(a.single.title, contains('3 Electricity bills'));
+      expect(a.single.body, 'Home ₹1,200 · Parents\' house ₹800 · Shop ₹1,450');
+    });
+
+    test('full titles say the kind; paying one leaves the others due', () async {
+      final s = await three();
+      expect(s.bills.first.fullTitle('en'), 'Electricity · Home');
+      await s.payBill(s.bills.firstWhere((b) => b.name == 'Shop'), 1450);
+      expect(s.billsDue.map((b) => b.name), unorderedEquals(['Home', 'Parents\' house']));
+      expect(s.expenses.single.note, 'Shop');
+    });
+
+    test('two look-alike bills: asked to name them, until they are', () async {
+      final s = await fresh(DateTime(2026, 11, 30));
+      await s.saveBill(RecurringBill(category: 'gas', everyDays: 30, since: '2026-11-01'));
+      await s.saveBill(RecurringBill(category: 'gas', everyDays: 45, since: '2026-11-01'));
+      expect(s.nudges.where((n) => n.id.startsWith('name-bills')), hasLength(1));
+      final b = s.bills.first..name = 'Indane';
+      await s.saveBill(b);
+      expect(s.nudges.where((n) => n.id.startsWith('name-bills')), isEmpty);
+    });
+  });
+
+  group('credit cards', () {
+    Future<AppState> withCard(DateTime t, {bool counts = true}) async {
+      final s = await fresh(t);
+      await s.saveBill(RecurringBill(
+          category: 'card', bank: 'HDFC', name: 'Millennia', ref: '1234', stmtDay: 3, dueDay: 21,
+          since: '2026-12-01', counts: counts));
+      return s;
+    }
+
+    test('the bill comes, is noted, paid in part, then in full', () async {
+      final s = await withCard(DateTime(2026, 12, 1));
+      final b = s.cards.single;
+      expect(s.cardNow(b).state, CardState.waiting);
+      s.now = () => DateTime(2026, 12, 3, 10);
+      expect(s.cardNow(b).state, CardState.noteAmount);
+      await s.setStatement(b, 18450, 920);
+      var c = s.cardNow(s.cards.single);
+      expect((c.state, c.left, c.due), (CardState.due, 18450.0, DateTime(2026, 12, 21)));
+      await s.payCard(s.cards.single, 920);
+      c = s.cardNow(s.cards.single);
+      expect((c.state, c.left), (CardState.due, 17530.0));
+      await s.payCard(s.cards.single, 17530);
+      c = s.cardNow(s.cards.single);
+      expect(c.state, CardState.waiting); // January's bill not out yet
+      expect(c.due, DateTime(2027, 1, 21));
+      expect(s.expenses.map((e) => e.amount), unorderedEquals([920.0, 17530.0]));
+      expect(s.expenses.first.note, 'HDFC Millennia ••1234');
+    });
+
+    test('paid only the minimum, next bill comes: that one is asked for', () async {
+      final s = await withCard(DateTime(2026, 12, 3));
+      await s.setStatement(s.cards.single, 18450, 920);
+      await s.payCard(s.cards.single, 920);
+      s.now = () => DateTime(2027, 1, 3, 10);
+      expect(s.cardNow(s.cards.single).state, CardState.noteAmount);
+      await s.setStatement(s.cards.single, 19200, 960);
+      final c = s.cardNow(s.cards.single);
+      expect((c.state, c.left, c.due), (CardState.due, 19200.0, DateTime(2027, 1, 21)));
+    });
+
+    test('purchases written here: the card payment is not spending again', () async {
+      final s = await withCard(DateTime(2026, 12, 3), counts: false);
+      await s.saveExpense(Expense(date: '2026-12-02', category: 'petrol', amount: 500, method: 'card'));
+      await s.setStatement(s.cards.single, 500, 100);
+      await s.payCard(s.cards.single, 500);
+      expect(s.totalSpend(DateTime(2026, 12)), 500);
+      expect(s.expenses, hasLength(2)); // still in the list, as a record
+    });
+
+    test('reminders: bill out on the bill date, then pay by', () async {
+      final s = await withCard(DateTime(2026, 12, 1, 8));
+      final a = s.alertsNow().where((x) => x.title.contains('Millennia')).toList();
+      expect(a.map((x) => x.when), contains(DateTime(2026, 12, 3, 9)));
+      s.now = () => DateTime(2026, 12, 19, 8);
+      await s.setStatement(s.cards.single, 18450, 920);
+      expect(s.alertsNow().where((x) => x.title.contains('Pay by')).single.body, contains('18,450'));
+      expect(s.attentionCount, greaterThan(0));
+    });
+  });
+
+  group('loans and EMIs', () {
+    test('auto-debit loan: written each month, stops after the last EMI', () async {
+      final s = await fresh(DateTime(2026, 11, 3));
+      await s.saveBill(RecurringBill(
+          category: 'emi', loanKind: 'car', bank: 'HDFC', amount: 8400, dueDay: 10,
+          since: '2026-11-03', autoPay: true, emiTotal: 3, emiBefore: 1));
+      s.now = () => DateTime(2027, 3, 15);
+      await s.reloadFromDb();
+      expect(s.expenses.map((e) => e.date), unorderedEquals(['2026-11-10', '2026-12-10']));
+      expect(s.loanDone(s.loans.single), isTrue);
+      expect(s.billsDue, isEmpty);
+      expect(s.expenses.first.note, 'HDFC');
+    });
+
+    test('loan app paid by hand: reminded, Paid counts it', () async {
+      final s = await fresh(DateTime(2026, 11, 30));
+      await s.saveBill(RecurringBill(
+          category: 'emi', loanKind: 'app', bank: 'KreditBee', amount: 2100, dueDay: 2,
+          since: '2026-11-30', emiTotal: 6));
+      expect(s.billsDue.single.bank, 'KreditBee');
+      await s.payBill(s.loans.single, 2100);
+      expect(s.emisPaid(s.loans.single), 1);
+      expect(s.billsDue, isEmpty);
+    });
+
+    test('card EMI: counted month by month, never written as spending', () async {
+      final s = await fresh(DateTime(2026, 11, 20));
+      await s.saveBill(RecurringBill(
+          category: 'card_emi', name: 'Phone', amount: 3200, since: '2026-09-15',
+          emiTotal: 12, emiBefore: 2));
+      expect(s.emisPaid(s.cardEmis.single), 4);
+      expect(s.loanEnds(s.cardEmis.single), DateTime(2027, 6));
+      await s.reloadFromDb();
+      expect(s.expenses, isEmpty);
+      expect(s.billsDue, isEmpty);
+    });
+  });
 }

@@ -7,7 +7,7 @@ import 'models.dart';
 import 'strings.dart';
 import 'theme.dart' show rupees;
 
-enum NudgeAction { openHelper, addBonus, openGroceries, none }
+enum NudgeAction { openHelper, addBonus, openGroceries, openBills, none }
 
 class Nudge {
   const Nudge(this.id, this.icon, this.text, this.action, {this.vendorId, this.amount = 0});

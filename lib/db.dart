@@ -28,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 19,
+      version: 20,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -121,6 +121,32 @@ class AppDb {
           final cols = await db.rawQuery('PRAGMA table_info(vendors)');
           if (!cols.any((c) => c['name'] == 'old_terms')) {
             await db.execute("ALTER TABLE vendors ADD COLUMN old_terms TEXT NOT NULL DEFAULT ''");
+          }
+        }
+        // 20: bills that write themselves (rent, EMI), replacing "same every
+        // month" expenses (moved over by the app on load).
+        if (oldVersion < 20) {
+          final cols = await db.rawQuery('PRAGMA table_info(bills)');
+          if (!cols.any((c) => c['name'] == 'auto_pay')) {
+            await db.execute('ALTER TABLE bills ADD COLUMN auto_pay INTEGER NOT NULL DEFAULT 0');
+            await db.execute("ALTER TABLE bills ADD COLUMN method TEXT NOT NULL DEFAULT 'cash'");
+          }
+          for (final (name, type) in [
+            ('ref', "TEXT NOT NULL DEFAULT ''"),
+            ('bank', "TEXT NOT NULL DEFAULT ''"),
+            ('stmt_day', 'INTEGER NOT NULL DEFAULT 0'),
+            ('stmt_total', 'REAL NOT NULL DEFAULT 0'),
+            ('min_due', 'REAL NOT NULL DEFAULT 0'),
+            ('stmt_date', "TEXT NOT NULL DEFAULT ''"),
+            ('counts', 'INTEGER NOT NULL DEFAULT 1'),
+            ('loan_kind', "TEXT NOT NULL DEFAULT ''"),
+            ('emi_total', 'INTEGER NOT NULL DEFAULT 0'),
+            ('emi_before', 'INTEGER NOT NULL DEFAULT 0'),
+            ('parent_id', 'INTEGER'),
+          ]) {
+            if (!cols.any((c) => c['name'] == name)) {
+              await db.execute('ALTER TABLE bills ADD COLUMN $name $type');
+            }
           }
         }
       },
@@ -405,7 +431,20 @@ class AppDb {
         last_paid TEXT NOT NULL DEFAULT '',
         since TEXT NOT NULL,
         part_total REAL NOT NULL DEFAULT 0,
-        paid_due TEXT NOT NULL DEFAULT ''
+        paid_due TEXT NOT NULL DEFAULT '',
+        auto_pay INTEGER NOT NULL DEFAULT 0,
+        method TEXT NOT NULL DEFAULT 'cash',
+        ref TEXT NOT NULL DEFAULT '',
+        bank TEXT NOT NULL DEFAULT '',
+        stmt_day INTEGER NOT NULL DEFAULT 0,
+        stmt_total REAL NOT NULL DEFAULT 0,
+        min_due REAL NOT NULL DEFAULT 0,
+        stmt_date TEXT NOT NULL DEFAULT '',
+        counts INTEGER NOT NULL DEFAULT 1,
+        loan_kind TEXT NOT NULL DEFAULT '',
+        emi_total INTEGER NOT NULL DEFAULT 0,
+        emi_before INTEGER NOT NULL DEFAULT 0,
+        parent_id INTEGER
       )''');
   }
 
@@ -723,7 +762,7 @@ class AppDb {
     'rates': ['value'],
     'grocery_lists': ['total'],
     'expenses': ['amount'],
-    'bills': ['amount', 'part_total'],
+    'bills': ['amount', 'part_total', 'stmt_total', 'min_due'],
     'appliances': ['price'],
     'appliance_logs': ['cost'],
     'repeats': ['amount'],
@@ -791,7 +830,11 @@ class AppDb {
     };
     for (final e in _money.entries) {
       if (!have.contains(e.key)) continue;
-      for (final col in e.value) {
+      // Columns added in later versions aren't there yet (made in paise).
+      final cols = {
+        for (final c in await db.rawQuery('PRAGMA table_info(${e.key})')) c['name'] as String
+      };
+      for (final col in e.value.where(cols.contains)) {
         await db.execute('UPDATE ${e.key} SET $col = ROUND($col * 100)');
       }
     }

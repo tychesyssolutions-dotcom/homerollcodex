@@ -10,7 +10,8 @@ import '../models.dart';
 import '../nudges.dart';
 import '../strings.dart';
 import '../theme.dart';
-import 'expenses_screen.dart' show payBillFlow;
+import 'cards_screen.dart' show noteStatementFlow, payCardFlow;
+import 'expenses_screen.dart' show PaymentsScreen, paidAllFlow, payBillFlow;
 import 'budgets_screen.dart' show BudgetsScreen;
 import 'grocery_screen.dart' show GroceryHomeScreen;
 import 'todos_screen.dart' show completeTodoFlow, todoLine;
@@ -43,6 +44,11 @@ Future<void> runNudge(BuildContext context, AppState s, Nudge n) async {
       if (context.mounted) showSaved(context, s.lang);
     case NudgeAction.openGroceries:
       await Navigator.push(context, MaterialPageRoute(builder: (_) => const GroceryHomeScreen()));
+    case NudgeAction.openBills:
+      await Navigator.push(
+          context, MaterialPageRoute(builder: (_) => const PaymentsScreen(initialPart: 1)));
+      // The move-over note was one-time; "name your bills" stays until done.
+      if (n.id.startsWith('moved')) await s.dismissNudge(n.id);
     case NudgeAction.none:
       break;
   }
@@ -97,17 +103,42 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
     final big = widget.big;
     final rows = <_Row>[];
 
-    for (final b in billsDueSoon(s.bills, today, days: 3)) {
+    // Same kind due the same day: one row, "Paid…" asks which and how much.
+    final due = s.dueBills(days: 3);
+    final together = <String, List<RecurringBill>>{};
+    for (final b in due) {
+      if (b.partTotal > 0) continue;
+      together.putIfAbsent('${b.category} ${b.daysLeft(today)}', () => []).add(b);
+    }
+    final grouped = <RecurringBill>{};
+    for (final b in due) {
+      if (grouped.contains(b)) continue;
       final d = b.daysLeft(today);
+      final group = together['${b.category} $d'];
+      if (group != null && group.length > 1) {
+        grouped.addAll(group);
+        final c = expenseCat(b.category);
+        final sum = group.fold(0.0, (a, x) => a + x.amount);
+        rows.add(_Row(
+          c.emoji,
+          const Color(0xFFFFF3E0),
+          l('billsGroupRow').replaceAll('{n}', '${group.length}').replaceAll('{c}', c.name(s.lang)),
+          [_dueWhen(s.lang, d), if (sum > 0) '~${rupees(sum)}'].join(' · '),
+          l('paidDots'),
+          () => paidAllFlow(context, group),
+          subColor: d <= 1 ? AppColors.warn : null,
+        ));
+        continue;
+      }
       final part = b.partTotal > 0;
       rows.add(_Row(
         expenseCat(b.category).emoji,
         const Color(0xFFFFF3E0),
         part
             ? l('partRowTitle')
-                .replaceAll('{name}', b.title(s.lang))
+                .replaceAll('{name}', b.fullTitle(s.lang))
                 .replaceAll('{x}', rupees(s.billLeft(b)))
-            : b.title(s.lang),
+            : b.fullTitle(s.lang),
         part
             ? [
                 l('partRowSub')
@@ -124,6 +155,33 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
         () => payBillFlow(context, b),
         subColor: d <= 1 ? AppColors.warn : null,
       ));
+    }
+    // Credit cards: the bill came (note it), or the pay-by date is near.
+    for (final b in s.cards) {
+      final c = s.cardNow(b);
+      if (c.state == CardState.noteAmount) {
+        rows.add(_Row(
+            '📄',
+            const Color(0xFFFFF3E0),
+            l('alertCardOut').replaceAll('📄 ', '').replaceAll('{name}', b.cardTitle),
+            l('alertCardOutBody'),
+            l('cardNoteBtn'),
+            () => noteStatementFlow(context, b)));
+      } else if (c.state == CardState.due && c.daysLeft <= 3) {
+        rows.add(_Row(
+          '💳',
+          const Color(0xFFFFF3E0),
+          b.cardTitle,
+          [
+            _dueWhen(s.lang, c.daysLeft),
+            rupees(c.left),
+            if (b.minDue > 0 && c.paid == 0) l('cardMinX').replaceAll('{x}', rupees(b.minDue)),
+          ].join(' · '),
+          l('paidDots'),
+          () => payCardFlow(context, b),
+          subColor: c.daysLeft <= 1 ? AppColors.warn : null,
+        ));
+      }
     }
     // To-dos for today (or late).
     for (final x in s.todosDue) {
@@ -420,7 +478,8 @@ class UpcomingCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 92,
+            // Grows with large text (three lines of text).
+            height: 92 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,

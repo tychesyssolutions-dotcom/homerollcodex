@@ -38,6 +38,7 @@ import 'package:ghar_hisab/vault.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:ghar_hisab/screens/cards_screen.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -71,6 +72,17 @@ void main() {
         await s.saveBill(RecurringBill(category: c, amount: a, dueDay: d, since: '2026-11-01'));
       }
       await s.payBill(s.bills.first, 600, billTotal: 1240);
+      for (final (n, ref) in [('Home', '4821'), ('Parents house far away', '0937')]) {
+        await s.saveBill(RecurringBill(category: 'electricity', name: n, ref: ref, amount: 900, dueDay: 1, since: '2026-11-29'));
+      }
+      await s.saveBill(RecurringBill(category: 'card', bank: 'HDFC', name: 'Millennia Platinum Travel', ref: '1234',
+          stmtDay: 3, dueDay: 2, since: '2026-11-01'));
+      await s.saveBill(RecurringBill(category: 'card', bank: 'SBI Card', name: 'SimplyCLICK', ref: '9012',
+          stmtDay: 28, dueDay: 15, since: '2026-11-01'));
+      await s.saveBill(RecurringBill(category: 'emi', loanKind: 'education', bank: 'State Bank of India', name: 'MBA abroad',
+          amount: 28500, dueDay: 5, since: '2026-11-01', autoPay: true, emiTotal: 240, emiBefore: 62));
+      await s.saveBill(RecurringBill(category: 'card_emi', name: 'Phone', amount: 3200, since: '2026-09-15',
+          emiTotal: 12, emiBefore: 2, parentId: s.cards.first.id));
       await s.saveExpense(Expense(date: '2026-11-28', category: 'food', amount: 2450, note: 'Family dinner at the restaurant near the temple'));
       await s.saveExpense(Expense(date: '2026-11-29', category: 'petrol', amount: 500, method: 'upi'));
       await s.saveGroceryList(GroceryList(date: '2026-11-21', lines: [GroceryLine(name: 'Rice', qty: '5 kg', price: 310)], total: 1840, paid: false));
@@ -108,6 +120,11 @@ void main() {
         'Several days': (_) => const DaysFlowScreen(),
         'Add expense': (_) => const AddExpenseScreen(),
         'Add bill': (_) => const AddBillScreen(),
+        'Add 2nd bill': (_) => const AddBillScreen(category: 'electricity'),
+        'Cards': (_) => const CardsScreen(),
+        'Add card': (s) => AddCardScreen(edit: s.cards.first),
+        'Loans': (_) => const LoansScreen(),
+        'Add loan': (s) => AddLoanScreen(edit: s.loans.first),
         'Groceries': (_) => const GroceryHomeScreen(),
         'Grocery list': (s) => GroceryListScreen(list: s.groceries.first),
         'What if': (_) => const WhatIfScreen(),

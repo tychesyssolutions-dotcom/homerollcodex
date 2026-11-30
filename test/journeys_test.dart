@@ -272,12 +272,14 @@ void main() {
     await tap(t, find.text('Monthly bills'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('🏢 Society maintenance'));
-    await t.enterText(find.byType(TextField).at(1), '3500');
+    await t.enterText(find.byType(TextField).at(2), '3500');
     await tap(t, find.textContaining('Every month, on the'));
     await tap(t, find.text('1st of the month'));
+    await tap(t, find.text('🔔 Remind me')); // society writes itself unless asked
     await tap(t, find.text('Save'));
     final b = s.bills.single;
     expect(b.category, 'society');
+    expect(b.autoPay, isFalse);
     expect(b.nextDue(today), DateTime(2026, 12, 1));
     await tap(t, find.text('Paid'));
     await tap(t, find.text('Save'));
@@ -300,21 +302,162 @@ void main() {
     await finish(t);
   });
 
-  testWidgets('"same every month": written again on the 1st, marked 🔁', (t) async {
+  testWidgets('rent that writes itself: no Paid to tap, written once on the 1st', (t) async {
     final s = await start(t, (_) async {});
+    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Add a bill'));
+    await tap(t, find.text('🏠 Rent'));
+    await t.enterText(find.byType(TextField).at(2), '15000');
+    await tap(t, find.textContaining('Every month, on the'));
+    await tap(t, find.text('1st of the month'));
+    expect(find.text('✍️ Write it for me'), findsOneWidget); // rent: chosen already
+    await tap(t, find.text('Save'));
+    expect(s.bills.single.writesItself, isTrue);
+    expect(find.text('Writes itself'), findsOneWidget);
+    expect(find.text('Paid'), findsNothing);
+    expect(s.billsDue, isEmpty); // nothing to remind
+    for (var i = 0; i < 2; i++) {
+      s.now = () => DateTime(2026, 12, 1, 8);
+      await t.runAsync(() => s.reloadFromDb());
+      await t.pump();
+    }
+    expect(s.expenses.single.date, '2026-12-01');
+    expect(s.expenses.single.amount, 15000);
+    expect(s.bills.single.nextDue(s.now()), DateTime(2027, 1, 1));
+    await finish(t);
+  });
+
+  testWidgets('add expense, pick Electricity: "This one" pays that bill, not a second expense',
+      (t) async {
+    final s = await start(t, (s) => s.saveBill(
+        RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
     await tap(t, find.text('＋ Add'));
     await tap(t, find.text('Expense'));
-    await t.enterText(find.byType(TextFormField).first, '1500');
-    await tap(t, find.text('Travel'));
-    await t.scrollUntilVisible(find.text('Same every month'), 200,
-        scrollable: find.byType(Scrollable).first);
-    await tap(t, find.text('Same every month'));
+    await t.enterText(find.byType(TextFormField).first, '1240');
+    await tap(t, find.text('Electricity'));
+    expect(find.text('Is this one of your bills?'), findsOneWidget);
+    await tap(t, find.text('This one'));
+    expect(s.expenses.single.billId, s.bills.single.id);
+    expect(s.expenses.single.amount, 1240);
+    expect(s.billsDue, isEmpty); // paid
+    await finish(t);
+  });
+
+  testWidgets('second Electricity bill: must be named; the first gets a name too', (t) async {
+    final s = await start(t, (s) => s.saveBill(
+        RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
+    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Add a bill'));
+    await tap(t, find.text('⚡ Electricity'));
+    expect(find.text('You already have Electricity. Which one is this?'), findsOneWidget);
     await tap(t, find.text('Save'));
-    expect(s.repeats, hasLength(1));
-    s.now = () => DateTime(2026, 12, 2, 10);
+    expect(s.bills, hasLength(1)); // not saved without a name
+    await tap(t, find.text('Shop').first);
+    await tap(t, find.text('Home').last); // the first one's name
+    await tap(t, find.text('Save'));
+    expect(s.bills.map((b) => b.name), unorderedEquals(['Home', 'Shop']));
+    expect(find.text('Electricity · 2 bills'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('3 electricity bills due tomorrow: one row, Paid… pays the ticked ones', (t) async {
+    final s = await start(t, (s) async {
+      for (final (n, a) in [('Home', 1200.0), ('Parents\' house', 800.0), ('Shop', 1450.0)]) {
+        await s.saveBill(RecurringBill(
+            category: 'electricity', name: n, amount: a, dueDay: 1, since: '2026-11-29'));
+      }
+    });
+    expect(find.text('3 Electricity bills'), findsOneWidget);
+    await tap(t, find.text('Paid…'));
+    await tap(t, find.byType(Checkbox).last); // Shop not paid yet
+    await t.enterText(find.byType(TextField).first, '1240');
+    await t.pump();
+    await tap(t, find.text('Save 2 payments · ₹2,040'));
+    expect(s.expenses.map((e) => (e.note, e.amount)),
+        unorderedEquals([('Home', 1240.0), ('Parents\' house', 800.0)]));
+    expect(s.billsDue.single.name, 'Shop');
+    expect(find.text('3 Electricity bills'), findsNothing);
+    await tap(t, find.text('Undo'));
+    expect(s.expenses, isEmpty);
+    expect(s.billsDue, hasLength(3));
+    await finish(t);
+  });
+
+  testWidgets('credit card: add it, bill comes, note it, pay minimum then the rest', (t) async {
+    final s = await start(t, (_) async {});
+    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Credit cards'));
+    await tap(t, find.text('Add a credit card'));
+    await tap(t, find.text('HDFC'));
+    await t.enterText(find.byType(TextField).at(0), 'Millennia');
+    await t.enterText(find.byType(TextField).at(1), '12'); // not 4 digits
+    await tap(t, find.text('Save'));
+    expect(s.cards, isEmpty);
+    await t.enterText(find.byType(TextField).at(1), '1234');
+    await tap(t, find.text('Save'));
+    expect(s.cards.single.cardTitle, 'HDFC Millennia ••1234');
+    expect(find.text('HDFC Millennia ••1234'), findsOneWidget);
+
+    // 3 Dec: the bill is out; the card's row asks to note it.
+    s.now = () => DateTime(2026, 12, 3, 10);
+    await t.runAsync(() => s.reloadFromDb());
+    await t.pumpAndSettle();
+    expect(find.text('Bill is out: note the amount'), findsOneWidget);
+    await tap(t, find.text('Note'));
+    await t.enterText(find.byType(TextField).at(0), '18450');
+    await t.enterText(find.byType(TextField).at(1), '920');
+    await tap(t, find.textContaining('Save · remind me before'));
+    expect(s.cardNow(s.cards.single).left, 18450);
+
+    // 20 Dec: pay by tomorrow → Paid → minimum only.
+    s.now = () => DateTime(2026, 12, 20, 10);
+    await t.runAsync(() => s.reloadFromDb());
+    await t.pumpAndSettle();
+    expect(find.textContaining('Due tomorrow'), findsWidgets);
+    await tap(t, find.text('Paid'));
+    await tap(t, find.text('Minimum only'));
+    expect(find.textContaining('charges interest'), findsOneWidget);
+    await tap(t, find.text('Save · ₹920'));
+    expect(s.cardNow(s.cards.single).left, 17530);
+    await t.pump(const Duration(seconds: 10));
+
+    // Back on Today: Needs attention still has it, with what's left.
+    await tap(t, find.byType(BackButton));
+    await tap(t, find.text('Today'));
+    expect(find.textContaining('₹17,530'), findsWidgets);
+    await tap(t, find.text('Paid…'));
+    await tap(t, find.text('Save · ₹17,530'));
+    expect(s.cardNow(s.cards.single).state, CardState.waiting);
+    expect(find.text('Paid…'), findsNothing);
+    expect(s.expenses.map((e) => e.amount), unorderedEquals([920.0, 17530.0]));
+    await finish(t);
+  });
+
+  testWidgets('a car loan on auto-debit: shows how many are paid, writes itself', (t) async {
+    final s = await start(t, (_) async {});
+    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('EMIs and loans'));
+    await tap(t, find.text('Add an EMI or loan'));
+    await tap(t, find.text('🚗 Car loan'));
+    await t.enterText(find.byType(TextField).at(0), 'HDFC');
+    await t.enterText(find.byType(TextField).at(2), '8400');
+    await t.enterText(find.byType(TextField).at(3), '60');
+    await t.enterText(find.byType(TextField).at(4), '18');
+    await tap(t, find.text('Save'));
+    final b = s.loans.single;
+    expect((b.loanKind, b.bank, b.amount, b.emiTotal, b.emiBefore, b.writesItself),
+        ('car', 'HDFC', 8400.0, 60, 18, true));
+    expect(find.text('Car loan · HDFC'), findsOneWidget);
+    expect(find.textContaining('18 of 60 paid'), findsOneWidget);
+    s.now = () => DateTime(2026, 12, 6, 8);
     await t.runAsync(() => s.reloadFromDb());
     await t.pump();
-    expect(s.expenses.map((e) => e.date), containsAll(['2026-11-30', '2026-12-01']));
+    expect(s.expenses.single.date, '2026-12-05');
+    expect(s.emisPaid(s.loans.single), 19);
     await finish(t);
   });
 

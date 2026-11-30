@@ -22,13 +22,17 @@ const _vegColor = Color(0xFF66A80F);
 
 /// One coloured part of a month's spending.
 class _Part {
-  _Part(this.key, this.label, this.pic, this.color, this.amount, {this.vendor});
+  _Part(this.key, this.label, this.pic, this.color, this.amount,
+      {this.vendor, this.split = const []});
   final String key;
   final String label;
   final String pic;
   final Color color;
   final double amount;
   final Vendor? vendor;
+
+  /// Several bills of one kind: each one's share ("Home ₹1,240").
+  final List<(String, double)> split;
 }
 
 const _expenseColors = [
@@ -69,8 +73,30 @@ List<_Part> _partsFor(AppState s, DateTime month) {
     final c = expenseCats[i];
     final a = spent[c.key] ?? 0;
     if (a > 0) {
+      // Split by bill when more than one bill of this kind was paid.
+      final key = ymd(month).substring(0, 7);
+      final byBill = <int?, double>{};
+      for (final e in s.expenses) {
+        if (e.category == c.key && e.date.startsWith(key)) {
+          byBill[e.billId] = (byBill[e.billId] ?? 0) + e.amount;
+        }
+      }
+      final named = byBill.keys.where((id) => id != null).length;
+      final split = named < 2 && !(named == 1 && byBill.containsKey(null))
+          ? const <(String, double)>[]
+          : [
+              for (final e in byBill.entries)
+                (
+                  e.key == null
+                      ? tr(s.lang, 'splitOtherSpend')
+                      : s.bills.where((b) => b.id == e.key).firstOrNull?.title(s.lang) ??
+                          c.name(s.lang),
+                  e.value
+                ),
+            ];
       parts.add(_Part(
-          'e_${c.key}', c.name(s.lang), c.emoji, _expenseColors[i % _expenseColors.length], a));
+          'e_${c.key}', c.name(s.lang), c.emoji, _expenseColors[i % _expenseColors.length], a,
+          split: split));
     }
   }
   return parts;
@@ -361,6 +387,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   ),
                                 ),
                               ),
+                              for (final (name, amt) in p.split)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 44, top: 4),
+                                  child: Row(children: [
+                                    Expanded(
+                                        child: Text(name,
+                                            style: TextStyle(
+                                                fontSize: 14, color: AppColors.muted))),
+                                    Text(rupees(roundRupees(amt)),
+                                        style: TextStyle(
+                                            fontFamily: amountFont,
+                                            fontSize: 14,
+                                            color: AppColors.muted)),
+                                  ]),
+                                ),
                             ],
                           ),
                         ),

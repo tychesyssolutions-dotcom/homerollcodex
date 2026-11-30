@@ -43,11 +43,18 @@ const expenseCats = [
       ['society', 'maintenance', 'apartment', 'association', 'సొసైటీ', 'మెయింటెనెన్స్', 'అపార్ట్‌మెంట్', 'सोसाइटी', 'मेंटेनेंस']),
   ExpenseCat('water', '💧', {'en': 'Water bill', 'te': 'నీటి బిల్లు', 'hi': 'पानी का बिल'},
       ['water bill', 'municipal', 'నీటి బిల్లు', 'నల్లా', 'पानी का बिल', 'नल']),
+  ExpenseCat('card', '💳', {'en': 'Credit card bill', 'te': 'క్రెడిట్ కార్డు బిల్లు', 'hi': 'क्रेडिट कार्ड बिल'},
+      ['credit card', 'card bill', 'క్రెడిట్ కార్డు', 'కార్డు బిల్లు', 'क्रेडिट कार्ड', 'कार्ड का बिल']),
   ExpenseCat('other', '🧾', {'en': 'Other', 'te': 'ఇతరాలు', 'hi': 'और'}, []),
 ];
 
-ExpenseCat expenseCat(String key) =>
-    expenseCats.firstWhere((c) => c.key == key, orElse: () => expenseCats.last);
+/// A card bill paid where each purchase is also written here: kept as a
+/// record, never counted as spending again.
+const cardRepay = 'cardpay';
+
+ExpenseCat expenseCat(String key) => expenseCats.firstWhere(
+    (c) => c.key == (key == cardRepay ? 'card' : key),
+    orElse: () => expenseCats.last);
 
 /// One amount spent.
 class Expense {
@@ -110,6 +117,19 @@ class RecurringBill {
     required this.since,
     this.partTotal = 0,
     this.paidDue = '',
+    this.autoPay = false,
+    this.method = 'cash',
+    this.ref = '',
+    this.bank = '',
+    this.stmtDay = 0,
+    this.stmtTotal = 0,
+    this.minDue = 0,
+    this.stmtDate = '',
+    this.counts = true,
+    this.loanKind = '',
+    this.emiTotal = 0,
+    this.emiBefore = 0,
+    this.parentId,
   });
   int? id;
   String category;
@@ -130,7 +150,120 @@ class RecurringBill {
   /// [lastPaid]).
   String paidDue;
 
-  String title(String lang) => name.isNotEmpty ? name : expenseCat(category).name(lang);
+  /// "Write it for me": the same amount every month (rent, EMI), written in
+  /// expenses on the due day without asking. Monthly bills only.
+  bool autoPay;
+
+  /// How an automatic payment is made ('cash' or 'upi').
+  String method;
+
+  /// Last digits of the number on the bill (consumer / connection number),
+  /// to tell same-kind bills apart. Optional.
+  String ref;
+
+  // ---- Credit cards (category 'card') ----
+
+  /// Card: the bank ("HDFC"); loan: the lender ("SBI", "KreditBee").
+  String bank;
+
+  /// Card: day of the month the bill (statement) comes. Its pay-by day is
+  /// [dueDay].
+  int stmtDay;
+
+  /// Card: the latest bill's total and minimum, and its date (yyyy-MM-dd).
+  double stmtTotal;
+  double minDue;
+  String stmtDate;
+
+  /// Card: paying the bill counts as spending (false when each purchase on
+  /// the card is written here, so the same money isn't counted twice).
+  bool counts;
+
+  // ---- Loans (category 'emi' with a [loanKind]) and card EMIs ----
+
+  /// 'home', 'car', 'bike', 'personal', 'gold', 'education', 'app', 'other';
+  /// '' for a plain EMI / insurance bill.
+  String loanKind;
+
+  /// How many EMIs in all, and how many were paid before it was added here.
+  int emiTotal;
+  int emiBefore;
+
+  /// Card EMI (category 'card_emi'): the card it is billed on.
+  int? parentId;
+
+  bool get isCard => category == 'card';
+  bool get isCardEmi => category == 'card_emi';
+  bool get isLoan => category == 'emi' && loanKind.isNotEmpty;
+
+  /// Shown in their own places (Cards, EMIs), not in the bills list.
+  bool get ownScreen => isCard || isCardEmi || isLoan;
+
+  /// Card: "HDFC Millennia ••1234".
+  String get cardTitle =>
+      [if (bank.isNotEmpty) bank, if (name.isNotEmpty) name, if (ref.isNotEmpty) refText].join(' ');
+
+  /// Card: the bill date that the pay-by date [due] belongs to (the last
+  /// statement day before it).
+  DateTime statementFor(DateTime due) {
+    DateTime on(int y, int m) {
+      final last = DateTime(y, m + 1, 0).day;
+      return DateTime(y, m, stmtDay > last ? last : stmtDay);
+    }
+
+    final same = on(due.year, due.month);
+    return same.isBefore(due) ? same : on(due.year, due.month - 1);
+  }
+
+  /// The day of a month [y]/[m] for day-of-month [d] (31 → last day).
+  static DateTime _onDay(int y, int m, int d) {
+    final last = DateTime(y, m + 1, 0).day;
+    return DateTime(y, m, d > last ? last : d);
+  }
+
+  /// Monthly: the first due date on or after [d].
+  DateTime firstDueFrom(DateTime d) {
+    final day = DateTime(d.year, d.month, d.day);
+    final same = _onDay(day.year, day.month, dueDay);
+    return same.isBefore(day) ? _onDay(day.year, day.month + 1, dueDay) : same;
+  }
+
+  /// Monthly: the due date one month before [d]'s.
+  DateTime dueMonthBefore(DateTime d) => _onDay(d.year, d.month - 1, dueDay);
+
+  /// Card: the latest bill date on or before [today].
+  DateTime lastStatement(DateTime today) {
+    final t = DateTime(today.year, today.month, today.day);
+    final same = _onDay(t.year, t.month, stmtDay);
+    return same.isAfter(t) ? _onDay(t.year, t.month - 1, stmtDay) : same;
+  }
+
+  /// Card: the pay-by date of the bill made on [stmt] (the first [dueDay]
+  /// after it).
+  DateTime dueAfter(DateTime stmt) {
+    final same = _onDay(stmt.year, stmt.month, dueDay);
+    return same.isAfter(stmt) ? same : _onDay(stmt.year, stmt.month + 1, dueDay);
+  }
+
+  /// Writes itself: nothing for the user to tap.
+  bool get writesItself => autoPay && everyDays == 0;
+
+  String title(String lang) => isCard
+      ? cardTitle
+      : name.isNotEmpty
+          ? name
+          : bank.isNotEmpty
+              ? bank
+              : expenseCat(category).name(lang);
+
+  /// The kind and its own name ("Electricity · Home"): for places that don't
+  /// already show the kind (reminders, Today, calendar).
+  String fullTitle(String lang) => name.isEmpty
+      ? expenseCat(category).name(lang)
+      : '${expenseCat(category).name(lang)} · $name';
+
+  /// "••4821", or ''.
+  String get refText => ref.isEmpty ? '' : '••$ref';
 
   Map<String, Object?> toMap() => {
         if (id != null) 'id': id,
@@ -143,6 +276,19 @@ class RecurringBill {
         'since': since,
         'part_total': partTotal,
         'paid_due': paidDue,
+        'auto_pay': autoPay ? 1 : 0,
+        'method': method,
+        'ref': ref,
+        'bank': bank,
+        'stmt_day': stmtDay,
+        'stmt_total': stmtTotal,
+        'min_due': minDue,
+        'stmt_date': stmtDate,
+        'counts': counts ? 1 : 0,
+        'loan_kind': loanKind,
+        'emi_total': emiTotal,
+        'emi_before': emiBefore,
+        'parent_id': parentId,
       };
 
   factory RecurringBill.fromMap(Map<String, Object?> m) => RecurringBill(
@@ -156,6 +302,19 @@ class RecurringBill {
         since: m['since'] as String,
         partTotal: ((m['part_total'] as num?) ?? 0).toDouble(),
         paidDue: (m['paid_due'] as String?) ?? '',
+        autoPay: ((m['auto_pay'] as int?) ?? 0) == 1,
+        method: (m['method'] as String?) ?? 'cash',
+        ref: (m['ref'] as String?) ?? '',
+        bank: (m['bank'] as String?) ?? '',
+        stmtDay: (m['stmt_day'] as int?) ?? 0,
+        stmtTotal: ((m['stmt_total'] as num?) ?? 0).toDouble(),
+        minDue: ((m['min_due'] as num?) ?? 0).toDouble(),
+        stmtDate: (m['stmt_date'] as String?) ?? '',
+        counts: ((m['counts'] as int?) ?? 1) == 1,
+        loanKind: (m['loan_kind'] as String?) ?? '',
+        emiTotal: (m['emi_total'] as int?) ?? 0,
+        emiBefore: (m['emi_before'] as int?) ?? 0,
+        parentId: m['parent_id'] as int?,
       );
 
   /// The next day this bill is due, given [today].
@@ -202,9 +361,13 @@ class RecurringBill {
       nextDue(today).difference(DateTime(today.year, today.month, today.day)).inDays;
 }
 
-/// Bills due within [days] (or already late), soonest first.
+/// Bills due within [days] (or already late), soonest first. Bills that
+/// write themselves need nothing from the user, so they are left out.
 List<RecurringBill> billsDueSoon(List<RecurringBill> bills, DateTime today, {int days = 7}) =>
-    [for (final b in bills) if (b.daysLeft(today) <= days) b]
+    [
+      for (final b in bills)
+        if (!b.writesItself && !b.isCard && !b.isCardEmi && b.daysLeft(today) <= days) b
+    ]
       ..sort((a, b) => a.daysLeft(today).compareTo(b.daysLeft(today)));
 
 /// What was spent in [month] per category.
@@ -212,6 +375,7 @@ Map<String, double> spendByCategory(List<Expense> all, DateTime month) {
   final key = ymd(DateTime(month.year, month.month, 1)).substring(0, 7);
   final out = <String, double>{};
   for (final e in all) {
+    if (e.category == cardRepay) continue; // purchases already counted
     if (e.date.startsWith(key)) out[e.category] = (out[e.category] ?? 0) + e.amount;
   }
   return out;
@@ -236,4 +400,33 @@ double expenseSpend(List<Expense> all, DateTime month) =>
     }
   }
   return (category: cat, amount: parseNumber(text));
+}
+
+/// Where a credit card's bill stands.
+enum CardState {
+  /// The bill hasn't come yet this month.
+  waiting,
+
+  /// The bill came: note its total and minimum.
+  noteAmount,
+
+  /// Noted, still to pay ([CardNow.left]).
+  due,
+
+  /// Paid in full (or nothing was due).
+  paid,
+}
+
+class CardNow {
+  const CardNow(this.state, this.due, this.stmt, this.left, this.paid, this.daysLeft);
+  final CardState state;
+
+  /// Pay-by date, and the bill date it belongs to.
+  final DateTime due;
+  final DateTime stmt;
+
+  /// Still to pay, and paid so far, on this bill.
+  final double left;
+  final double paid;
+  final int daysLeft;
 }

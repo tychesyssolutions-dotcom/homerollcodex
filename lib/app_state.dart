@@ -320,21 +320,77 @@ class AppState extends ChangeNotifier {
     String l(String k) => tr(lang, k);
     final out = <Alert>[];
     if (billAlerts) {
+      // Same kind, same day: one notification naming each ("Tomorrow: 3
+      // electricity bills · Home ₹1,200 · Shop ₹1,450"), not three alike.
+      final groups = <String, List<(RecurringBill, DateTime, DateTime)>>{};
       for (final b in bills) {
-        if (b.id == null) continue;
+        // Nothing to do; cards have their own reminders below.
+        if (b.id == null || b.writesItself || b.isCard || b.isCardEmi || loanDone(b)) continue;
         final due = b.nextDue(t);
         final at = billAlertTime(due, t);
         if (at == null) continue;
+        groups.putIfAbsent('${b.category} ${ymd(due)}', () => []).add((b, due, at));
+      }
+      for (final g in groups.values) {
+        final (b, due, at) = g.first;
         final tomorrow = at.day != due.day;
+        final c = expenseCat(b.category);
+        if (g.length == 1) {
+          out.add(Alert(
+            billAlertId(b.id!),
+            at,
+            l(tomorrow ? 'alertBillTomorrow' : 'alertBillToday')
+                .replaceAll('{e}', c.emoji)
+                .replaceAll('{name}', b.fullTitle(lang)),
+            b.amount > 0
+                ? l('alertBillBody').replaceAll('{x}', rupees(b.amount))
+                : l('alertBillBodyNoAmount'),
+          ));
+          continue;
+        }
         out.add(Alert(
           billAlertId(b.id!),
           at,
-          l(tomorrow ? 'alertBillTomorrow' : 'alertBillToday')
-              .replaceAll('{e}', expenseCat(b.category).emoji)
-              .replaceAll('{name}', b.title(lang)),
-          b.amount > 0
-              ? l('alertBillBody').replaceAll('{x}', rupees(b.amount))
-              : l('alertBillBodyNoAmount'),
+          l(tomorrow ? 'alertBillsTomorrow' : 'alertBillsToday')
+              .replaceAll('{e}', c.emoji)
+              .replaceAll('{n}', '${g.length}')
+              .replaceAll('{c}', c.name(lang)),
+          [
+            for (final (x, _, _) in g)
+              x.amount > 0 ? '${x.title(lang)} ${rupees(x.amount)}' : x.title(lang),
+          ].join(' · '),
+        ));
+      }
+    }
+    if (billAlerts) {
+      // Cards: "Bill is out" on the bill date (until noted), then "Pay by"
+      // the day before and on the day, until paid in full.
+      for (final b in cards) {
+        if (b.id == null) continue;
+        final c = cardNow(b);
+        if (c.state == CardState.paid) continue;
+        if (c.state == CardState.waiting || c.state == CardState.noteAmount) {
+          final st = c.state == CardState.waiting ? c.stmt : null;
+          final at = st == null
+              ? null
+              : DateTime(st.year, st.month, st.day, 9);
+          if (at != null && at.isAfter(t)) {
+            out.add(Alert(cardAlertId(b.id!, 0), at,
+                l('alertCardOut').replaceAll('{name}', b.cardTitle), l('alertCardOutBody')));
+          }
+        }
+        final at = billAlertTime(c.due, t);
+        if (at == null) continue;
+        final tomorrow = at.day != c.due.day;
+        out.add(Alert(
+          cardAlertId(b.id!, 1),
+          at,
+          l(tomorrow ? 'alertCardTomorrow' : 'alertCardToday').replaceAll('{name}', b.cardTitle),
+          c.state == CardState.due
+              ? l('alertCardBody')
+                  .replaceAll('{x}', rupees(c.left))
+                  .replaceAll('{m}', rupees(b.minDue))
+              : l('alertCardOutBody'),
         ));
       }
     }
@@ -661,7 +717,11 @@ class AppState extends ChangeNotifier {
           if (p.kind == PaymentKind.extra && p.date.startsWith('${t.year}')) p.vendorId,
     };
     final hidden = _dismissedNudges;
-    return computeNudges(NudgeInput(
+    final moved = movedRepeats;
+    return [
+      if (moved.isNotEmpty) _movedNote(moved),
+      ..._nameBillsNotes(),
+      ...computeNudges(NudgeInput(
       lang: lang,
       today: t,
       vendors: vendors,
@@ -670,7 +730,44 @@ class AppState extends ChangeNotifier {
       groceries: groceries,
       bonusDate: bonusDate,
       bonusGiven: given,
-    )).where((n) => !hidden.contains(n.id)).toList();
+    )),
+    ].where((n) => !hidden.contains(n.id)).toList();
+  }
+
+  /// "You have 2 Electricity bills. Name them so you can tell them apart."
+  /// For bills of one kind that look alike (no name, or the same name).
+  List<Nudge> _nameBillsNotes() {
+    final byCat = <String, List<RecurringBill>>{};
+    for (final b in bills) {
+      byCat.putIfAbsent(b.category, () => []).add(b);
+    }
+    return [
+      for (final e in byCat.entries)
+        if (e.value.length > 1 &&
+            {for (final b in e.value) b.name.trim().toLowerCase()}.length < e.value.length)
+          Nudge(
+              'name-bills-${e.key}-${e.value.length}',
+              '🏷️',
+              tr(lang, 'nameBillsNudge')
+                  .replaceAll('{n}', '${e.value.length}')
+                  .replaceAll('{c}', expenseCat(e.key).name(lang)),
+              NudgeAction.openBills),
+    ];
+  }
+
+  /// "Your monthly payments are now bills that write themselves: Rent
+  /// ₹15,000. Rent was in two places; kept the bill only."
+  Nudge _movedNote(List<Map<String, dynamic>> moved) {
+    String l(String k) => tr(lang, k);
+    String item(Map<String, dynamic> m) =>
+        '${m['emoji']} ${m['name']} ${rupees((m['amount'] as num).toDouble())}';
+    final now = [for (final m in moved) if (m['twice'] != true) item(m)];
+    final twice = [for (final m in moved) if (m['twice'] == true) '${m['name']}'];
+    final text = [
+      if (now.isNotEmpty) l('movedRepeats').replaceAll('{list}', now.join(', ')),
+      if (twice.isNotEmpty) l('movedTwice').replaceAll('{list}', twice.join(', ')),
+    ].join(' ');
+    return Nudge('moved-repeats-${moved.length}', '🔁', text, NudgeAction.openBills);
   }
 
   // ---- Expenses and monthly bills ----
@@ -717,13 +814,14 @@ class AppState extends ChangeNotifier {
   Future<void> saveBill(RecurringBill b) async {
     b.id = await _db.saveBill(b);
     bills = await _db.bills();
+    await applyAutoBills(); // "write it for me" on a bill already due
     notifyListeners();
     unawaited(syncAlerts());
   }
 
   Future<int> deleteBill(RecurringBill b) async {
     final binId = await _db.trashRows(
-        'bill', '${expenseCat(b.category).emoji} ${b.title(lang)}', [('bills', 'id = ?', [b.id])],
+        'bill', '${expenseCat(b.category).emoji} ${b.fullTitle(lang)}', [('bills', 'id = ?', [b.id])],
         at: now());
     bills = await _db.bills();
     notifyListeners();
@@ -751,15 +849,15 @@ class AppState extends ChangeNotifier {
   /// [amount], the bill stays due with the rest left; otherwise it moves to
   /// its next due date. Returns the expense (for undo).
   Future<Expense> payBill(RecurringBill b, double amount,
-      {String method = 'cash', double? billTotal}) async {
+      {String method = 'cash', double? billTotal, String? category}) async {
     final t = ymd(now());
     final before = (b.lastPaid, b.partTotal, b.paidDue);
     // The due date this payment is for: the one the user sees as due.
     final dueNow = b.everyDays > 0 ? null : b.nextDue(now());
     final total = billTotal ?? (b.partTotal > 0 ? b.partTotal : amount);
     final paidBefore = billPaidSoFar(b);
-    final e = Expense(date: t, category: b.category, amount: amount, method: method,
-        note: b.name, billId: b.id);
+    final e = Expense(date: t, category: category ?? b.category, amount: amount, method: method,
+        note: _billNote(b), billId: b.id);
     e.id = await _db.saveExpense(e);
     if (paidBefore + amount >= total - 0.005) {
       b.lastPaid = t; // fully paid: next time
@@ -776,6 +874,11 @@ class AppState extends ChangeNotifier {
     unawaited(syncAlerts());
     return e;
   }
+
+  /// The note on a bill's expense: the card, the lender, or its own name.
+  String _billNote(RecurringBill b) => b.isCard
+      ? b.cardTitle
+      : [if (b.isLoan) b.bank, b.name].where((x) => x.isNotEmpty).join(' · ');
 
   final _undoBill = <int, (String, double, String)>{};
 
@@ -795,7 +898,106 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<RecurringBill> get billsDue => billsDueSoon(bills, now());
+  List<RecurringBill> get billsDue => dueBills();
+
+  /// Bills to pay within [days] (or late): not cards (they have their own
+  /// rows), not loans already paid off.
+  List<RecurringBill> dueBills({int days = 7}) =>
+      billsDueSoon(bills, now(), days: days).where((b) => !loanDone(b)).toList();
+
+  // ---- Credit cards, loans, card EMIs ----
+
+  /// Card reminders: 35000 + 2 × id (+1 for "pay by").
+  static int cardAlertId(int id, int k) => 35000 + (id % 2000) * 2 + k;
+
+  List<RecurringBill> get cards => bills.where((b) => b.isCard).toList();
+  List<RecurringBill> get loans => bills.where((b) => b.isLoan).toList();
+  List<RecurringBill> get cardEmis => bills.where((b) => b.isCardEmi).toList();
+
+  /// EMIs paid on a loan (before it was added here, and since), or on a card
+  /// EMI (one each month since it was added).
+  int emisPaid(RecurringBill b) {
+    if (b.isCardEmi) {
+      final from = DateTime.parse(b.since), t = now();
+      final months = (t.year - from.year) * 12 + t.month - from.month;
+      return b.emiBefore + (months < 0 ? 0 : months);
+    }
+    return b.emiBefore + expenses.where((e) => e.billId == b.id).length;
+  }
+
+  /// A loan or card EMI with every EMI paid: no more reminders.
+  bool loanDone(RecurringBill b) =>
+      (b.isLoan || b.isCardEmi) && b.emiTotal > 0 && emisPaid(b) >= b.emiTotal;
+
+  /// The month of the last EMI (for "ends Mar 2029").
+  DateTime? loanEnds(RecurringBill b) {
+    if (b.emiTotal <= 0) return null;
+    final left = b.emiTotal - emisPaid(b);
+    final t = now();
+    final next = b.isCardEmi ? DateTime(t.year, t.month) : b.nextDue(t);
+    return DateTime(next.year, next.month + (left > 0 ? left - 1 : 0));
+  }
+
+  /// Where a card's bill stands today.
+  CardNow cardNow(RecurringBill b) {
+    final t = now();
+    final today = DateTime(t.year, t.month, t.day);
+    var due = b.nextDue(t);
+    var stmt = b.statementFor(due);
+    // A newer bill has come while an older one is still open (paid only in
+    // part): the rest is in the new one, so that's the one to note.
+    final latest = b.lastStatement(t);
+    if (latest.isAfter(stmt) && b.stmtDate != ymd(latest)) {
+      stmt = latest;
+      due = b.dueAfter(latest);
+    }
+    final known = b.stmtDate == ymd(stmt);
+    final paid = known ? billPaidSoFar(b) : 0.0;
+    final left = known ? roundRupees(b.stmtTotal - paid) : 0.0;
+    final state = today.isBefore(stmt)
+        ? CardState.waiting
+        : !known
+            ? CardState.noteAmount
+            : left > 0
+                ? CardState.due
+                : CardState.paid;
+    return CardNow(state, due, stmt, left, paid, due.difference(today).inDays);
+  }
+
+  /// The card's bill came: its total and minimum. An earlier bill paid only
+  /// in part is closed (the rest is in this new bill, with interest). A
+  /// bill of ₹0 is already paid.
+  Future<void> setStatement(RecurringBill b, double total, double minimum) async {
+    final t = now();
+    final stmt = b.lastStatement(t);
+    final due = b.dueAfter(stmt);
+    if (b.stmtDate != ymd(stmt)) {
+      // A new bill: anything older still open (paid in part, or never
+      // noted) is over; its rest is in this one. Payments from the bill
+      // date on count towards it.
+      final before = b.dueAfter(b.lastStatement(DateTime(stmt.year, stmt.month, stmt.day - 1)));
+      b
+        ..paidDue = ymd(before)
+        ..partTotal = 0;
+      if (b.lastPaid.compareTo(ymd(stmt)) < 0) b.lastPaid = ymd(DateTime(stmt.year, stmt.month, stmt.day - 1));
+    }
+    b
+      ..stmtDate = ymd(stmt)
+      ..stmtTotal = total
+      ..minDue = minimum
+      ..amount = total;
+    if (total <= 0) b.paidDue = ymd(due);
+    await _db.saveBill(b);
+    bills = await _db.bills();
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
+
+  /// Pays a card's bill (all, the minimum, or any amount). Less than all
+  /// keeps it due with the rest left.
+  Future<Expense> payCard(RecurringBill b, double amount, {String method = 'upi'}) =>
+      payBill(b, amount, method: method, billTotal: b.stmtTotal,
+          category: b.counts ? 'card' : cardRepay);
 
   /// What an earlier bill still owes each monthly helper (only those owed).
   Map<Vendor, double> get payDue {
@@ -842,9 +1044,9 @@ class AppState extends ChangeNotifier {
     if (g > 0) parts.add('${tr(lang, 'groceries')} ${rupees(g)}');
     final t = now();
     final bills = [
-      for (final b in billsDueSoon(this.bills, t, days: 1))
+      for (final b in dueBills(days: 1))
         tr(lang, 'askBillDue')
-            .replaceAll('{name}', b.title(lang))
+            .replaceAll('{name}', b.fullTitle(lang))
             .replaceAll('{when}', tr(lang, b.daysLeft(t) <= 0 ? 'today' : 'tomorrowWord').toLowerCase()),
     ];
     if (parts.isEmpty && bills.isEmpty) return tr(lang, 'askOwedNone');
@@ -871,11 +1073,25 @@ class AppState extends ChangeNotifier {
   /// How many things "Needs attention" lists: bills due in 3 days (or
   /// late), helpers owed from an earlier bill, and the nudges.
   int get attentionCount =>
-      billsDueSoon(bills, now(), days: 3).length + payDue.length + nudges.length;
+      dueBills(days: 3).length +
+      cards.where((b) {
+        final c = cardNow(b);
+        return c.state == CardState.noteAmount || (c.state == CardState.due && c.daysLeft <= 3);
+      }).length +
+      payDue.length +
+      nudges.length;
 
   /// Bills, pay days, services and renewals in the next 7 days.
   List<Upcoming> get upcoming => [
         ..._upcomingMoney,
+        for (final b in cards)
+          if (cardNow(b) case final c
+              when c.state != CardState.paid && c.daysLeft >= 0 && c.daysLeft <= 7)
+            Upcoming(
+                date: c.due,
+                emoji: '💳',
+                title: b.cardTitle,
+                amount: c.state == CardState.due ? c.left : 0),
         for (final (a, d) in servicesDue())
           if (!d.isBefore(DateTime(now().year, now().month, now().day)))
             Upcoming(date: d, emoji: a.emoji, title: '${a.name} · ${tr(lang, 'serviceWord')}', amount: 0),
@@ -1086,15 +1302,27 @@ class AppState extends ChangeNotifier {
 
     final today = DateTime(now().year, now().month, now().day);
     for (final b in bills) {
+      if (b.isCardEmi || loanDone(b)) continue; // inside the card's bill / finished
       // Only the bill that is due now can be paid; earlier ones show as
       // paid, later ones just as coming.
       final next = b.nextDue(today);
+      if (b.isCard) {
+        // The bill date (📄) and pay-by date (💳), every month of the view.
+        for (final m in [month.month - 1, month.month, month.month + 1]) {
+          final st = b.lastStatement(DateTime(month.year, m + 1, 0));
+          add(st, CalEvent('billLater', '📄', b.cardTitle, tr(lang, 'cardBillComes'), b));
+          final due = b.dueAfter(st);
+          add(due, CalEvent(due.isBefore(next) ? 'billPaid' : 'billLater', '💳', b.cardTitle,
+              due.isBefore(next) ? '✓ ${tr(lang, 'paidWord')}' : tr(lang, 'cardPayBy'), b));
+        }
+        continue;
+      }
       CalEvent ev(DateTime d) {
         final emoji = expenseCat(b.category).emoji;
         final usual = b.amount > 0 ? '~${rupees(b.amount)}' : '';
-        if (d.isBefore(next)) return CalEvent('billPaid', emoji, b.title(lang), '✓ ${tr(lang, 'paidWord')}', b);
-        if (d == next) return CalEvent('bill', emoji, b.title(lang), usual, b);
-        return CalEvent('billLater', emoji, b.title(lang), usual, b);
+        if (d.isBefore(next)) return CalEvent('billPaid', emoji, b.fullTitle(lang), '✓ ${tr(lang, 'paidWord')}', b);
+        if (d == next && !b.writesItself) return CalEvent('bill', emoji, b.fullTitle(lang), usual, b);
+        return CalEvent('billLater', emoji, b.fullTitle(lang), usual, b);
       }
 
       if (b.everyDays > 0) {
@@ -1346,6 +1574,89 @@ class AppState extends ChangeNotifier {
   RepeatExpense? repeatOf(Expense e) =>
       e.repeatId == null ? null : repeats.where((r) => r.id == e.repeatId).firstOrNull;
 
+  /// Bills that write themselves (rent, EMI): each due date reached and not
+  /// yet written gets its expense, dated that day. At most 12 at a time, so a
+  /// phone left unopened for long doesn't flood the list. Returns how many.
+  Future<int> applyAutoBills() async {
+    final t = now();
+    final today = DateTime(t.year, t.month, t.day);
+    var n = 0;
+    for (final b in bills) {
+      if (!b.writesItself || b.amount <= 0 || b.isCard || b.isCardEmi) continue;
+      // Never written yet: start from the first due date on or after the day
+      // it was added (not just this month's), so a phone left unopened for a
+      // while still gets every month.
+      if (b.paidDue.isEmpty && b.lastPaid.isEmpty) {
+        b.paidDue = ymd(b.dueMonthBefore(b.firstDueFrom(DateTime.parse(b.since))));
+      }
+      final paidBefore = b.isLoan ? emisPaid(b) : 0;
+      for (var i = 0; i < 12; i++) {
+        // The last EMI was paid (counting the ones just written).
+        if (b.isLoan && b.emiTotal > 0 && paidBefore + i >= b.emiTotal) break;
+        final due = b.nextDue(t);
+        if (due.isAfter(today)) break;
+        await _db.saveExpense(Expense(
+            date: ymd(due), category: b.category, amount: b.amount, note: _billNote(b),
+            method: b.method, billId: b.id));
+        b
+          ..lastPaid = ymd(due)
+          ..paidDue = ymd(due)
+          ..partTotal = 0;
+        await _db.saveBill(b);
+        n++;
+      }
+    }
+    if (n > 0) {
+      expenses = await _db.expenses();
+      bills = await _db.bills();
+    }
+    return n;
+  }
+
+  /// "Same every month" expenses became bills that write themselves. Each
+  /// one moves once; one that copied an existing bill (rent in two places,
+  /// counted twice) just stops. What happened is kept for a note on Today.
+  Future<void> _moveRepeatsToBills() async {
+    if (repeats.isEmpty) return;
+    final moved = <Map<String, Object>>[];
+    for (final r in [...repeats]) {
+      final copy = bills.where((b) =>
+          b.category == r.category && (b.amount - r.amount).abs() < 1).firstOrNull;
+      if (copy == null && r.lastMonth.isNotEmpty) {
+        final first = '${r.lastMonth}-01';
+        await _db.saveBill(RecurringBill(
+            category: r.category, name: r.note, amount: r.amount, dueDay: 1,
+            since: first, lastPaid: first, paidDue: first, autoPay: true, method: r.method));
+      }
+      await _db.deleteRepeat(r.id!);
+      moved.add({
+        'name': r.note.isNotEmpty ? r.note : expenseCat(r.category).name(lang),
+        'emoji': expenseCat(r.category).emoji,
+        'amount': r.amount,
+        'twice': copy != null,
+      });
+    }
+    bills = await _db.bills();
+    repeats = await _db.repeats();
+    final before = _prefs.getString('movedRepeats');
+    final all = [
+      if (before != null) ...(jsonDecode(before) as List),
+      ...moved,
+    ];
+    await _prefs.setString('movedRepeats', jsonEncode(all)); // a new note id: shown again
+  }
+
+  /// The one-time note about moved "same every month" expenses.
+  List<Map<String, dynamic>> get movedRepeats {
+    final raw = _prefs.getString('movedRepeats');
+    if (raw == null) return const [];
+    try {
+      return [for (final m in jsonDecode(raw) as List) Map<String, dynamic>.from(m as Map)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Writes this month's (and any missed months') repeating expenses, dated
   /// the 1st. Returns how many were written.
   Future<int> applyRepeats() async {
@@ -1424,8 +1735,10 @@ class AppState extends ChangeNotifier {
     contacts = await _db.contacts();
     await _reloadHome();
     todos = await _db.todos();
-    // Repeating expenses for a new month are written as soon as the app opens.
-    await applyRepeats();
+    // "Same every month" expenses are bills now (once, also after restoring
+    // an older backup); bills that write themselves catch up on open.
+    await _moveRepeatsToBills();
+    await applyAutoBills();
     _dhobiAll.clear();
     for (final v in vendors.where((v) => v.kind == VendorKind.dhobi)) {
       _dhobiAll[v.id!] = await _db.entriesForVendor(v.id!);

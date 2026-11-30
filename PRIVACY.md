@@ -17,7 +17,9 @@ On your phone only, inside the app's private storage:
 - The helpers you add: work, name, rates or salary, phone number and UPI ID (if you enter them), and the days they work.
 - Day records (came, didn't come, quantity), payments, bonuses and notes.
 - Grocery lists, amounts, and the shop's WhatsApp number (if you enter it).
-- Expenses you write (amount, kind, cash or UPI, date, note) and monthly bills (name, usual amount, due day, when last paid).
+- Expenses you write (amount, kind, cash or UPI, date, note) and monthly bills (name, usual amount, due day, when last paid, and optionally the last digits of the number on the bill).
+- Credit cards: the bank, a card name you choose, the **last 4 digits** only, the bill and pay-by days, and the total and minimum you type from each bill. Homeroll never asks for, and you should never enter, the full card number, expiry date, CVV, PIN or OTP. Homeroll does not read your SMS and cannot make payments.
+- Loans and EMIs: the lender's name, the EMI amount and date, and how many EMIs there are and have been paid.
 - Photos of dhobi bundles, if you take them (kept inside the app until you delete them).
 - My home: appliances (name, brand, purchase date and price, warranty, service records), photos of their bills, and photos of documents you choose to keep (for example a gas book or an insurance paper), with renewal dates.
 - Contacts you add (name, what they do, phone number), to-dos with their dates, and the budgets you set.

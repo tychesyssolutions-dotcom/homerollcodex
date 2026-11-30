@@ -48,13 +48,14 @@ List<Upcoming> upcomingEvents({
   final last = DateTime(t.year, t.month, t.day + days);
   final out = <Upcoming>[];
   for (final b in bills) {
+    if (b.isCard || b.isCardEmi) continue; // cards: see AppState.upcoming
     final d = b.nextDue(t);
     if (d.isBefore(t) || d.isAfter(last)) continue;
     final left = b.partTotal > 0 ? (partLeft?.call(b) ?? 0) : 0.0;
     out.add(Upcoming(
         date: d,
         emoji: expenseCat(b.category).emoji,
-        title: b.title(lang),
+        title: b.fullTitle(lang),
         amount: b.partTotal > 0 ? left : b.amount,
         approx: b.partTotal <= 0));
   }

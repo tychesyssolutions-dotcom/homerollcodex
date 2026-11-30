@@ -10,12 +10,14 @@ import '../app_state.dart';
 import '../bill_scan.dart';
 import '../billing.dart' show roundRupees;
 import '../expenses.dart';
+import '../grocery.dart' show grocerySpend;
 import '../models.dart' show ymd;
 import '../numbers.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../voice_parse.dart' show parseNumber;
 import 'bills_screen.dart';
+import 'cards_screen.dart';
 import 'add_sheet.dart';
 import 'grocery_screen.dart' show openGroceries;
 import 'voice_screen.dart' show MicInField;
@@ -50,6 +52,134 @@ Future<void> payBillFlow(BuildContext context, RecurringBill b) async {
           ? _fill(tr(s.lang, 'partSaved'), {'x': rupees(r.paid), 'y': rupees(left)})
           : _fill(tr(s.lang, 'expBillPaid'), {'x': rupees(r.paid)}),
       onUndo: () => s.undoPayBill(b, e));
+}
+
+/// Several bills of a kind due together: tick the ones paid, each with its
+/// own amount; one Save writes one expense per bill (all undone together).
+Future<void> paidAllFlow(BuildContext context, List<RecurringBill> bills) async {
+  final s = context.read<AppState>();
+  final r = await showModalBottomSheet<List<(RecurringBill, double)>>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _PaidAllSheet(bills: bills),
+  );
+  if (r == null || r.isEmpty || !context.mounted) return;
+  final done = <(RecurringBill, Expense)>[];
+  for (final (b, amount) in r) {
+    done.add((b, await s.payBill(b, amount)));
+  }
+  if (!context.mounted) return;
+  final total = r.fold(0.0, (a, x) => a + x.$2);
+  showSaved(context, s.lang,
+      text: _fill(tr(s.lang, 'paidAllDone'), {'n': '${r.length}', 'x': rupees(total)}),
+      onUndo: () async {
+    for (final (b, e) in done.reversed) {
+      await s.undoPayBill(b, e);
+    }
+  });
+}
+
+class _PaidAllSheet extends StatefulWidget {
+  const _PaidAllSheet({required this.bills});
+  final List<RecurringBill> bills;
+
+  @override
+  State<_PaidAllSheet> createState() => _PaidAllSheetState();
+}
+
+class _PaidAllSheetState extends State<_PaidAllSheet> {
+  late final List<bool> _on = [for (final _ in widget.bills) true];
+  late final List<TextEditingController> _amt = [
+    for (final b in widget.bills)
+      TextEditingController(text: b.amount > 0 ? qtyText(b.amount) : ''),
+  ];
+
+  @override
+  void dispose() {
+    for (final c in _amt) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  List<(RecurringBill, double)> get _picked => [
+        for (var i = 0; i < widget.bills.length; i++)
+          if (_on[i] && (parseNum(_amt[i].text.trim()) ?? 0) > 0)
+            (widget.bills[i], parseNum(_amt[i].text.trim())!),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final picked = _picked;
+    final bad = [
+      for (var i = 0; i < widget.bills.length; i++)
+        if (_on[i] && amountError(s.lang, _amt[i].text) != null) i,
+    ];
+    final total = picked.fold(0.0, (a, x) => a + x.$2);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l('paidAllQ'),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(l('paidAllSub'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              const SizedBox(height: 8),
+              for (var i = 0; i < widget.bills.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(children: [
+                    Checkbox(value: _on[i], onChanged: (v) => setState(() => _on[i] = v ?? false)),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(widget.bills[i].title(s.lang),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        if (widget.bills[i].ref.isNotEmpty)
+                          Text(widget.bills[i].refText,
+                              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                      ]),
+                    ),
+                    SizedBox(
+                      width: 120,
+                      child: TextField(
+                        controller: _amt[i],
+                        enabled: _on[i],
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textAlign: TextAlign.end,
+                        onChanged: (_) => setState(() {}),
+                        style: const TextStyle(
+                            fontFamily: amountFont, fontSize: 18, fontWeight: FontWeight.w700),
+                        decoration: InputDecoration(
+                            prefixText: '₹ ',
+                            isDense: true,
+                            errorText: bad.contains(i) ? '!' : null),
+                      ),
+                    ),
+                  ]),
+                ),
+              const SizedBox(height: 12),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    backgroundColor: AppColors.success,
+                    foregroundColor: Colors.white),
+                onPressed:
+                    picked.isEmpty || bad.isNotEmpty ? null : () => Navigator.pop(context, picked),
+                child: Text(_fill(l('paidAllSave'), {'n': '${picked.length}', 'x': rupees(total)}),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// "Paid all" or "Paid part" for a monthly bill. For a bill already paid
@@ -129,7 +259,7 @@ class _PayBillSheetState extends State<_PayBillSheet> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('${expenseCat(b.category).emoji} ${b.title(s.lang)}',
+                Text('${expenseCat(b.category).emoji} ${b.fullTitle(s.lang)}',
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
                 if (inParts) ...[
@@ -283,10 +413,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _scanning = false;
   bool _catMissing = false;
 
-  /// "Same every month" (school van, tea money): written on the 1st.
-  late bool _repeat =
-      widget.edit?.repeatId != null && context.read<AppState>().repeatOf(widget.edit!) != null;
-
   @override
   void initState() {
     super.initState();
@@ -404,25 +530,156 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       ..note = _note.text.trim()
       ..method = _method;
     await s.saveExpense(e);
-    final rep = s.repeatOf(e);
-    if (_repeat && rep == null) {
-      await s.startRepeat(e);
-    } else if (!_repeat && rep != null) {
-      await s.stopRepeat(rep.id!);
-    } else if (rep != null) {
-      // Keep the next months the same as this one.
-      rep
-        ..amount = e.amount
-        ..category = e.category
-        ..note = e.note
-        ..method = e.method;
-      await s.saveRepeatChanges(rep);
-    }
     if (!mounted) return;
     showSaved(context, s.lang,
         text: _fill(tr(s.lang, 'expSaved'),
             {'x': rupees(e.amount), 'c': expenseCat(e.category).name(s.lang)}));
     Navigator.pop(context);
+  }
+
+  /// "This one": the amount typed here pays that bill (one expense, linked
+  /// to it). A bill already paid asks first; "yes" saves a separate expense.
+  Future<void> _payBill(AppState s, RecurringBill b) async {
+    if (!_form.currentState!.validate()) return;
+    final amt = parseNum(_amount.text.trim())!;
+    if (!_billOpen(s, b)) {
+      final again = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(_fill(tr(s.lang, 'expPaidAgainQ'), {'x': b.fullTitle(s.lang)})),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'dupNo'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.lang, 'dupAddAgain'))),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (again == true) {
+        final e = Expense(
+            date: ymd(_date),
+            category: _cat!,
+            amount: amt,
+            note: _note.text.trim(),
+            method: _method);
+        await s.saveExpense(e);
+      }
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    final e = b.isCard
+        ? await s.payCard(b, amt, method: _method)
+        : await s.payBill(b, amt, method: _method);
+    if (!mounted) return;
+    showSaved(context, s.lang,
+        text: _fill(tr(s.lang, 'expBillPaid'), {'x': rupees(amt)}),
+        onUndo: () => s.undoPayBill(b, e));
+    Navigator.pop(context);
+  }
+
+  /// Can be paid now: not one that writes itself, and not paid recently
+  /// (paid and the next one more than a week away).
+  bool _billOpen(AppState s, RecurringBill b) => b.isCard
+      ? s.cardNow(b).state == CardState.due
+      : !b.writesItself && (b.partTotal > 0 || b.lastPaid.isEmpty || b.daysLeft(s.now()) <= 7);
+
+  /// Under the category: the user's bills of that kind ("This one"), or for
+  /// a kind that usually repeats, "Comes every month? Make it a bill".
+  Widget _billHint(AppState s) {
+    String l(String k) => tr(s.lang, k);
+    if (widget.edit != null || _cat == null) return const SizedBox.shrink();
+    final mine =
+        s.bills.where((b) => b.category == _cat && !b.isCardEmi && !s.loanDone(b)).toList();
+    final box = BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.primary, width: 2),
+    );
+    if (mine.isEmpty) {
+      if (!const {
+        'electricity',
+        'rent',
+        'phone',
+        'emi',
+        'society',
+        'water',
+        'gas',
+        'school',
+        'card'
+      }.contains(_cat)) {
+        return const SizedBox.shrink();
+      }
+      return Container(
+        margin: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        decoration: box.copyWith(border: Border.all(color: AppColors.border)),
+        child: Row(children: [
+          const Text('🔁', style: TextStyle(fontSize: 22)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l('expMakeBillQ'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(l('expMakeBillSub'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            ]),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => _cat == 'card'
+                        ? const AddCardScreen()
+                        : AddBillScreen(category: _cat, amount: parseNum(_amount.text.trim())))),
+            child: Text(l('expMakeBill')),
+          ),
+        ]),
+      );
+    }
+    final today = s.now();
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+      decoration: box,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(l('expHasBills'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        for (final b in mine)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text([b.title(s.lang), if (b.ref.isNotEmpty) b.refText].join(' · '),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(
+                      b.writesItself
+                          ? _fill(l('expBillAutoNote'), {'d': '${b.dueDay}'})
+                          : _billOpen(s, b)
+                              ? '${_fill(l('expBillDue'), {
+                                      'd': _shortDate(s.lang, b.nextDue(today))
+                                    })}'
+                                  '${b.amount > 0 ? ' · ${rupees(b.amount)}' : ''}'
+                              : _fill(l('expBillPaidOn'), {
+                                  'd': _shortDate(s.lang,
+                                      DateTime.parse(b.lastPaid.isEmpty ? b.since : b.lastPaid))
+                                }),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: _billOpen(s, b) ? AppColors.muted : AppColors.success)),
+                ]),
+              ),
+              _billOpen(s, b)
+                  ? FilledButton(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.success, foregroundColor: Colors.white),
+                      onPressed: () => _payBill(s, b),
+                      child: Text(l('expThisOne')))
+                  : OutlinedButton(onPressed: () => _payBill(s, b), child: Text(l('expThisOne'))),
+            ]),
+          ),
+        const SizedBox(height: 6),
+        Text(l('expOrSeparate'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+      ]),
+    );
   }
 
   Future<void> _delete(AppState s) async {
@@ -449,7 +706,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(tr(s.lang, 'movedToBin')),
-          duration: const Duration(seconds: 8), // time to notice and undo
+        duration: const Duration(seconds: 8), // time to notice and undo
         persist: false,
         action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: () => s.restoreFromBin(binId)),
       ));
@@ -624,6 +881,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   ),
               ],
             ),
+            _billHint(s),
             const SizedBox(height: 18),
             Wrap(
               spacing: 8,
@@ -647,24 +905,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   suffixIcon:
                       s.voiceIn ? MicInField(onText: (t) => setState(() => _note.text = t)) : null),
             ),
-            const SizedBox(height: 4),
-            Material(
-              color: AppColors.card,
-              elevation: AppColors.dark ? 0 : 2,
-              shadowColor: const Color(0x55502D0A),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: AppColors.dark ? BorderSide(color: AppColors.border) : BorderSide.none),
-              clipBehavior: Clip.antiAlias,
-              child: SwitchListTile(
-                secondary: const Text('🔁', style: TextStyle(fontSize: 22)),
-                title:
-                    Text(l('repeatMonthly'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(l('repeatMonthlySub')),
-                value: _repeat,
-                onChanged: (v) => setState(() => _repeat = v),
-              ),
-            ),
           ],
         ),
       ),
@@ -675,8 +915,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 // ─────────────────────────────── Add bill ───────────────────────────────
 
 class AddBillScreen extends StatefulWidget {
-  const AddBillScreen({super.key, this.edit});
+  const AddBillScreen({super.key, this.edit, this.category, this.amount});
   final RecurringBill? edit;
+
+  /// From Add expense ("Comes every month? Make it a bill").
+  final String? category;
+  final double? amount;
 
   @override
   State<AddBillScreen> createState() => _AddBillScreenState();
@@ -689,6 +933,24 @@ class _AddBillScreenState extends State<AddBillScreen> {
   String _cat = 'electricity';
   bool _monthly = true;
   int _dueDay = 5;
+  bool _auto = false;
+  String _method = 'cash';
+  late final TextEditingController _ref;
+
+  /// A name for the user's first bill of this kind (it had none).
+  String? _firstName;
+
+  /// Other bills of the kind being added (not this one).
+  List<RecurringBill> _siblings(AppState s) =>
+      s.bills.where((b) => b.category == _cat && b.id != widget.edit?.id).toList();
+
+  /// Names to tap: gas by company, the rest by place.
+  List<String> _labels(String lang) => _cat == 'gas'
+      ? const ['Indane', 'HP', 'Bharat']
+      : [
+          for (final k in ['lblHome', 'lblParents', 'lblShop', 'lblUpstairs', 'lblOffice'])
+            tr(lang, k)
+        ];
 
   static const _billCats = [
     'electricity',
@@ -706,13 +968,22 @@ class _AddBillScreenState extends State<AddBillScreen> {
   void initState() {
     super.initState();
     final b = widget.edit;
-    _amount = TextEditingController(text: b == null || b.amount == 0 ? '' : qtyText(b.amount));
+    final start = b?.amount ?? widget.amount ?? 0;
+    _amount = TextEditingController(text: start == 0 ? '' : qtyText(start));
+    if (widget.category != null) {
+      _cat = widget.category!;
+      _monthly = _cat != 'gas';
+      _auto = const {'rent', 'emi', 'society', 'school'}.contains(_cat);
+    }
     _name = TextEditingController(text: b?.name ?? '');
-    _days = TextEditingController(text: b != null && b.everyDays > 0 ? '${b.everyDays}' : '45');
+    _ref = TextEditingController(text: b?.ref ?? '');
+    _days = TextEditingController(text: b != null && b.everyDays > 0 ? '${b.everyDays}' : '30');
     if (b != null) {
       _cat = b.category;
       _monthly = b.everyDays == 0;
       if (b.dueDay > 0) _dueDay = b.dueDay;
+      _auto = b.autoPay;
+      _method = b.method;
     }
   }
 
@@ -721,6 +992,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
     _amount.dispose();
     _name.dispose();
     _days.dispose();
+    _ref.dispose();
     super.dispose();
   }
 
@@ -729,9 +1001,32 @@ class _AddBillScreenState extends State<AddBillScreen> {
     String? problem;
     if (!_monthly && (every < 1 || every > 366)) problem = 'expEveryBad';
     if (amountError(s.lang, _amount.text) != null) problem = 'tooBig';
-    if (problem != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, problem))));
+    // Two of a kind must be told apart: a name, not one already used.
+    final others = _siblings(s);
+    final name = _name.text.trim();
+    String? taken;
+    if (others.isNotEmpty) {
+      if (name.isEmpty) problem = 'billNeedName';
+      final clash = others.where((o) => o.name.trim().toLowerCase() == name.toLowerCase());
+      if (name.isNotEmpty && clash.isNotEmpty) taken = name;
+      if (_firstName != null && _firstName!.toLowerCase() == name.toLowerCase()) taken = name;
+    }
+    if (problem != null || taken != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(taken != null
+                ? tr(s.lang, 'billNameTaken').replaceAll('{n}', taken)
+                : tr(s.lang, problem!))));
       return;
+    }
+    // The first one gets its name too ("Electricity" → "Home").
+    if (_firstName != null) {
+      final first = others.where((o) => o.name.isEmpty).firstOrNull;
+      if (first != null) {
+        first.name = _firstName!;
+        await s.saveBill(first);
+      }
     }
     final b = widget.edit ?? RecurringBill(category: _cat, since: ymd(s.now()));
     b
@@ -739,11 +1034,66 @@ class _AddBillScreenState extends State<AddBillScreen> {
       ..name = _name.text.trim()
       ..amount = parseNum(_amount.text.trim()) ?? 0
       ..dueDay = _monthly ? _dueDay : 0
-      ..everyDays = _monthly ? 0 : every;
+      ..everyDays = _monthly ? 0 : every
+      ..autoPay = _monthly && _auto
+      ..method = _method
+      ..ref = _ref.text.trim();
     await s.saveBill(b);
     if (!mounted) return;
     showSaved(context, s.lang);
     Navigator.pop(context);
+  }
+
+  /// A second bill of a kind: "You already have Electricity. Which one is
+  /// this?" with names to tap, and a name for the first one if it has none.
+  List<Widget> _nameHelp(AppState s) {
+    String l(String k) => tr(s.lang, k);
+    final others = _siblings(s);
+    if (others.isEmpty) return const [];
+    final cat = expenseCat(_cat).name(s.lang);
+    final used = {for (final o in others) o.name.trim().toLowerCase()};
+    Widget pick(String label, bool on, VoidCallback tap) => ChoiceChip(
+          label: Text(label, style: const TextStyle(fontSize: 16)),
+          selected: on,
+          showCheckmark: false,
+          selectedColor: AppColors.primarySoft,
+          side: BorderSide(color: on ? AppColors.primary : AppColors.line, width: on ? 2 : 1),
+          onSelected: (_) => tap(),
+        );
+    final unnamed = others.where((o) => o.name.isEmpty).firstOrNull;
+    return [
+      const SizedBox(height: 14),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.primary, width: 2),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l('billWhichOne').replaceAll('{c}', cat),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final x in _labels(s.lang))
+              if (!used.contains(x.toLowerCase()))
+                pick(x, _name.text.trim() == x, () => setState(() => _name.text = x)),
+          ]),
+          if (unnamed != null) ...[
+            const SizedBox(height: 14),
+            Text(l('billFirstIs').replaceAll('{c}', cat),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final x in _labels(s.lang))
+                if (x != _name.text.trim())
+                  pick(x, _firstName == x, () => setState(() => _firstName = x)),
+              pick(l('leaveIt'), _firstName == null, () => setState(() => _firstName = null)),
+            ]),
+          ],
+        ]),
+      ),
+    ];
   }
 
   Future<void> _delete(AppState s) async {
@@ -769,7 +1119,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(tr(s.lang, 'movedToBin')),
-          duration: const Duration(seconds: 8), // time to notice and undo
+        duration: const Duration(seconds: 8), // time to notice and undo
         persist: false,
         action: SnackBarAction(label: tr(s.lang, 'undo'), onPressed: () => s.restoreFromBin(binId)),
       ));
@@ -826,10 +1176,15 @@ class _AddBillScreenState extends State<AddBillScreen> {
                   onSelected: (_) => setState(() {
                     _cat = k;
                     if (k == 'gas') _monthly = false;
+                    // A new bill: the usual kind for it (rent writes itself).
+                    if (widget.edit == null) {
+                      _auto = const {'rent', 'emi', 'society', 'school'}.contains(k);
+                    }
                   }),
                 ),
             ],
           ),
+          ..._nameHelp(s),
           const SizedBox(height: 14),
           TextField(
             controller: _name,
@@ -840,7 +1195,13 @@ class _AddBillScreenState extends State<AddBillScreen> {
                 suffixIcon:
                     s.voiceIn ? MicInField(onText: (t) => setState(() => _name.text = t)) : null),
           ),
-          const SizedBox(height: 14),
+          TextField(
+            controller: _ref,
+            maxLength: 8,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: l('billRef'), hintText: l('billRefHint')),
+          ),
+          const SizedBox(height: 6),
           AmountBox(question: l('expUsual'), controller: _amount, hint: l('expUsualHint')),
           const SizedBox(height: 18),
           SectionLabel(l('expWhenDue')),
@@ -883,6 +1244,41 @@ class _AddBillScreenState extends State<AddBillScreen> {
               ],
             ),
           ),
+          // Only a monthly bill can write itself (an "every N days" one, like
+          // a gas cylinder, is booked when needed).
+          if (_monthly) ...[
+            const SizedBox(height: 18),
+            SectionLabel(l('billKindQ')),
+            for (final auto in [false, true]) ...[
+              BigChoice(
+                onTap: () => setState(() => _auto = auto),
+                background: _auto == auto ? AppColors.primarySoft : null,
+                border: _auto == auto ? AppColors.primary : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l(auto ? 'billAuto' : 'billRemind'),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(l(auto ? 'billAutoSub' : 'billRemindSub'),
+                        style: TextStyle(fontSize: 14, color: AppColors.muted)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (_auto)
+              Wrap(spacing: 8, children: [
+                for (final m in ['cash', 'upi'])
+                  ChoiceChip(
+                    label: Text(m == 'upi' ? '📱 UPI' : '💵 ${l('expCash')}'),
+                    selected: _method == m,
+                    showCheckmark: false,
+                    selectedColor: AppColors.primarySoft,
+                    onSelected: (_) => setState(() => _method = m),
+                  ),
+              ]),
+          ],
         ],
       ),
     );
@@ -964,7 +1360,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   }
 }
 
-/// All monthly bills, with paid / due state.
+/// All monthly bills, with paid / due state. Bills of the same kind sit
+/// together under a small heading ("⚡ Electricity · 3 bills"), each with its
+/// own Paid button; nothing is folded away.
 class MonthlyBillsList extends StatelessWidget {
   const MonthlyBillsList({super.key});
 
@@ -973,68 +1371,110 @@ class MonthlyBillsList extends StatelessWidget {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     final today = s.now();
-    final bills = [...s.bills]..sort((a, b) => a.daysLeft(today).compareTo(b.daysLeft(today)));
-    if (bills.isEmpty) {
-      return _EmptyNote(emoji: '⚡', text: l('expNoBills'));
+    final plain = s.bills.where((b) => !b.ownScreen).toList();
+    // Groups by kind, the group with the soonest bill first.
+    final byCat = <String, List<RecurringBill>>{};
+    for (final b in [...s.bills.where((b) => !b.ownScreen)]
+      ..sort((a, b) => a.daysLeft(today).compareTo(b.daysLeft(today)))) {
+      byCat.putIfAbsent(b.category, () => []).add(b);
     }
     final month = ymd(today).substring(0, 7);
+
+    Widget tile(RecurringBill b, bool inGroup) {
+      final paid = s.expenses
+          .where((e) => e.billId == b.id && e.date.startsWith(month))
+          .fold(0.0, (a, e) => a + e.amount);
+      final when = [
+        b.everyDays > 0
+            ? _fill(l('expEveryN'), {'n': '${b.everyDays}'})
+            : _fill(l(b.writesItself ? 'autoOnDay' : 'expOnDay'), {'d': '${b.dueDay}'}),
+        if (b.ref.isNotEmpty) b.refText,
+      ].join(' · ');
+      final d = b.daysLeft(today);
+      final payBtn = FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+          onPressed: () => payBillFlow(context, b),
+          child: Text(b.partTotal > 0
+              ? l('partLeftShort').replaceAll('{x}', rupees(s.billLeft(b)))
+              : l('expPaid')));
+      Text note(String t, {bool ok = false}) => Text(t,
+          style: TextStyle(
+              fontSize: 14,
+              color: ok ? AppColors.success : AppColors.muted,
+              fontWeight: ok ? FontWeight.w700 : FontWeight.w400));
+      return ListTile(
+        minVerticalPadding: 12,
+        contentPadding: EdgeInsets.only(left: inGroup ? 28 : 16, right: 12),
+        leading: inGroup
+            ? null
+            : Text(expenseCat(b.category).emoji, style: const TextStyle(fontSize: 26)),
+        title: Text.rich(TextSpan(children: [
+          TextSpan(
+              text: '${b.title(s.lang)}  ',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          WidgetSpan(alignment: PlaceholderAlignment.middle, child: BillTag(auto: b.writesItself)),
+        ])),
+        subtitle: Text(when),
+        onTap: () =>
+            Navigator.push(context, MaterialPageRoute(builder: (_) => AddBillScreen(edit: b))),
+        // Due now comes first: a payment earlier this month may have been
+        // for the last one.
+        trailing: b.writesItself
+            ? note(paid > 0 ? '✓ ${rupees(paid)}' : _shortDate(s.lang, b.nextDue(today)),
+                ok: paid > 0)
+            : b.partTotal > 0 || d <= 7
+                ? payBtn
+                : paid > 0
+                    ? note('✓ ${rupees(paid)}', ok: true)
+                    : note(_shortDate(s.lang, b.nextDue(today))),
+      );
+    }
+
+    final rows = <Widget>[];
+    for (final e in byCat.entries) {
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: AppColors.divider));
+      final group = e.value.length > 1;
+      if (group) {
+        final c = expenseCat(e.key);
+        final total = e.value.fold(0.0, (a, b) => a + b.amount);
+        rows.add(Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(children: [
+            Text(c.emoji, style: const TextStyle(fontSize: 24)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                  '${c.name(s.lang)} · ${_fill(l('billsCount'), {'n': '${e.value.length}'})}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ),
+            if (total > 0)
+              Text(_fill(l('billsGroupDue'), {'x': rupees(total)}),
+                  style: TextStyle(fontSize: 13, color: AppColors.muted)),
+          ]),
+        ));
+      }
+      for (final b in e.value) {
+        rows.add(tile(b, group));
+      }
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
       children: [
-        Material(
-          color: AppColors.card,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18), side: BorderSide(color: AppColors.border)),
-          child: Column(
-            children: [
-              for (final b in bills) ...[
-                if (b != bills.first) Divider(height: 1, color: AppColors.divider),
-                Builder(builder: (_) {
-                  final paid = s.expenses
-                      .where((e) => e.billId == b.id && e.date.startsWith(month))
-                      .fold(0.0, (a, e) => a + e.amount);
-                  final when = b.everyDays > 0
-                      ? _fill(l('expEveryN'), {'n': '${b.everyDays}'})
-                      : _fill(l('expOnDay'), {'d': '${b.dueDay}'});
-                  final d = b.daysLeft(today);
-                  return ListTile(
-                    minVerticalPadding: 12,
-                    leading:
-                        Text(expenseCat(b.category).emoji, style: const TextStyle(fontSize: 26)),
-                    title: Text(b.title(s.lang),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                    subtitle: Text(when),
-                    onTap: () => Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => AddBillScreen(edit: b))),
-                    trailing: b.partTotal > 0
-                        ? FilledButton(
-                            style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primary, foregroundColor: Colors.white),
-                            onPressed: () => payBillFlow(context, b),
-                            child:
-                                Text(l('partLeftShort').replaceAll('{x}', rupees(s.billLeft(b)))))
-                        : paid > 0 && b.everyDays == 0
-                            ? Text('✓ ${rupees(paid)}',
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.success,
-                                    fontWeight: FontWeight.w700))
-                            : d <= 7
-                                ? FilledButton(
-                                    style: FilledButton.styleFrom(
-                                        backgroundColor: AppColors.primary,
-                                        foregroundColor: Colors.white),
-                                    onPressed: () => payBillFlow(context, b),
-                                    child: Text(l('expPaid')))
-                                : Text(_shortDate(s.lang, b.nextDue(today)),
-                                    style: TextStyle(fontSize: 14, color: AppColors.muted)),
-                  );
-                }),
-              ],
-            ],
+        const BillRule(),
+        const SizedBox(height: 12),
+        const CardsLoansTiles(),
+        const SizedBox(height: 12),
+        if (plain.isEmpty)
+          _EmptyNote(emoji: '⚡', text: l('expNoBills'))
+        else
+          Material(
+            color: AppColors.card,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18), side: BorderSide(color: AppColors.border)),
+            child: Column(children: rows),
           ),
-        ),
       ],
     );
   }
@@ -1067,7 +1507,7 @@ class _ExpensesListState extends State<ExpensesList> {
     final key = ymd(_month).substring(0, 7);
     final list = s.expenses.where((e) => e.date.startsWith(key)).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
-    final total = list.fold(0.0, (a, e) => a + e.amount);
+    final total = expenseSpend(s.expenses, _month); // card repayments aren't spending again
     final byDay = <String, List<Expense>>{};
     for (final e in list) {
       byDay.putIfAbsent(e.date, () => []).add(e);
@@ -1093,27 +1533,40 @@ class _ExpensesListState extends State<ExpensesList> {
                 icon: const Icon(Icons.chevron_right)),
           ],
         ),
-        HeroCard(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(l('expenses').toUpperCase(),
+        // The whole month, as in Reports: helpers and groceries are spent
+        // too, though they're kept in their own places.
+        Builder(builder: (_) {
+          final all = s.totalSpend(_month);
+          final groceries = grocerySpend(s.groceries, _month);
+          final helpers = roundRupees(all - groceries - total);
+          const white = TextStyle(color: Colors.white, fontSize: 13);
+          return HeroCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l('spentSoFar').toUpperCase(),
                     style: TextStyle(
                         color: AppColors.gold,
                         fontSize: 12,
                         letterSpacing: 1.2,
                         fontWeight: FontWeight.w700)),
-              ),
-              Text(rupees(total),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontFamily: amountFont,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700)),
-            ],
-          ),
-        ),
+                Text(rupees(all),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: amountFont,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 14, runSpacing: 4, children: [
+                  Text('👥 ${l('splitHelpers')} ${rupees(helpers)}', style: white),
+                  Text('🛒 ${l('splitGroceries')} ${rupees(groceries)}', style: white),
+                  Text('🧾 ${l('splitOther')} ${rupees(total)}', style: white),
+                ]),
+              ],
+            ),
+          );
+        }),
         const SizedBox(height: 12),
         if (list.isEmpty)
           Padding(
@@ -1165,6 +1618,7 @@ class _ExpensesListState extends State<ExpensesList> {
                                           [
                                             if (e.note.isNotEmpty) e.note,
                                             e.method == 'upi' ? 'UPI' : l('expCash'),
+                                            if (e.billId != null) l('billMark'),
                                             if (e.repeatId != null) '🔁',
                                           ].join(' · '),
                                           style: TextStyle(fontSize: 13, color: AppColors.muted)),
@@ -1185,6 +1639,103 @@ class _ExpensesListState extends State<ExpensesList> {
                 ),
               )),
       ],
+    );
+  }
+}
+
+/// Two tiles: Credit cards (what to pay) and EMIs and loans (a month).
+class CardsLoansTiles extends StatelessWidget {
+  const CardsLoansTiles({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final cards = s.cards;
+    final toPay = cards.fold(0.0, (a, b) => a + s.cardNow(b).left);
+    final running = [...s.loans, ...s.cardEmis].where((b) => !s.loanDone(b)).toList();
+    final monthly = running.fold(0.0, (a, b) => a + b.amount);
+    Widget tile(String emoji, String title, String sub, Widget page) => Expanded(
+          child: Material(
+            color: AppColors.card,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18), side: BorderSide(color: AppColors.border)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(emoji, style: const TextStyle(fontSize: 24)),
+                  const SizedBox(height: 4),
+                  Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Text(sub, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        tile(
+            '💳',
+            l('cardsTitle'),
+            cards.isEmpty
+                ? l('cardsTileNone')
+                : _fill(l('cardsTile'), {'n': '${cards.length}', 'x': rupees(toPay)}),
+            const CardsScreen()),
+        const SizedBox(width: 10),
+        tile(
+            '🏦',
+            l('loansTitle'),
+            running.isEmpty
+                ? l('loansTileNone')
+                : _fill(l('loansTile'), {'n': '${running.length}', 'x': rupees(monthly)}),
+            const LoansScreen()),
+      ]),
+    );
+  }
+}
+
+/// "Bills remind you… Paying a bill writes the expense for you."
+class BillRule extends StatelessWidget {
+  const BillRule({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(tr(s.lang, 'billRule'),
+          style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.ink)),
+    );
+  }
+}
+
+/// "Writes itself" / "Reminds me".
+class BillTag extends StatelessWidget {
+  const BillTag({super.key, required this.auto});
+  final bool auto;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: auto ? AppColors.successSoft : AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(tr(s.lang, auto ? 'tagAuto' : 'tagRemind'),
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: auto ? AppColors.success : AppColors.primary)),
     );
   }
 }

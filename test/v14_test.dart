@@ -103,23 +103,37 @@ void main() {
           DateTime(2026, 11, 30)).length, 12);
     });
 
-    test('written on the 1st of each new month; stopping keeps what was written', () async {
+    test('old "same every month" becomes a bill that writes itself (once)', () async {
       var t = DateTime(2026, 11, 5);
       final s = await fresh(t);
       s.now = () => t;
       final e = Expense(date: '2026-11-05', category: 'travel', amount: 1500, note: 'School van');
       await s.saveExpense(e);
-      await s.startRepeat(e);
-      expect(s.expenses.length, 1);
+      await s.startRepeat(e); // as an older version made it
       t = DateTime(2027, 1, 3);
       await s.reloadFromDb();
+      await s.reloadFromDb();
+      expect(s.repeats, isEmpty);
+      final b = s.bills.single;
+      expect(b.writesItself, isTrue);
+      expect(b.title('en'), 'School van');
       final van = s.expenses.where((x) => x.note == 'School van').map((x) => x.date).toList()..sort();
       expect(van, ['2026-11-05', '2026-12-01', '2027-01-01']);
-      expect(s.expenses.every((x) => x.repeatId != null), isTrue);
-      await s.stopRepeat(s.repeats.single.id!);
-      t = DateTime(2027, 2, 2);
+      expect(s.nudges.first.text, contains('School van'));
+      await s.dismissNudge(s.nudges.first.id);
+      expect(s.nudges.where((n) => n.id.startsWith('moved')), isEmpty);
+    });
+
+    test('rent as a bill AND "same every month": kept the bill only, told once', () async {
+      final s = await fresh(DateTime(2026, 11, 5));
+      await s.saveBill(RecurringBill(category: 'rent', amount: 15000, dueDay: 1, since: '2026-10-01'));
+      final e = Expense(date: '2026-11-01', category: 'rent', amount: 15000);
+      await s.saveExpense(e);
+      await s.startRepeat(e);
       await s.reloadFromDb();
-      expect(s.expenses.length, 3);
+      expect(s.bills, hasLength(1));
+      expect(s.repeats, isEmpty);
+      expect(s.nudges.first.text, contains('counted twice'));
     });
   });
 

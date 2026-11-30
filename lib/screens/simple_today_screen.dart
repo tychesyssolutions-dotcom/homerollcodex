@@ -162,6 +162,7 @@ String _summary(AppState s) {
   ];
   for (final v in s.activeVendors) {
     if (v.kind != VendorKind.delivery && v.kind != VendorKind.staff) continue;
+    if (!s.hasStarted(v)) continue;
     final st = todayStatus(v, s.entryFor(v, today), today);
     parts.add(
         '${v.displayName(s.lang)} ${l(st == DayStatus.came ? 'came' : (v.kind == VendorKind.staff ? 'absent' : 'skip'))}');
@@ -182,7 +183,10 @@ class _SimpleCard extends StatelessWidget {
     final owed = s.outstandingFor(v);
     final noPrice = priceOn(v, today) == 0 && v.rateChanges.isEmpty;
 
-    final sub = noPrice
+    final waiting = !s.hasStarted(v);
+    final sub = waiting
+        ? l('startsOn').replaceAll('{d}', shortDate(s.lang, DateTime.parse(v.startDate)))
+        : noPrice
         ? l('noRateYet')
         : owed > 0
             ? l('payLeft').replaceAll('{x}', rupees(owed))
@@ -203,7 +207,7 @@ class _SimpleCard extends StatelessWidget {
     }
     // Two clear buttons: came / didn't come. The chosen one is filled.
     Widget? twoButtons;
-    if (!noPrice && (v.kind == VendorKind.delivery || v.kind == VendorKind.staff)) {
+    if (!waiting && !noPrice && (v.kind == VendorKind.delivery || v.kind == VendorKind.staff)) {
       final entry = s.entryFor(v, today);
       final st = todayStatus(v, entry, today);
       final off = st == DayStatus.holiday && entry == null;

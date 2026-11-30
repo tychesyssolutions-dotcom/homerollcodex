@@ -754,10 +754,13 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
 
   Future<void> _delete(AppState s) async {
     String l(String k) => tr(s.lang, k);
+    final owed = s.outstandingFor(widget.vendor!);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        content: Text(l('deleteConfirm')),
+        content: Text(owed > 0.5
+            ? '${l('deleteConfirm')}\n\n${l('deleteOwed').replaceAll('{x}', rupees(owed))}'
+            : l('deleteConfirm')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
           FilledButton(

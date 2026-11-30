@@ -87,6 +87,21 @@ void main() {
     await finish(t);
   });
 
+  testWidgets('a cook starting next week: "Starts on", nothing to mark yet (Full and Simple)',
+      (t) async {
+    for (final simple in [false, true]) {
+      await start(
+          t,
+          (s) => s.addVendor(const Vendor(name: 'Cook', presetKey: 'cook', kind: VendorKind.staff,
+              salary: 6000, startDate: '2026-12-05')),
+          simple: simple);
+      expect(find.text('Starts on 5 Dec'), findsOneWidget, reason: 'simple: $simple');
+      expect(find.text('Absent'), findsNothing);
+      expect(find.text('Came'), findsNothing);
+      await finish(t);
+    }
+  });
+
   testWidgets('a to-do: Done takes it away, Undo brings it back', (t) async {
     final s = await start(t, (s) => s.saveTodo(Todo(title: 'Book gas', date: '2026-11-30')));
     expect(find.text('Book gas'), findsOneWidget);

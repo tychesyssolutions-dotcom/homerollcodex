@@ -215,6 +215,7 @@ List<DayView> buildDays({
   required DateTime upTo,
 }) {
   final period = periodFor(vendor, year, month);
+  vendor = vendor.termsFor(period.start); // as they were for this bill
   final start = _parse(vendor.startDate);
   final cutoff = DateTime(upTo.year, upTo.month, upTo.day);
   final byDate = <String, DayEntry>{};
@@ -285,6 +286,7 @@ MonthBill computeBill({
   double money(double v) =>
       wholeRupees ? v.roundToDouble() : roundRupees(v);
   final period = periodFor(vendor, year, month);
+  vendor = vendor.termsFor(period.start); // as they were for this bill
   final monthKey = period.key;
   double advances = 0, settled = 0;
   final extras = <({String note, double amount})>[];
@@ -521,6 +523,7 @@ Map<DateTime, DayItem> periodDayItems({
   required DateTime upTo,
 }) {
   final period = periodFor(vendor, year, month);
+  vendor = vendor.termsFor(period.start); // as they were for this bill
   final out = <DateTime, DayItem>{};
   List<DayView> days() => buildDays(
       vendor: vendor, year: year, month: month, entries: entries, upTo: upTo);

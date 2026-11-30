@@ -93,6 +93,26 @@ class Vendor {
   /// from the start date until the first change.
   final List<RateChange> rateChanges;
 
+  /// Usual quantity, paid leaves and working days as they were for earlier
+  /// bills (oldest first), so changing them never changes a past bill.
+  final List<VendorTerms> oldTerms;
+
+  /// This helper as the bill period starting on [periodStart] saw them.
+  Vendor termsFor(DateTime periodStart) {
+    final k = ymd(periodStart);
+    for (final t in oldTerms) {
+      if (k.compareTo(t.until) <= 0) {
+        return copyWith(
+            defaultQty: t.defaultQty,
+            paidLeaves: t.paidLeaves,
+            weeklyOff: t.weeklyOff,
+            workDays: t.workDays,
+            oldTerms: const []);
+      }
+    }
+    return this;
+  }
+
   /// Last day the helper worked (yyyy-MM-dd), '' while they still come.
   /// Days after it are never counted, but the history and any money owed
   /// stay.
@@ -125,6 +145,7 @@ class Vendor {
     this.rateChanges = const [],
     this.endDate = '',
     this.active = true,
+    this.oldTerms = const [],
   }) : assert(billStartDay >= 1 && billStartDay <= 28);
 
   Vendor copyWith({
@@ -150,6 +171,7 @@ class Vendor {
     String? endDate,
     bool? active,
     String? startDate,
+    List<VendorTerms>? oldTerms,
   }) {
     return Vendor(
       startDate: startDate ?? this.startDate,
@@ -174,6 +196,7 @@ class Vendor {
       rateChanges: rateChanges ?? this.rateChanges,
       endDate: endDate ?? this.endDate,
       active: active ?? this.active,
+      oldTerms: oldTerms ?? this.oldTerms,
     );
   }
 
@@ -242,6 +265,7 @@ class Vendor {
         'end_date': endDate,
         'active': active ? 1 : 0,
         'start_date': startDate,
+        'old_terms': oldTerms.isEmpty ? '' : jsonEncode([for (final t in oldTerms) t.toJson()]),
       };
 
   factory Vendor.fromMap(Map<String, Object?> m) => Vendor(
@@ -266,7 +290,35 @@ class Vendor {
         endDate: (m['end_date'] as String?) ?? '',
         active: (m['active'] as int) == 1,
         startDate: m['start_date'] as String,
+        oldTerms: VendorTerms.listFrom(m['old_terms']),
       );
+}
+
+/// A helper's usual quantity, paid leaves and working days, as they were
+/// up to [until] (yyyy-MM-dd, inclusive).
+class VendorTerms {
+  const VendorTerms(this.until, this.defaultQty, this.paidLeaves, this.weeklyOff, this.workDays);
+  final String until;
+  final double defaultQty;
+  final int paidLeaves;
+  final int weeklyOff;
+  final int workDays;
+
+  Map<String, Object> toJson() =>
+      {'until': until, 'qty': defaultQty, 'leaves': paidLeaves, 'off': weeklyOff, 'days': workDays};
+
+  static List<VendorTerms> listFrom(Object? v) {
+    if (v is! String || v.isEmpty) return const [];
+    try {
+      return [
+        for (final m in jsonDecode(v) as List)
+          VendorTerms(m['until'] as String, (m['qty'] as num).toDouble(), m['leaves'] as int,
+              m['off'] as int, m['days'] as int),
+      ]..sort((a, b) => a.until.compareTo(b.until));
+    } catch (_) {
+      return const [];
+    }
+  }
 }
 
 Map<String, double> _numMap(Object? v) {

@@ -464,9 +464,9 @@ class _BackupCardState extends State<_BackupCard> {
   String _autoDate(String lang, File f) {
     final m = RegExp(r'(\d{4}-\d{2}-\d{2})').firstMatch(f.path);
     final d = m == null ? null : DateTime.tryParse(m.group(1)!);
-    return d == null
-        ? f.path.split('/').last
-        : '${d.day} ${monthNames[lang]![d.month - 1]} ${d.year}';
+    if (d == null) return f.path.split('/').last;
+    final date = '${d.day} ${monthNames[lang]![d.month - 1]} ${d.year}';
+    return f.path.contains('before_restore') ? '$date · ${tr(lang, 'beforeRestore')}' : date;
   }
 
   String _dateText(String lang, DateTime d) =>
@@ -522,7 +522,9 @@ class _BackupCardState extends State<_BackupCard> {
             .replaceAll('{d}', _dateText(s.lang, data.exportedAt))
             .replaceAll('{v}', '${data.vendors.length}')
             .replaceAll('{e}', '${data.entries.length}')
-            .replaceAll('{p}', '${data.payments.length}')),
+            .replaceAll('{p}', '${data.payments.length}')
+            .replaceAll('{x}',
+                '${(data.expenses?.length ?? 0) + (data.groceries?.length ?? 0)}')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
           FilledButton(

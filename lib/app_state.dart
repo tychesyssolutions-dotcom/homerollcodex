@@ -450,6 +450,9 @@ class AppState extends ChangeNotifier {
     await _syncReminder();
   }
 
+  /// False for a helper whose first day is still to come.
+  bool hasStarted(Vendor v) => !DateTime.parse(v.startDate).isAfter(now());
+
   /// Helpers who still come (not stopped, not past their last day).
   List<Vendor> get activeVendors =>
       vendors.where((v) => v.active && v.worksOn(now())).toList();
@@ -483,10 +486,36 @@ class AppState extends ChangeNotifier {
     return files;
   }
 
+  /// Anything worth backing up (not only helpers: some families only keep
+  /// expenses, bills or groceries).
+  bool get hasAnyData =>
+      vendors.isNotEmpty ||
+      expenses.isNotEmpty ||
+      bills.isNotEmpty ||
+      groceries.isNotEmpty ||
+      contacts.isNotEmpty ||
+      todos.isNotEmpty ||
+      appliances.isNotEmpty ||
+      documents.isNotEmpty;
+
+  /// Before a restore replaces everything: today's data kept among the
+  /// automatic backups, so a wrong file can be undone. Never throws.
+  Future<void> _saveBeforeRestore() async {
+    try {
+      if (!hasAnyData) return;
+      final t = now();
+      final dir = await _autoDir();
+      await File('${dir.path}/ghar_hisab_auto_${ymd(t)}_before_restore.json')
+          .writeAsString(await _backupText(t), flush: true);
+    } catch (e) {
+      debugPrint('copy before restore failed: $e');
+    }
+  }
+
   /// Makes this week's backup if one is due. Never throws.
   Future<void> autoBackupIfDue() async {
     try {
-      if (!onboarded || vendors.isEmpty) return;
+      if (!onboarded || !hasAnyData) return;
       final last = DateTime.tryParse(_prefs.getString('lastAutoBackup') ?? '');
       final t = now();
       if (!autoBackupDue(last, t)) return;
@@ -526,12 +555,14 @@ class AppState extends ChangeNotifier {
   /// Replaces all data with [data]. The database write is one transaction:
   /// if it throws, nothing changed and the caller shows an error.
   Future<void> restore(BackupData data) async {
+    await _saveBeforeRestore();
     await restoreBackup(_db, data);
     for (final e in data.prefs.entries) {
       final v = e.value;
       if (v is String) await _prefs.setString(e.key, v);
       if (v is bool) await _prefs.setBool(e.key, v);
       if (v is int) await _prefs.setInt(e.key, v);
+      if (v is double) await _prefs.setDouble(e.key, v);
     }
     largeText = _prefs.getBool('largeText') ?? largeText;
     wholeRupees = _prefs.getBool('wholeRupees') ?? wholeRupees;
@@ -1469,8 +1500,10 @@ class AppState extends ChangeNotifier {
         vendor: back,
         from: gapStart,
         to: gapEnd,
-        status: DayStatus.skipped,
-        today: now(),
+        // Staff away: not paid, and their paid leaves stay for real absences.
+        status: v.kind == VendorKind.staff ? DayStatus.unpaidLeave : DayStatus.skipped,
+        // Coming back on a later date: the days until then are away too.
+        today: gapEnd,
       ));
       // Refresh the cached months those days are in.
       for (final m in {for (final x in undo.slots) x.date.substring(0, 7)}) {
@@ -1488,6 +1521,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> updateVendor(Vendor v) async {
     final before = vendors.where((x) => x.id == v.id);
+    if (before.isNotEmpty) v = _keepOldTerms(before.first, v);
     await _db.updateVendor(v);
     // A new pay type: the old price history (e.g. milk rates) no longer
     // applies and must not be read as a salary.
@@ -1496,6 +1530,29 @@ class AppState extends ChangeNotifier {
     }
     await _reloadVendors();
     notifyListeners();
+  }
+
+  /// A new usual quantity, paid leaves or working days count from the bill
+  /// running now; bills before it keep what they were made with.
+  Vendor _keepOldTerms(Vendor old, Vendor v) {
+    if (old.kind != v.kind) return v.copyWith(oldTerms: const []);
+    final same = old.defaultQty == v.defaultQty &&
+        old.paidLeaves == v.paidLeaves &&
+        old.weeklyOff == v.weeklyOff &&
+        old.workDays == v.workDays;
+    if (same) return v;
+    final pm = currentPeriodMonth(old);
+    final start = periodFor(old, pm.year, pm.month).start;
+    final until = ymd(DateTime(start.year, start.month, start.day - 1));
+    // No earlier bill, or this bill's old terms already kept by an earlier edit.
+    if (old.startDate.compareTo(ymd(start)) >= 0 ||
+        old.oldTerms.any((t) => t.until.compareTo(until) >= 0)) {
+      return v;
+    }
+    return v.copyWith(oldTerms: [
+      ...old.oldTerms,
+      VendorTerms(until, old.defaultQty, old.paidLeaves, old.weeklyOff, old.workDays),
+    ]);
   }
 
   /// Changes [v]'s price (rate, salary or fixed amount) from [from]. Days

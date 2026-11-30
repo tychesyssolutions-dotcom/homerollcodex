@@ -414,6 +414,12 @@ class _VendorCard extends StatelessWidget {
         break;
     }
 
+    // Not started yet: nothing to mark or pay until their first day.
+    final waiting = !s.hasStarted(vendor);
+    if (waiting) {
+      subtitle = l('startsOn').replaceAll('{d}', shortDate(s.lang, DateTime.parse(vendor.startDate)));
+    }
+
     final compact = vendor.kind == VendorKind.delivery || vendor.kind == VendorKind.fixed;
 
     final header = Row(
@@ -455,7 +461,9 @@ class _VendorCard extends StatelessWidget {
           ),
         ),
         // Today's price, shown first (point 8).
-        if (!_needsRate && (vendor.kind == VendorKind.delivery || vendor.kind == VendorKind.staff))
+        if (!waiting &&
+            !_needsRate &&
+            (vendor.kind == VendorKind.delivery || vendor.kind == VendorKind.staff))
           Padding(
             padding: const EdgeInsets.only(left: 8),
             child: Column(
@@ -510,7 +518,7 @@ class _VendorCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 NotNeededButton(vendor: vendor),
-              ] else if (vendor.kind != VendorKind.fixed) ...[
+              ] else if (vendor.kind != VendorKind.fixed && !waiting) ...[
                 SizedBox(height: compact ? 10 : 12),
                 _actions(context, s, today),
               ],

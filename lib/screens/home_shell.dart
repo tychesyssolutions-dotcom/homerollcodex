@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'attention_cards.dart' show showMovedSheet;
 import 'checkin_screen.dart' show CheckInScreen;
 
 import '../app_state.dart';
@@ -37,6 +38,11 @@ class _HomeShellState extends State<HomeShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _goCheckIn());
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _state.greetOncePerDay());
+    // Once: "Your monthly payments are now bills" (after the move-over).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final id = _state.movedNoteId;
+      if (mounted && id.isNotEmpty && !_state.isDismissed(id)) showMovedSheet(context, _state);
+    });
   }
 
   void _goCheckIn() {

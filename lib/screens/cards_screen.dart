@@ -32,17 +32,28 @@ const cardBanks = <String, Color>{
   'AU': Color(0xFFD9822B),
 };
 
-Color bankColor(String bank) => cardBanks[bank] ?? const Color(0xFF6B4A2B);
+/// [shade]: a second (third…) card of the same bank is lighter, so two
+/// HDFC cards don't look the same.
+Color bankColor(String bank, [int shade = 0]) => Color.lerp(
+    cardBanks[bank] ?? const Color(0xFF6B4A2B), Colors.white, (shade % 3) * 0.3)!;
+
+/// Which of the user's cards from this bank [b] is (0 = the first).
+int cardShade(AppState s, RecurringBill b) {
+  final same = s.cards.where((c) => c.bank == b.bank).toList();
+  final i = same.indexWhere((c) => c.id == b.id);
+  return i < 0 ? 0 : i;
+}
 
 /// A small card in the bank's colour.
 class CardChip extends StatelessWidget {
-  const CardChip(this.bank, {super.key, this.size = 40});
+  const CardChip(this.bank, {super.key, this.size = 40, this.shade = 0});
   final String bank;
   final double size;
+  final int shade;
 
   @override
   Widget build(BuildContext context) {
-    final c = bankColor(bank);
+    final c = bankColor(bank, shade);
     return Container(
       width: size,
       height: size * 0.68,
@@ -79,6 +90,96 @@ String cardLine(AppState s, RecurringBill b, CardNow c) {
       ].join(' · ');
     case CardState.paid:
       return l('cardNothingDue');
+  }
+}
+
+// ─────────────────────────────── Simple: a card due ───────────────────────────────
+
+/// Simple version: a card whose bill is out or due soon, big and alone:
+/// "HDFC కార్డు ••1234 · రేపటి లోపు కట్టాలి ₹18,450" with two big buttons.
+class SimpleCardsDue extends StatelessWidget {
+  const SimpleCardsDue({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final show = [
+      for (final b in s.cards)
+        if (s.cardNow(b) case final c
+            when c.state == CardState.noteAmount || (c.state == CardState.due && c.daysLeft <= 3))
+          (b, c),
+    ];
+    if (show.isEmpty) return const SizedBox.shrink();
+    return Column(children: [
+      for (final (b, c) in show)
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: c.daysLeft <= 1 ? AppColors.warn : AppColors.primary, width: 2),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              CardChip(b.bank, size: 44, shade: cardShade(s, b)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${b.bank} ${l('cardShort')} ${b.refText}',
+                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                  Text(cardLine(s, b, c).split(' · ').first,
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: c.daysLeft <= 1 ? AppColors.warn : AppColors.muted)),
+                ]),
+              ),
+            ]),
+            if (c.state == CardState.due) ...[
+              const SizedBox(height: 8),
+              Text(rupees(c.left),
+                  style: const TextStyle(fontFamily: amountFont, fontSize: 32, fontWeight: FontWeight.w800)),
+              if (b.minDue > 0 && c.paid == 0)
+                Text(_f(l('cardNoInterest'), {'m': rupees(b.minDue)}),
+                    style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              const SizedBox(height: 10),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(60),
+                    backgroundColor: AppColors.success,
+                    foregroundColor: Colors.white),
+                onPressed: () async {
+                  final e = await s.payCard(b, c.left);
+                  if (context.mounted) {
+                    showSaved(context, s.lang,
+                        text: _f(l('cardPaidSaved'), {'x': rupees(c.left), 'name': b.cardTitle}),
+                        onUndo: () => s.undoPayBill(b, e));
+                  }
+                },
+                child: Text(l('cardPaidAllBig'), style: const TextStyle(fontSize: 18)),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                onPressed: () => payCardFlow(context, b),
+                child: Text(l('cardPaidSomeBig'), style: const TextStyle(fontSize: 17)),
+              ),
+            ] else ...[
+              const SizedBox(height: 10),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white),
+                onPressed: () => noteStatementFlow(context, b),
+                child: Text(l('cardNoteBig'), style: const TextStyle(fontSize: 17)),
+              ),
+            ],
+          ]),
+        ),
+    ]);
   }
 }
 
@@ -209,7 +310,7 @@ class _CardRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
-          CardChip(b.bank),
+          CardChip(b.bank, shade: cardShade(s, b)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -332,12 +433,12 @@ class _AddCardScreenState extends State<AddCardScreen> {
             },
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: TextStyle(fontSize: 13, color: AppColors.muted)),
-              Text(_f(l('cardDayOf'), {'d': '$d'}),
+              Text(_f(l('cardDayOf'), {'d': dayNth(s.lang, d)}),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ]),
           ),
         );
-    final color = bankColor(_bankName);
+    final color = widget.edit == null ? bankColor(_bankName) : bankColor(_bankName, cardShade(s, widget.edit!));
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.edit == null ? l('addCard') : l('editCard')),
@@ -486,6 +587,18 @@ class _StatementSheetState extends State<_StatementSheet> {
   final _total = TextEditingController();
   final _min = TextEditingController();
   String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    // An old "too big" goes away as soon as the amount is changed.
+    void clear() {
+      if (_problem != null) setState(() => _problem = null);
+    }
+
+    _total.addListener(clear);
+    _min.addListener(clear);
+  }
 
   @override
   void dispose() {
@@ -805,7 +918,7 @@ class _LoanList extends StatelessWidget {
             final end = s.loanEnds(b);
             final card = b.isCardEmi ? s.cards.where((c) => c.id == b.parentId).firstOrNull : null;
             final sub = [
-              if (b.isLoan) _f(l(b.writesItself ? 'autoOnDay' : 'expOnDay'), {'d': '${b.dueDay}'}),
+              if (b.isLoan) _f(l(b.writesItself ? 'autoOnDay' : 'expOnDay'), {'d': dayNth(s.lang, b.dueDay)}),
               if (b.emiTotal > 0)
                 done
                     ? _f(l('loanDoneTxt'), {'n': '${b.emiTotal}'})
@@ -824,7 +937,7 @@ class _LoanList extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(children: [
                   card != null
-                      ? CardChip(card.bank)
+                      ? CardChip(card.bank, shade: cardShade(s, card))
                       : Container(
                           width: 40,
                           height: 40,
@@ -1074,7 +1187,7 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
                 final d = await pickBillDay(context, s.lang, _day, maxDay: 31, titleKey: 'loanDay');
                 if (d != null) setState(() => _day = d);
               },
-              child: Text('${l('loanDay')}: ${_f(l('cardDayOf'), {'d': '$_day'})}',
+              child: Text('${l('loanDay')}: ${_f(l('cardDayOf'), {'d': dayNth(s.lang, _day)})}',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(height: 14),

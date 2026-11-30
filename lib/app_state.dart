@@ -379,19 +379,24 @@ class AppState extends ChangeNotifier {
                 l('alertCardOut').replaceAll('{name}', b.cardTitle), l('alertCardOutBody')));
           }
         }
-        final at = billAlertTime(c.due, t);
-        if (at == null) continue;
-        final tomorrow = at.day != c.due.day;
-        out.add(Alert(
-          cardAlertId(b.id!, 1),
-          at,
-          l(tomorrow ? 'alertCardTomorrow' : 'alertCardToday').replaceAll('{name}', b.cardTitle),
-          c.state == CardState.due
-              ? l('alertCardBody')
-                  .replaceAll('{x}', rupees(c.left))
-                  .replaceAll('{m}', rupees(b.minDue))
-              : l('alertCardOutBody'),
-        ));
+        // 3 days before, the day before and on the day, all at 9: each is
+        // set now, so they come even if the app isn't opened in between.
+        for (final (k, days, key) in [
+          (2, 3, 'alertCardIn3'),
+          (1, 1, 'alertCardTomorrow'),
+          (3, 0, 'alertCardToday'),
+        ]) {
+          final at = DateTime(c.due.year, c.due.month, c.due.day - days, 9);
+          if (!at.isAfter(t)) continue;
+          out.add(Alert(
+            cardAlertId(b.id!, k),
+            at,
+            l(key).replaceAll('{name}', b.cardTitle),
+            c.state == CardState.due
+                ? l('alertCardBody').replaceAll('{x}', rupees(c.left)).replaceAll('{m}', rupees(b.minDue))
+                : l('alertCardOutBody'),
+          ));
+        }
       }
     }
     if (payAlerts) {
@@ -751,7 +756,7 @@ class AppState extends ChangeNotifier {
               tr(lang, 'nameBillsNudge')
                   .replaceAll('{n}', '${e.value.length}')
                   .replaceAll('{c}', expenseCat(e.key).name(lang)),
-              NudgeAction.openBills),
+              NudgeAction.nameBills),
     ];
   }
 
@@ -907,8 +912,9 @@ class AppState extends ChangeNotifier {
 
   // ---- Credit cards, loans, card EMIs ----
 
-  /// Card reminders: 35000 + 2 × id (+1 for "pay by").
-  static int cardAlertId(int id, int k) => 35000 + (id % 2000) * 2 + k;
+  /// Card reminders: 35000 + 4 × id (+0 bill out, +1 day before, +2 three
+  /// days before, +3 on the day).
+  static int cardAlertId(int id, int k) => 35000 + (id % 1000) * 4 + k;
 
   List<RecurringBill> get cards => bills.where((b) => b.isCard).toList();
   List<RecurringBill> get loans => bills.where((b) => b.isLoan).toList();
@@ -1644,6 +1650,12 @@ class AppState extends ChangeNotifier {
       ...moved,
     ];
     await _prefs.setString('movedRepeats', jsonEncode(all)); // a new note id: shown again
+  }
+
+  /// Id of the note (and sheet) about the moved expenses, '' when none.
+  String get movedNoteId {
+    final n = movedRepeats.length;
+    return n == 0 ? '' : 'moved-repeats-$n';
   }
 
   /// The one-time note about moved "same every month" expenses.

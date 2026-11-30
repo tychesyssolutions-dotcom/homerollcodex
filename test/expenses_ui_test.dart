@@ -73,9 +73,9 @@ void main() {
 
     await t.tap(find.text('Payments'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Expenses'));
+    await t.tap(find.text('Bills and expenses'));
     await t.pumpAndSettle();
-    expect(find.text('₹1,740'), findsOneWidget);
+    expect(find.textContaining('₹1,740'), findsWidgets);
   });
 
   testWidgets('Simple Today: big write-an-expense button and Paid it', (t) async {

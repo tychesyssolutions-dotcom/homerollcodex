@@ -177,7 +177,7 @@ void main() {
     await tap(t, find.text('Save'));
     expect(s.expenses.single.amount, 500);
     await tap(t, find.text('Payments'));
-    await tap(t, find.text('Expenses'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Petrol'));
     await t.enterText(find.byType(TextFormField).first, '600');
     await tap(t, find.text('Save'));
@@ -269,7 +269,7 @@ void main() {
   testWidgets('a monthly bill from Payments: add it, Paid there → it moves to next month', (t) async {
     final s = await start(t, (_) async {});
     await tap(t, find.text('Payments'));
-    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('🏢 Society maintenance'));
     await t.enterText(find.byType(TextField).at(2), '3500');
@@ -305,7 +305,7 @@ void main() {
   testWidgets('rent that writes itself: no Paid to tap, written once on the 1st', (t) async {
     final s = await start(t, (_) async {});
     await tap(t, find.text('Payments'));
-    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('🏠 Rent'));
     await t.enterText(find.byType(TextField).at(2), '15000');
@@ -348,7 +348,7 @@ void main() {
     final s = await start(t, (s) => s.saveBill(
         RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
     await tap(t, find.text('Payments'));
-    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('⚡ Electricity'));
     expect(find.text('You already have Electricity. Which one is this?'), findsOneWidget);
@@ -388,7 +388,7 @@ void main() {
   testWidgets('credit card: add it, bill comes, note it, pay minimum then the rest', (t) async {
     final s = await start(t, (_) async {});
     await tap(t, find.text('Payments'));
-    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Credit cards'));
     await tap(t, find.text('Add a credit card'));
     await tap(t, find.text('HDFC'));
@@ -439,7 +439,7 @@ void main() {
   testWidgets('a car loan on auto-debit: shows how many are paid, writes itself', (t) async {
     final s = await start(t, (_) async {});
     await tap(t, find.text('Payments'));
-    await tap(t, find.text('Monthly bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('EMIs and loans'));
     await tap(t, find.text('Add an EMI or loan'));
     await tap(t, find.text('🚗 Car loan'));
@@ -458,6 +458,75 @@ void main() {
     await t.pump();
     expect(s.expenses.single.date, '2026-12-05');
     expect(s.emisPaid(s.loans.single), 19);
+    await finish(t);
+  });
+
+  testWidgets('old "same every month": a sheet says what moved, once', (t) async {
+    final s = await start(t, (s) async {
+      final e = Expense(date: '2026-11-01', category: 'rent', amount: 15000);
+      await s.saveExpense(e);
+      await s.startRepeat(e);
+      await s.reloadFromDb();
+    });
+    await t.pumpAndSettle();
+    expect(find.text('Your monthly payments are now bills'), findsOneWidget);
+    await tap(t, find.text('OK, got it'));
+    expect(find.text('Your monthly payments are now bills'), findsNothing);
+    expect(s.nudges.where((n) => n.id.startsWith('moved')), isEmpty);
+    expect(s.bills.single.writesItself, isTrue);
+    await finish(t);
+  });
+
+  testWidgets('two unnamed electricity bills: one sheet names both', (t) async {
+    final s = await start(t, (s) async {
+      for (final d in [20, 25]) {
+        await s.saveBill(RecurringBill(category: 'electricity', amount: 900, dueDay: d, since: '2026-11-30'));
+      }
+    });
+    expect(find.textContaining('You have 2 Electricity bills'), findsOneWidget);
+    await tap(t, find.text('Open'));
+    await tap(t, find.text('Home').first);
+    await tap(t, find.text('Shop').last);
+    await tap(t, find.text('Done'));
+    expect(s.bills.map((b) => b.name), unorderedEquals(['Home', 'Shop']));
+    expect(find.textContaining('You have 2 Electricity bills'), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('Simple: a card due tomorrow is a big card; Paid it all pays it', (t) async {
+    final s = await start(t, (s) async {
+      await s.saveBill(RecurringBill(category: 'card', bank: 'HDFC', ref: '1234', stmtDay: 3,
+          dueDay: 1, since: '2026-11-01'));
+      await s.setStatement(s.cards.single, 18450, 920);
+    }, simple: true);
+    expect(find.text('HDFC Card ••1234'), findsOneWidget);
+    expect(find.text('₹18,450'), findsOneWidget);
+    await tap(t, find.text('Paid it all'));
+    expect(s.cardNow(s.cards.single).state, CardState.waiting);
+    expect(find.text('HDFC Card ••1234'), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('add expense, Credit card bill: each card says what is true (left / waiting)',
+      (t) async {
+    final s = await start(t, (s) async {
+      await s.saveBill(RecurringBill(category: 'card', bank: 'HDFC', name: 'Millennia', ref: '1234',
+          stmtDay: 13, dueDay: 1, since: '2026-11-01'));
+      await s.setStatement(s.cards.single, 18450, 920);
+      await s.payCard(s.cards.single, 920);
+      await s.saveBill(RecurringBill(category: 'card', bank: 'SBI Card', ref: '9012', stmtDay: 3,
+          dueDay: 21, since: '2026-11-30'));
+    });
+    await tap(t, find.text('＋ Add'));
+    await tap(t, find.text('Expense'));
+    await t.enterText(find.byType(TextFormField).first, '17530');
+    await tap(t, find.text('Credit card bill'));
+    expect(find.text('HDFC Millennia ••1234'), findsOneWidget); // not "••1234 · ••1234"
+    expect(find.text('Due tomorrow · ₹17,530'), findsOneWidget); // what's left, not ₹18,450
+    expect(find.text('Bill comes on 3 Dec'), findsOneWidget); // never paid: not "✓ paid"
+    expect(find.textContaining('paid 30'), findsNothing);
+    await tap(t, find.text('This one').first);
+    expect(s.cardNow(s.cards.first).state, CardState.waiting); // paid off
     await finish(t);
   });
 

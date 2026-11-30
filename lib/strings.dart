@@ -242,8 +242,8 @@ const Map<String, Map<String, String>> _t = {
   'billMark': {'en': "🧾 bill", 'te': "🧾 బిల్లు", 'hi': "🧾 बिल"},
   'expHasBills': {'en': "Is this one of your bills?", 'te': "ఇది మీ బిల్లుల్లో ఒకటా?", 'hi': "क्या यह आपके बिलों में से एक है?"},
   'expThisOne': {'en': "This one", 'te': "ఇదే", 'hi': "यही"},
-  'expBillDue': {'en': "due {d}", 'te': "{d}న కట్టాలి", 'hi': "{d} को भरना है"},
-  'expBillPaidOn': {'en': "✓ paid {d}", 'te': "✓ {d}న కట్టారు", 'hi': "✓ {d} को भरा"},
+  'expBillDue': {'en': "due {d}", 'te': "{d} నాడు కట్టాలి", 'hi': "{d} को भरना है"},
+  'expBillPaidOn': {'en': "✓ paid {d}", 'te': "✓ {d} నాడు కట్టారు", 'hi': "✓ {d} को भरा"},
   'expBillAutoNote': {'en': "written for you on the {d}", 'te': "{d}వ తేదీన మేమే రాస్తాం", 'hi': "{d} तारीख़ को अपने आप लिखा जाता है"},
   'expOrSeparate': {'en': "Or save it as a separate expense below.", 'te': "లేదా కింద విడిగా ఖర్చుగా రాయండి.", 'hi': "या नीचे अलग खर्चे की तरह लिखें।"},
   'expPaidAgainQ': {'en': "{x} is already paid. Paid it again?", 'te': "{x} ఇప్పటికే కట్టారు. మళ్ళీ కట్టారా?", 'hi': "{x} पहले ही भर दिया है। फिर से भरा?"},
@@ -303,14 +303,14 @@ const Map<String, Map<String, String>> _t = {
   'cardCountsWhy': {'en': "This stops the same money being counted twice.", 'te': "ఒకే డబ్బు రెండు సార్లు లెక్కపడకుండా.", 'hi': "ताकि एक ही पैसा दो बार न गिना जाए।"},
   'cardsToPay': {'en': "To pay this month", 'te': "ఈ నెల కట్టాల్సింది", 'hi': "इस महीने भरना है"},
   'cardsNext': {'en': "Next: {name} · {when}", 'te': "తర్వాత: {name} · {when}", 'hi': "अगला: {name} · {when}"},
-  'cardWaiting': {'en': "Bill comes on {d}", 'te': "{d}న బిల్లు వస్తుంది", 'hi': "{d} को बिल आएगा"},
+  'cardWaiting': {'en': "Bill comes on {d}", 'te': "{d} నాడు బిల్లు వస్తుంది", 'hi': "{d} को बिल आएगा"},
   'cardNoteRow': {'en': "Bill is out: note the amount", 'te': "బిల్లు వచ్చింది: మొత్తం రాయండి", 'hi': "बिल आ गया: रकम लिखें"},
   'cardNoteBtn': {'en': "Note", 'te': "రాయండి", 'hi': "लिखें"},
   'cardPayByD': {'en': "Pay by {d}", 'te': "{d} లోపు కట్టాలి", 'hi': "{d} तक भरें"},
   'cardMinX': {'en': "min {x}", 'te': "కనీసం {x}", 'hi': "कम से कम {x}"},
-  'cardPaidFull': {'en': "✓ Paid in full {d}", 'te': "✓ {d}న మొత్తం కట్టారు", 'hi': "✓ {d} को पूरा भरा"},
+  'cardPaidFull': {'en': "✓ Paid in full {d}", 'te': "✓ {d} నాడు మొత్తం కట్టారు", 'hi': "✓ {d} को पूरा भरा"},
   'cardNothingDue': {'en': "✓ Nothing to pay", 'te': "✓ కట్టాల్సింది లేదు", 'hi': "✓ कुछ नहीं भरना"},
-  'cardOutTitle': {'en': "📄 Your bill came on {d}", 'te': "📄 {d}న మీ బిల్లు వచ్చింది", 'hi': "📄 {d} को आपका बिल आया"},
+  'cardOutTitle': {'en': "📄 Your bill came on {d}", 'te': "📄 {d} నాడు మీ బిల్లు వచ్చింది", 'hi': "📄 {d} को आपका बिल आया"},
   'cardOutSub': {'en': "Look at the bank SMS, email or app, and type the two amounts.", 'te': "బ్యాంకు SMS, ఈమెయిల్ లేదా యాప్ చూసి రెండు మొత్తాలు రాయండి.", 'hi': "बैंक का SMS, ईमेल या ऐप देखकर दोनों रकम लिखें।"},
   'stmtTotal': {'en': "Total amount due", 'te': "మొత్తం కట్టాల్సింది", 'hi': "कुल भरना है"},
   'stmtMin': {'en': "Minimum amount due", 'te': "కనీసం కట్టాల్సింది", 'hi': "कम से कम भरना है"},
@@ -374,12 +374,23 @@ const Map<String, Map<String, String>> _t = {
   'cardsNone': {'en': "No cards yet. Add one to be reminded when its bill comes and before the pay-by date.", 'te': "ఇంకా కార్డు లేదు. బిల్లు వచ్చినప్పుడు, కట్టే తేదీ ముందు గుర్తు చేస్తాం.", 'hi': "अभी कोई कार्ड नहीं। बिल आने पर और भरने की तारीख़ से पहले याद दिलाएँगे।"},
   'cardShort': {'en': "Card", 'te': "కార్డు", 'hi': "कार्ड"},
   'emiShort': {'en': "EMI", 'te': "EMI", 'hi': "EMI"},
+  'alertCardIn3': {'en': "💳 Pay in 3 days: {name}", 'te': "💳 ఇంకా 3 రోజుల్లో కట్టాలి: {name}", 'hi': "💳 3 दिन में भरना है: {name}"},
+  'movedTitle': {'en': "Your monthly payments are now bills", 'te': "నెల నెలా కట్టేవి ఇప్పుడు బిల్లులు", 'hi': "हर महीने के भुगतान अब बिल हैं"},
+  'movedSub': {'en': "Everything that repeats is in one place now. Nothing already written changed.", 'te': "మళ్ళీ మళ్ళీ వచ్చేవన్నీ ఇప్పుడు ఒకే చోట. ఇంతకు ముందు రాసినవి మారలేదు.", 'hi': "जो भी दोहराता है, अब एक ही जगह है। पहले लिखा हुआ नहीं बदला।"},
+  'movedWas': {'en': "Was a \"same every month\" expense", 'te': "ఇంతకు ముందు \"ప్రతి నెలా ఇదే\" ఖర్చు", 'hi': "पहले \"हर महीने यही\" खर्चा था"},
+  'okGotIt': {'en': "OK, got it", 'te': "సరే, అర్థమైంది", 'hi': "ठीक है, समझ गए"},
+  'billNamesSame': {'en': "Two bills can't have the same name.", 'te': "రెండు బిల్లులకు ఒకే పేరు ఉండకూడదు.", 'hi': "दो बिलों का एक ही नाम नहीं हो सकता।"},
+  'cardPaidAllBig': {'en': "Paid it all", 'te': "మొత్తం కట్టాను", 'hi': "पूरा भर दिया"},
+  'cardPaidSomeBig': {'en': "Paid only some", 'te': "కొంచెమే కట్టాను", 'hi': "थोड़ा ही भरा"},
+  'cardNoteBig': {'en': "Bill came: write the amount", 'te': "బిల్లు వచ్చింది: మొత్తం రాయండి", 'hi': "बिल आ गया: रकम लिखें"},
+  'cardNoInterest': {'en': "minimum {m} · paying all means no interest", 'te': "కనీసం {m} · మొత్తం కడితే వడ్డీ ఉండదు", 'hi': "कम से कम {m} · पूरा भरने पर ब्याज नहीं"},
+  'billNameReq': {'en': "Name (to tell them apart)", 'te': "పేరు (తేడా తెలియడానికి)", 'hi': "नाम (पहचानने के लिए)"},
   'beforeRestore': {'en': "before restore", 'te': "రీస్టోర్ ముందు", 'hi': "रीस्टोर से पहले"},
   'startsOn': {'en': "Starts on {d}", 'te': "{d} నుంచి వస్తారు", 'hi': "{d} से आएँगे"},
   'dupBillQ': {'en': "Already paid?", 'te': "ఇది ఇప్పటికే కట్టారా?", 'hi': "पहले ही भर दिया?"},
   'dupBillNote': {
     'en': "{x} was marked paid on {d} from your monthly bills. Add it again?",
-    'te': "{d}న నెలవారీ బిల్లుల్లో {x} కట్టినట్టు రాశారు. మళ్ళీ కలపాలా?",
+    'te': "{d} నాడు నెలవారీ బిల్లుల్లో {x} కట్టినట్టు రాశారు. మళ్ళీ కలపాలా?",
     'hi': "{d} को महीने के बिलों में {x} भरा हुआ लिखा है। फिर से जोड़ें?"
   },
   'dupAddAgain': {'en': "Add again", 'te': "మళ్ళీ కలపండి", 'hi': "फिर से जोड़ें"},
@@ -1089,4 +1100,12 @@ String presetKeyForName(String name) {
     }
   }
   return '';
+}
+
+/// Day of the month as people say it: "1st", "22nd" in English; Telugu and
+/// Hindi strings already say "తేదీ" / "तारीख़" after the number.
+String dayNth(String lang, int d) {
+  if (lang != 'en') return '$d';
+  if (d >= 11 && d <= 13) return '${d}th';
+  return switch (d % 10) { 1 => '${d}st', 2 => '${d}nd', 3 => '${d}rd', _ => '${d}th' };
 }

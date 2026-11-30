@@ -359,10 +359,13 @@ void main() {
     test('reminders: bill out on the bill date, then pay by', () async {
       final s = await withCard(DateTime(2026, 12, 1, 8));
       final a = s.alertsNow().where((x) => x.title.contains('Millennia')).toList();
-      expect(a.map((x) => x.when), contains(DateTime(2026, 12, 3, 9)));
+      expect(a.map((x) => x.when), contains(DateTime(2026, 12, 3, 9))); // bill out
+      expect(a.map((x) => x.when), contains(DateTime(2026, 12, 18, 9))); // 3 days before
+      expect(a.map((x) => x.when),
+          containsAll([DateTime(2026, 12, 20, 9), DateTime(2026, 12, 21, 9)])); // day before, on the day
       s.now = () => DateTime(2026, 12, 19, 8);
       await s.setStatement(s.cards.single, 18450, 920);
-      expect(s.alertsNow().where((x) => x.title.contains('Pay by')).single.body, contains('18,450'));
+      expect(s.alertsNow().where((x) => x.title.contains('Pay by')).first.body, contains('18,450'));
       expect(s.attentionCount, greaterThan(0));
     });
   });

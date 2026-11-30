@@ -648,20 +648,26 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text([b.title(s.lang), if (b.ref.isNotEmpty) b.refText].join(' · '),
+                  // A card's title already ends in its last 4 digits.
+                  Text(b.isCard ? b.cardTitle : [b.title(s.lang), if (b.ref.isNotEmpty) b.refText].join(' · '),
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(
-                      b.writesItself
-                          ? _fill(l('expBillAutoNote'), {'d': '${b.dueDay}'})
+                      b.isCard
+                          // Same words as the Cards page: what's left, or
+                          // "Bill comes on 3 Dec", or "Paid in full".
+                          ? [
+                              cardLine(s, b, s.cardNow(b)).split(' · ').first,
+                              if (s.cardNow(b).state == CardState.due) rupees(s.cardNow(b).left),
+                            ].join(' · ')
+                          : b.writesItself
+                          ? _fill(l('expBillAutoNote'), {'d': dayNth(s.lang, b.dueDay)})
                           : _billOpen(s, b)
                               ? '${_fill(l('expBillDue'), {
                                       'd': _shortDate(s.lang, b.nextDue(today))
                                     })}'
-                                  '${b.amount > 0 ? ' · ${rupees(b.amount)}' : ''}'
-                              : _fill(l('expBillPaidOn'), {
-                                  'd': _shortDate(s.lang,
-                                      DateTime.parse(b.lastPaid.isEmpty ? b.since : b.lastPaid))
-                                }),
+                                  '${b.amount > 0 ? ' · ${rupees(b.partTotal > 0 ? s.billLeft(b) : b.amount)}' : ''}'
+                              : _fill(l('expBillPaidOn'),
+                                  {'d': _shortDate(s.lang, DateTime.parse(b.lastPaid))}),
                       style: TextStyle(
                           fontSize: 13,
                           color: _billOpen(s, b) ? AppColors.muted : AppColors.success)),
@@ -1190,7 +1196,8 @@ class _AddBillScreenState extends State<AddBillScreen> {
             controller: _name,
             maxLength: 40,
             decoration: InputDecoration(
-                labelText: l('expBillName'),
+                // A second bill of a kind needs a name: not "if you want".
+                labelText: _siblings(s).isEmpty ? l('expBillName') : l('billNameReq'),
                 hintText: l('expBillNameHint'),
                 suffixIcon:
                     s.voiceIn ? MicInField(onText: (t) => setState(() => _name.text = t)) : null),
@@ -1214,7 +1221,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
             },
             background: _monthly ? AppColors.primarySoft : null,
             border: _monthly ? AppColors.primary : null,
-            child: Text(_fill(l('expMonthlyOn'), {'d': '$_dueDay'}),
+            child: Text(_fill(l('expMonthlyOn'), {'d': dayNth(s.lang, _dueDay)}),
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(height: 10),
@@ -1297,7 +1304,8 @@ class PaymentsScreen extends StatefulWidget {
 }
 
 class _PaymentsScreenState extends State<PaymentsScreen> {
-  late int _part = widget.initialPart;
+  // Two parts now: helpers, and bills with expenses on one page.
+  late int _part = widget.initialPart > 0 ? 1 : 0;
 
   @override
   Widget build(BuildContext context) {
@@ -1324,8 +1332,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 segments: [
                   ButtonSegment(value: 0, label: Text(l('vendors'))),
                   ButtonSegment(
-                      value: 1, label: Text(l('expMonthlyBills'), textAlign: TextAlign.center)),
-                  ButtonSegment(value: 2, label: Text(l('expenses'))),
+                      value: 1,
+                      label: Text(l('expBillsAndExpenses'), textAlign: TextAlign.center)),
                 ],
                 selected: {_part},
                 onSelectionChanged: (v) => setState(() => _part = v.first),
@@ -1338,21 +1346,17 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           ? null
           : FloatingActionButton.extended(
               heroTag: 'payAdd',
-              backgroundColor: _part == 1 ? AppColors.primary : AppColors.success,
+              backgroundColor: AppColors.success,
               foregroundColor: Colors.white,
-              onPressed: () => _part == 1
-                  ? Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => const AddBillScreen()))
-                  : openAddExpense(context),
+              onPressed: () => openAddExpense(context),
               icon: const Icon(Icons.add),
-              label: Text(l(_part == 1 ? 'expAddBill' : 'expAdd'),
+              label: Text(l('expAdd'),
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ),
       body: IndexedStack(
         index: _part,
         children: const [
           BillsScreen(embedded: true),
-          MonthlyBillsList(),
           ExpensesList(),
         ],
       ),
@@ -1387,7 +1391,7 @@ class MonthlyBillsList extends StatelessWidget {
       final when = [
         b.everyDays > 0
             ? _fill(l('expEveryN'), {'n': '${b.everyDays}'})
-            : _fill(l(b.writesItself ? 'autoOnDay' : 'expOnDay'), {'d': '${b.dueDay}'}),
+            : _fill(l(b.writesItself ? 'autoOnDay' : 'expOnDay'), {'d': dayNth(s.lang, b.dueDay)}),
         if (b.ref.isNotEmpty) b.refText,
       ].join(' · ');
       final d = b.daysLeft(today);
@@ -1458,25 +1462,19 @@ class MonthlyBillsList extends StatelessWidget {
         rows.add(tile(b, group));
       }
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
-      children: [
-        const BillRule(),
-        const SizedBox(height: 12),
-        const CardsLoansTiles(),
-        const SizedBox(height: 12),
-        if (plain.isEmpty)
-          _EmptyNote(emoji: '⚡', text: l('expNoBills'))
-        else
-          Material(
+    // A section of the Bills & expenses page.
+    return plain.isEmpty
+        ? Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(l('expNoBills'), style: TextStyle(fontSize: 15, color: AppColors.muted)),
+          )
+        : Material(
             color: AppColors.card,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18), side: BorderSide(color: AppColors.border)),
             child: Column(children: rows),
-          ),
-      ],
-    );
+          );
   }
 }
 
@@ -1567,6 +1565,27 @@ class _ExpensesListState extends State<ExpensesList> {
             ),
           );
         }),
+        // This month: the rule, cards and loans, and the bills, then what
+        // was spent (as in the mockup: one page).
+        if (isCurrent) ...[
+          const SizedBox(height: 12),
+          const BillRule(),
+          const SizedBox(height: 12),
+          const CardsLoansTiles(),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: SectionLabel(l('expMonthlyBills'))),
+            TextButton.icon(
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AddBillScreen())),
+              icon: const Icon(Icons.add),
+              label: Text(l('expAddBill')),
+            ),
+          ]),
+          const MonthlyBillsList(),
+          const SizedBox(height: 16),
+          SectionLabel(l('expenses')),
+        ],
         const SizedBox(height: 12),
         if (list.isEmpty)
           Padding(

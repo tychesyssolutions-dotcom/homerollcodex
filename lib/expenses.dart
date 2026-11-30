@@ -2,6 +2,7 @@
 // (electricity, rent, gas...). Pure Dart, unit tested.
 
 import 'models.dart' show ymd;
+import 'strings.dart' show tr;
 
 class ExpenseCat {
   const ExpenseCat(this.key, this.emoji, this.names, this.words);
@@ -258,9 +259,13 @@ class RecurringBill {
 
   /// The kind and its own name ("Electricity · Home"): for places that don't
   /// already show the kind (reminders, Today, calendar).
-  String fullTitle(String lang) => name.isEmpty
-      ? expenseCat(category).name(lang)
-      : '${expenseCat(category).name(lang)} · $name';
+  String fullTitle(String lang) => isCard
+      ? cardTitle
+      : isLoan
+          ? [tr(lang, 'loan_$loanKind'), bank, name].where((x) => x.isNotEmpty).join(' · ')
+          : name.isEmpty
+              ? expenseCat(category).name(lang)
+              : '${expenseCat(category).name(lang)} · $name';
 
   /// "••4821", or ''.
   String get refText => ref.isEmpty ? '' : '••$ref';

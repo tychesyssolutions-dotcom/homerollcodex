@@ -10,7 +10,7 @@ import '../models.dart';
 import '../nudges.dart';
 import '../strings.dart';
 import '../theme.dart';
-import 'cards_screen.dart' show noteStatementFlow, payCardFlow;
+import 'cards_screen.dart' show loanEmoji, noteStatementFlow, payCardFlow;
 import 'expenses_screen.dart' show PaymentsScreen, paidAllFlow, payBillFlow;
 import 'budgets_screen.dart' show BudgetsScreen;
 import 'grocery_screen.dart' show GroceryHomeScreen;
@@ -20,6 +20,165 @@ import 'home_vault_screen.dart' show ApplianceScreen, DocForm, logServiceFlow;
 import 'pay_screen.dart';
 import 'vendor_detail_screen.dart';
 import 'widgets.dart';
+
+/// "Your monthly payments are now bills": what moved, and what was in two
+/// places. Shown once; OK also clears the note on Today.
+Future<void> showMovedSheet(BuildContext context, AppState s) async {
+  String l(String k) => tr(s.lang, k);
+  final moved = s.movedRepeats;
+  final id = s.movedNoteId;
+  final now = [for (final m in moved) if (m['twice'] != true) m];
+  final twice = [for (final m in moved) if (m['twice'] == true) m];
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(l('movedTitle'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(l('movedSub'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
+          const SizedBox(height: 12),
+          if (now.isNotEmpty)
+            Container(
+              decoration: AppDecor.card(radius: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: Column(children: [
+                for (final m in now)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Text('${m['emoji']}', style: const TextStyle(fontSize: 24)),
+                    title: Text('${m['name']} ${rupees((m['amount'] as num).toDouble())}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(l('movedWas')),
+                    trailing: Text(l('tagAuto'),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.success)),
+                  ),
+              ]),
+            ),
+          for (final m in twice)
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.warn, width: 2),
+              ),
+              child: Text(l('movedTwice').replaceAll('{list}', '${m['emoji']} ${m['name']}'),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+          const SizedBox(height: 14),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l('okGotIt'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      ),
+    ),
+  );
+  await s.dismissNudge(id); // seen, however it was closed
+}
+
+/// "You have 2 Electricity bills — name them": each bill with names to tap.
+Future<void> showNameBillsSheet(BuildContext context, AppState s, String category) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _NameBillsSheet(category: category),
+    );
+
+class _NameBillsSheet extends StatefulWidget {
+  const _NameBillsSheet({required this.category});
+  final String category;
+
+  @override
+  State<_NameBillsSheet> createState() => _NameBillsSheetState();
+}
+
+class _NameBillsSheetState extends State<_NameBillsSheet> {
+  late final List<RecurringBill> _bills =
+      context.read<AppState>().bills.where((b) => b.category == widget.category).toList();
+  late final Map<int, String> _names = {for (final b in _bills) b.id!: b.name};
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final c = expenseCat(widget.category);
+    final labels = widget.category == 'gas'
+        ? const ['Indane', 'HP', 'Bharat']
+        : [for (final k in ['lblHome', 'lblParents', 'lblShop', 'lblUpstairs', 'lblOffice']) l(k)];
+    final picked = _names.values.where((n) => n.isNotEmpty).map((n) => n.toLowerCase()).toList();
+    final clash = picked.length != picked.toSet().length;
+    final allNamed = _names.values.every((n) => n.trim().isNotEmpty);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(l('nameBillsNudge').replaceAll('{n}', '${_bills.length}').replaceAll('{c}', c.name(s.lang)),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          for (final b in _bills) ...[
+            Text(
+                [
+                  '${c.emoji} ${b.amount > 0 ? rupees(b.amount) : c.name(s.lang)}',
+                  b.everyDays > 0
+                      ? l('expEveryN').replaceAll('{n}', '${b.everyDays}')
+                      : l('expOnDay').replaceAll('{d}', dayNth(s.lang, b.dueDay)),
+                  if (b.ref.isNotEmpty) b.refText,
+                ].join(' · '),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final x in {...labels, if (b.name.isNotEmpty) b.name})
+                ChoiceChip(
+                  label: Text(x),
+                  selected: _names[b.id] == x,
+                  showCheckmark: false,
+                  selectedColor: AppColors.primarySoft,
+                  onSelected: (_) => setState(() => _names[b.id!] = x),
+                ),
+            ]),
+            const SizedBox(height: 14),
+          ],
+          if (clash)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(l('billNamesSame'),
+                  style: TextStyle(color: AppColors.warn)),
+            ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white),
+            onPressed: clash || !allNamed
+                ? null
+                : () async {
+                    for (final b in _bills) {
+                      if (b.name != _names[b.id]) {
+                        b.name = _names[b.id]!;
+                        await s.saveBill(b);
+                      }
+                    }
+                    if (context.mounted) Navigator.pop(context);
+                  },
+            child: Text(l('doneBtn'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 
 /// Does what a nudge suggests (open the helper, add the bonus...).
 Future<void> runNudge(BuildContext context, AppState s, Nudge n) async {
@@ -49,6 +208,10 @@ Future<void> runNudge(BuildContext context, AppState s, Nudge n) async {
           context, MaterialPageRoute(builder: (_) => const PaymentsScreen(initialPart: 1)));
       // The move-over note was one-time; "name your bills" stays until done.
       if (n.id.startsWith('moved')) await s.dismissNudge(n.id);
+    case NudgeAction.nameBills:
+      // 'name-bills-electricity-2' → electricity
+      final parts = n.id.split('-');
+      await showNameBillsSheet(context, s, parts.sublist(2, parts.length - 1).join('-'));
     case NudgeAction.none:
       break;
   }
@@ -132,7 +295,7 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
       }
       final part = b.partTotal > 0;
       rows.add(_Row(
-        expenseCat(b.category).emoji,
+        b.isLoan ? loanEmoji[b.loanKind] ?? '🏦' : expenseCat(b.category).emoji,
         const Color(0xFFFFF3E0),
         part
             ? l('partRowTitle')
@@ -157,7 +320,8 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
       ));
     }
     // Credit cards: the bill came (note it), or the pay-by date is near.
-    for (final b in s.cards) {
+    // Simple shows cards due as big cards of their own (above this one).
+    for (final b in big ? const <RecurringBill>[] : s.cards) {
       final c = s.cardNow(b);
       if (c.state == CardState.noteAmount) {
         rows.add(_Row(
@@ -329,38 +493,51 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
           children: [
             Row(
               children: [
-                Flexible(
-                  child: Text(l('needsAttention'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: big ? 19 : 15, fontWeight: FontWeight.w800)),
+                // Heading and count take most of the row and shrink a
+                // little rather than cut ("Needs atte…"); "See all" gets the
+                // rest and shrinks too, so nothing overflows in any language.
+                Expanded(
+                  flex: 3,
+                  child: Row(children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(l('needsAttention'),
+                            maxLines: 1,
+                            style: TextStyle(fontSize: big ? 19 : 15, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                      decoration: BoxDecoration(
+                          color: AppColors.warn, borderRadius: BorderRadius.circular(999)),
+                      child: Text('${rows.length}',
+                          style: TextStyle(
+                              color: AppColors.dark ? Colors.black : Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800)),
+                    ),
+                  ]),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                  decoration: BoxDecoration(
-                      color: AppColors.warn, borderRadius: BorderRadius.circular(999)),
-                  child: Text('${rows.length}',
-                      style: TextStyle(
-                          color: AppColors.dark ? Colors.black : Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800)),
-                ),
-                const Spacer(),
                 if (hidden > 0)
                   Flexible(
                     flex: 2,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 8)),
-                      onPressed: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => NeedsAttentionScreen(big: big))),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('${l('attnSeeAll')} ›',
-                            style:
-                                TextStyle(fontSize: big ? 16 : 13.5, fontWeight: FontWeight.w700)),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8)),
+                        onPressed: () => Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => NeedsAttentionScreen(big: big))),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('${l('attnSeeAll')} ›',
+                              style: TextStyle(
+                                  fontSize: big ? 16 : 13.5, fontWeight: FontWeight.w700)),
+                        ),
                       ),
                     ),
                   ),

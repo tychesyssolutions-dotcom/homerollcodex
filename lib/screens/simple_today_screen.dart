@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'checkin_screen.dart' show CheckInButton;
 import 'dhobi_photos.dart' show DhobiButtons;
 import 'attention_cards.dart' show NeedsAttentionCard;
+import 'cards_screen.dart' show SimpleCardsDue;
 import 'expenses_screen.dart' show BigExpenseButton;
 
 import '../app_state.dart';
@@ -111,6 +112,7 @@ class SimpleTodayScreen extends StatelessWidget {
             ],
             const SizedBox(height: 14),
             const BigExpenseButton(),
+            const SimpleCardsDue(),
             const NeedsAttentionCard(big: true),
             const SizedBox(height: 14),
             if (vendors.isEmpty)

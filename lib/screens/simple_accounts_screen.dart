@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../billing.dart' show roundRupees;
+import '../expenses.dart' show expenseSpend;
+import '../grocery.dart' show grocerySpend;
 import '../strings.dart';
 import '../theme.dart';
 import 'days_flow_screen.dart';
-import 'expenses_screen.dart' show PaymentsScreen;
+import 'expenses_screen.dart' show BillRule, MonthlyBillsList, PaymentsScreen, openAddExpense;
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
 
@@ -31,6 +34,46 @@ class SimpleAccountsScreen extends StatelessWidget {
           children: [
             Text(l('reports'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
+            // The month in one look, the one rule, the bills, and writing an
+            // expense (as in the Simple mockup).
+            Builder(builder: (_) {
+              final m = DateTime(today.year, today.month);
+              final all = s.totalSpend(m);
+              final groceries = grocerySpend(s.groceries, m);
+              final other = expenseSpend(s.expenses, m);
+              final helpers = roundRupees(all - groceries - other);
+              return HeroCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l('spentSoFar'),
+                      style: TextStyle(color: AppColors.gold, fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(rupees(all),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontFamily: amountFont,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(
+                      '${l('splitHelpers')} ${rupees(helpers)} · ${l('splitGroceries')} ${rupees(groceries)} · ${l('splitOther')} ${rupees(other)}',
+                      style: const TextStyle(color: Colors.white, fontSize: 14)),
+                ]),
+              );
+            }),
+            const SizedBox(height: 12),
+            const BillRule(),
+            const SizedBox(height: 12),
+            const MonthlyBillsList(),
+            const SizedBox(height: 12),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(64),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white),
+              onPressed: () => openAddExpense(context),
+              child: Text('＋ ${l('expWrite')}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 20),
             for (final v in people)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),

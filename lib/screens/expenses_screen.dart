@@ -185,7 +185,8 @@ class _PaidAllSheetState extends State<_PaidAllSheet> {
 /// "Paid all" or "Paid part" for a monthly bill. For a bill already paid
 /// in part, just how much more was paid.
 class _PayBillSheet extends StatefulWidget {
-  const _PayBillSheet({required this.bill});
+  const _PayBillSheet({required this.bill, this.paying});
+  final double? paying;
   final RecurringBill bill;
 
   @override
@@ -204,7 +205,9 @@ class _PayBillSheetState extends State<_PayBillSheet> {
     final b = widget.bill;
     final usual = b.partTotal > 0 ? b.partTotal : b.amount;
     _total = TextEditingController(text: usual > 0 ? qtyText(usual) : '');
-    _now = TextEditingController(text: b.partTotal > 0 ? qtyText(s.billLeft(b)) : '');
+    _now = TextEditingController(text: widget.paying != null ? qtyText(widget.paying!) : b.partTotal > 0 ? qtyText(s.billLeft(b)) : '');
+    _part = widget.paying != null;
+    if (widget.paying != null && widget.paying! > usual) _total.text = qtyText(widget.paying!);
   }
 
   @override
@@ -227,7 +230,7 @@ class _PayBillSheetState extends State<_PayBillSheet> {
       if (total == null || total <= 0) return null;
       if (!inParts && !_part) return (paid: total, total: total);
       final now = parseAmount(_now.text);
-      if (now == null || now <= 0) return null;
+      if (now == null || now <= 0 || now + paidSoFar > total + 0.005) return null;
       return (paid: now, total: total);
     }
 
@@ -413,7 +416,26 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _scanning = false;
   bool _catMissing = false;
   bool _saving = false;
+  bool _discard = false;
   RecurringBill? _selectedBill;
+
+  bool get _dirty => _amount.text != (widget.edit == null ? '' : qtyText(widget.edit!.amount)) ||
+      _note.text != (widget.edit?.note ?? '') || _cat != widget.edit?.category ||
+      _method != (widget.edit?.method ?? 'cash');
+
+  Future<void> _confirmLeave() async {
+    final lang = context.read<AppState>().lang;
+    final discard = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(tr(lang, 'discardDraft')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(lang, 'keepEditing'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(lang, 'discard'))),
+      ]));
+    if (discard == true && mounted) {
+      setState(() => _discard = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.pop(context); });
+    }
+  }
 
   @override
   void initState() {
@@ -421,6 +443,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final e = widget.edit;
     final s = context.read<AppState>();
     _amount = TextEditingController(text: e == null ? '' : qtyText(e.amount));
+    _amount.addListener(() { if (mounted) setState(() {}); });
     _note = TextEditingController(text: e?.note ?? '');
     _cat = e?.category;
     _method = e?.method ?? 'cash';
@@ -589,30 +612,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       return;
     }
     double? total;
-    if (b.isCard && amt > s.cardNow(b).left) {
+    var paying = amt;
+    if (!b.isCard) {
+      final result = await showModalBottomSheet<({double paid, double total})>(
+        context: context, isScrollControlled: true, showDragHandle: true,
+        builder: (_) => _PayBillSheet(bill: b, paying: amt));
+      if (result == null || !mounted) return;
+      total = result.total;
+      paying = result.paid;
+    } else if (amt > s.cardNow(b).left) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, 'billTotalBad'))));
       return;
     }
-    if (!b.isCard && b.partTotal <= 0) {
-      final result = await askNumber(context, lang: s.lang,
-          title: tr(s.lang, 'billTotalQ'), label: '₹',
-          initial: b.amount > amt ? b.amount : amt);
-      if (result == null || !mounted) return;
-      total = result.value;
-      if (total < amt || total <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, 'billTotalBad'))));
-        return;
-      }
-    }
-    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(tr(s.lang, 'recordPayment')),
-      content: Text('${b.fullTitle(s.lang)}\n${tr(s.lang, 'billTotalQ')} ${rupees(total ?? (b.isCard ? s.cardNow(b).left : b.partTotal))}\n${tr(s.lang, 'recordPayment')} ${rupees(amt)}\n${shortDate(s.lang, _date)} · ${_method.toUpperCase()}'),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.lang, 'save')))]));
-    if (accepted != true || !mounted) return;
     final e = b.isCard
-        ? await s.payCard(b, amt, method: _method, paidOn: _date)
-        : await s.payBill(b, amt, method: _method, paidOn: _date, billTotal: total);
+        ? await s.payCard(b, paying, method: _method, paidOn: _date)
+        : await s.payBill(b, paying, method: _method, paidOn: _date, billTotal: total);
     if (!mounted) return;
     final left = b.isCard ? s.cardNow(s.bills.firstWhere((x) => x.id == b.id)).left
         : s.billLeft(s.bills.firstWhere((x) => x.id == b.id));
@@ -620,8 +634,16 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       builder: (ctx) => AlertDialog(
         icon: Icon(Icons.check_circle, color: AppColors.success, size: 48),
         title: Text(tr(s.lang, 'saved')),
-        content: Text('${b.fullTitle(s.lang)}\n${tr(s.lang, 'recordPayment')} ${rupees(amt)}\n${tr(s.lang, 'payLeft').replaceAll('{x}', rupees(left))}\n${shortDate(s.lang, _date)} · ${_method.toUpperCase()}'),
+        content: Text('${b.fullTitle(s.lang)}\n${tr(s.lang, 'recordPayment')} ${rupees(paying)}\n${tr(s.lang, 'payLeft').replaceAll('{x}', rupees(left))}\n${shortDate(s.lang, _date)} · ${_method.toUpperCase()}'),
         actions: [
+          TextButton(onPressed: () => showModalBottomSheet<void>(context: ctx,
+            showDragHandle: true, isScrollControlled: true,
+            builder: (_) => SafeArea(child: ListView(shrinkWrap: true, children: [
+              ListTile(title: Text(tr(s.lang, 'paymentHistory'))),
+              for (final payment in s.expenses.where((x) => x.billId == b.id))
+                ListTile(title: Text(rupees(payment.amount)),
+                    subtitle: Text('${shortDate(s.lang, DateTime.parse(payment.date))} · ${payment.method.toUpperCase()}')),
+            ]))), child: Text(tr(s.lang, 'paymentHistory'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.lang, 'undo'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'done'))),
         ]));
@@ -751,6 +773,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       ),
     );
     if (yes != true || !mounted) return;
+    _discard = true;
     final e = widget.edit!;
     final binId = await s.deleteExpense(e);
     if (!mounted) return;
@@ -782,7 +805,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           onSelected: (_) => tap(),
         );
 
-    return Scaffold(
+    return PopScope(canPop: _discard || _saving || !_dirty,
+      onPopInvokedWithResult: (didPop, _) { if (!didPop) _confirmLeave(); },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(widget.edit == null ? l('expAdd') : l('expEdit')),
         actions: [
@@ -803,7 +828,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 foregroundColor: Colors.white),
             onPressed: _saving ? null : () => _submit(s),
             child:
-                Text(_selectedBill != null && _selectedBill!.category == _cat ? l('recordPayment') : l('save'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                Text('${_selectedBill != null && _selectedBill!.category == _cat ? l('recordPayment') : l('save')} · ${rupees(parseAmount(_amount.text) ?? 0)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
           ),
         ),
       ),
@@ -962,7 +987,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -1034,6 +1059,9 @@ class _AddBillScreenState extends State<AddBillScreen> {
     _amount.addListener(() { if (mounted) setState(() {}); });
     _name = TextEditingController(text: b?.name ?? '');
     _ref = TextEditingController(text: b?.ref ?? '');
+    final t = context.read<AppState>().now();
+    if (b == null) _firstDue = RecurringBill(category: _cat, since: ymd(t),
+        dueDay: _dueDay, everyDays: _monthly ? 0 : 30).nextDue(t);
     _days = TextEditingController(text: b != null && b.everyDays > 0 ? '${b.everyDays}' : '30');
     if (b != null) {
       _cat = b.category;
@@ -1042,6 +1070,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
       _auto = b.autoPay;
       _method = b.method;
       _autoConsent = b.autoPay;
+      _firstDue = b.nextDue(context.read<AppState>().now());
     }
   }
 
@@ -1104,12 +1133,13 @@ class _AddBillScreenState extends State<AddBillScreen> {
         await s.saveBill(first);
       }
     }
-    if (widget.edit == null && _firstDue == null) {
+    if (_firstDue == null) {
       final preview = RecurringBill(category: _cat, since: ymd(s.now()),
           dueDay: _monthly ? _dueDay : 0, everyDays: _monthly ? 0 : every);
       _firstDue = preview.nextDue(s.now());
     }
-    final b = widget.edit ?? RecurringBill(category: _cat, since: ymd(s.now()));
+    final b = widget.edit == null ? RecurringBill(category: _cat, since: ymd(s.now()))
+        : RecurringBill.fromMap(widget.edit!.toMap());
     b
       ..category = _cat
       ..name = _name.text.trim()
@@ -1119,7 +1149,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
       ..autoPay = _monthly && _auto
       ..method = _method
       ..ref = _ref.text.trim();
-    if (_firstDue != null) {
+    if (widget.edit == null && _firstDue != null) {
       b.since = ymd(_monthly ? _firstDue! : _firstDue!.subtract(Duration(days: every)));
       b.lastPaid = '';
       b.paidDue = '';
@@ -1236,7 +1266,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
                 foregroundColor: Colors.white),
             onPressed: _saving ? null : () => _submit(s),
             child:
-                Text(l('save'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                Text(l(widget.edit != null ? 'save' : _monthly && _auto ? 'enableAuto' : 'createReminder'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
           ),
         ),
       ),
@@ -1293,9 +1323,9 @@ class _AddBillScreenState extends State<AddBillScreen> {
           const SizedBox(height: 18),
           SectionLabel(l('expWhenDue')),
           ListTile(leading: const Icon(Icons.calendar_today_outlined),
-            title: Text(l('firstDue')),
+            title: Text(l(widget.edit != null ? 'nextDueLabel' : _auto ? 'firstRecording' : 'firstPaymentDue')),
             subtitle: Text(_firstDue == null ? l('chooseDate') : shortDate(s.lang, _firstDue!)),
-            onTap: () async {
+            onTap: widget.edit != null ? null : () async {
               final t = s.now();
               final picked = await showDatePicker(context: context, initialDate: _firstDue ?? t,
                   firstDate: DateTime(t.year - 2), lastDate: DateTime(t.year + 5));
@@ -1310,9 +1340,9 @@ class _AddBillScreenState extends State<AddBillScreen> {
               final d =
                   await pickBillDay(context, s.lang, _dueDay, maxDay: 31, titleKey: 'expWhenDue');
               if (d != null) setState(() { _dueDay = d; _monthly = true;
-                final t = s.now();
-                _firstDue = DateTime(t.year, t.month, d);
-                if (_firstDue!.isBefore(DateTime(t.year,t.month,t.day))) _firstDue = DateTime(t.year,t.month + 1,d);
+                final t = _firstDue ?? s.now();
+                final last = DateTime(t.year,t.month + 1,0).day;
+                _firstDue = DateTime(t.year,t.month,d > last ? last : d);
               });
             },
             background: _monthly ? AppColors.primarySoft : null,

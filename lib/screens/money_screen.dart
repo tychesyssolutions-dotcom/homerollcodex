@@ -36,7 +36,7 @@ class MoneyScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
         HeroCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${monthNames[s.lang]![month.month - 1]} · ${l('spentSoFar')}',
+          Text('${monthNames[s.lang]![month.month - 1]} · ${l('costsSoFar')}',
               style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
           Text(rupees(s.totalSpend(month)),
               style: const TextStyle(
@@ -44,6 +44,7 @@ class MoneyScreen extends StatelessWidget {
                   fontFamily: amountFont,
                   fontSize: 36,
                   fontWeight: FontWeight.w800)),
+          Text(l('includesUnpaid'), style: const TextStyle(color: Colors.white)),
           for (final row in [
             (l('splitHelpers'), s.spentOn('helpers', month)),
             (l('splitGroceries'), s.spentOn('groceries', month)),

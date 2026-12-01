@@ -9,6 +9,13 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+Finder saveAction() => find.byWidgetPredicate((widget) {
+  if (widget is! Text) return false;
+  final text = widget.data ?? '';
+  return ['Save', 'Create reminder', 'Enable automatic recording'].contains(text) ||
+      text.startsWith('Save · ');
+});
+
 void main() {
   sqfliteFfiInit();
 
@@ -53,11 +60,11 @@ void main() {
     await t.tap(find.text('Expense')); // the one Add sheet
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextFormField).first, '500');
-    await t.tap(find.text('Save'));
+    await t.tap(saveAction());
     await t.pump();
     expect(find.text('Please tap what it was for.'), findsOneWidget);
     await t.tap(find.text('Petrol'));
-    await t.tap(find.text('Save'));
+    await t.tap(saveAction());
     await settle(t);
     expect(s.expenses.single.amount, 500);
     expect(s.expenses.single.category, 'petrol');
@@ -66,7 +73,7 @@ void main() {
     await t.tap(find.text('Paid'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextFormField).last, '1240');
-    await t.tap(find.text('Save'));
+    await t.tap(saveAction());
     await settle(t);
     expect(s.expenses.length, 2); expect(s.expenses.map((e) => e.amount).toList()..sort(), [500, 1240]);
     expect(find.text('Needs attention'), findsNothing);

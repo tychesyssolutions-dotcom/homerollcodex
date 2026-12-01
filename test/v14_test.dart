@@ -191,7 +191,7 @@ void main() {
     expect((await db.expenses()).single.repeatId, 3);
   });
 
-  testWidgets('My home opens from the Helpers tab; add an appliance', (t) async {
+  testWidgets('Home tab opens; add an appliance', (t) async {
     t.view.physicalSize = const Size(1080, 3200);
     t.view.devicePixelRatio = 2.5;
     addTearDown(t.view.reset);
@@ -208,7 +208,7 @@ void main() {
     await t.pump();
     await t.tap(find.text('Helpers').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('My home'));
+    await t.tap(find.text('Home'));
     await t.pumpAndSettle();
     expect(find.byType(MyHomeScreen), findsOneWidget);
     await t.tap(find.text('Appliances'));

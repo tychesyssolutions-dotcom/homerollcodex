@@ -873,16 +873,18 @@ class AppState extends ChangeNotifier {
   /// amount). With [billTotal] larger than what is paid so far plus
   /// [amount], the bill stays due with the rest left; otherwise it moves to
   /// its next due date. Returns the expense (for undo).
+  final Map<int, Expense> _linkedExpenseUndo = {};
+
   Future<Expense> payBill(RecurringBill b, double amount,
-      {String method = 'cash', double? billTotal, String? category, DateTime? paidOn}) async {
-    final t = ymd(paidOn ?? now());
+      {String method = 'cash', double? billTotal, String? category, DateTime? paidOn, Expense? existing}) async {
+    final t = existing?.date ?? ymd(paidOn ?? now());
     final before = (b.lastPaid, b.partTotal, b.paidDue);
     // The due date this payment is for: the one the user sees as due.
     final dueNow = b.everyDays > 0 ? null : b.nextDue(now());
     final total = billTotal ?? (b.partTotal > 0 ? b.partTotal : amount);
     final paidBefore = billPaidSoFar(b);
-    final e = Expense(date: t, category: category ?? b.category, amount: amount, method: method,
-        note: _billNote(b), billId: b.id);
+    final e = Expense(id: existing?.id, date: existing?.date ?? t, category: category ?? b.category, amount: amount, method: existing?.method ?? method,
+        note: existing?.note ?? _billNote(b), billId: b.id);
     if (paidBefore + amount >= total - 0.005) {
       b.lastPaid = t; // fully paid: next time
       if (dueNow != null) b.paidDue = ymd(dueNow);
@@ -902,6 +904,7 @@ class AppState extends ChangeNotifier {
     bills = await _db.bills();
     notifyListeners();
     _undoBill[e.id!] = before;
+    if (existing != null) _linkedExpenseUndo[e.id!] = existing;
     unawaited(syncAlerts());
     return e;
   }
@@ -915,7 +918,12 @@ class AppState extends ChangeNotifier {
 
   /// Undoes [payBill]: removes the expense and puts the bill back as it was.
   Future<void> undoPayBill(RecurringBill b, Expense e) async {
-    await _db.deleteExpense(e.id!);
+    final linked = _linkedExpenseUndo.remove(e.id);
+    if (linked == null) {
+      await _db.deleteExpense(e.id!);
+    } else {
+      await _db.saveExpense(linked);
+    }
     final before = _undoBill.remove(e.id) ?? ('', 0.0, '');
     // Deleted in the meantime: don't bring the bill back.
     if (bills.any((x) => x.id == b.id)) {

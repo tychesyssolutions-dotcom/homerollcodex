@@ -44,7 +44,22 @@ Future<void> payBillFlow(BuildContext context, RecurringBill b) async {
     builder: (_) => _PayBillSheet(bill: b),
   );
   if (r == null || r.paid <= 0 || !context.mounted) return;
-  final e = await s.payBill(b, r.paid, billTotal: r.total);
+  final candidate = s.expenses.where((e) => e.billId == null &&
+      e.category == b.category && (e.amount - r.paid).abs() < 0.005 &&
+      DateTime.parse(e.date).difference(s.now()).inDays.abs() <= 10).firstOrNull;
+  Expense? existing;
+  if (candidate != null) {
+    final reuse = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(tr(s.lang, 'existingExpenseQ')),
+      content: Text('${b.fullTitle(s.lang)} · ${rupees(candidate.amount)}\n${shortDate(s.lang, DateTime.parse(candidate.date))}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'newPayment'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.lang, 'linkExpense'))),
+      ]));
+    if (reuse == null || !context.mounted) return;
+    if (reuse) existing = candidate;
+  }
+  final e = await s.payBill(b, r.paid, billTotal: r.total, existing: existing);
   if (!context.mounted) return;
   final left = s.billLeft(b);
   showSaved(context, s.lang,
@@ -418,6 +433,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _saving = false;
   bool _discard = false;
   RecurringBill? _selectedBill;
+  final _billHintKey = GlobalKey();
+
+  void _chooseCategory(String category) {
+    setState(() {
+      _cat = category;
+      _catMissing = false;
+      if (_selectedBill?.category != category) _selectedBill = null;
+    });
+    FocusScope.of(context).unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _billHintKey.currentContext;
+      if (target != null) Scrollable.ensureVisible(target,
+          duration: const Duration(milliseconds: 250), alignment: 0.1);
+    });
+  }
 
   bool get _dirty => _amount.text != (widget.edit == null ? '' : qtyText(widget.edit!.amount)) ||
       _note.text != (widget.edit?.note ?? '') || _cat != widget.edit?.category ||
@@ -909,6 +939,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               ],
             ),
             const SizedBox(height: 18),
+            KeyedSubtree(key: _billHintKey, child: _billHint(s)),
+            if (_cat != null)
+              Text('${expenseCat(_cat!).emoji} ${expenseCat(_cat!).name(s.lang)}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             SectionLabel(l('expWhatFor')),
             if (_catMissing)
               Padding(
@@ -935,10 +969,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     ),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () => setState(() {
-                        _cat = c.key;
-                        _catMissing = false;
-                      }),
+                      onTap: () => _chooseCategory(c.key),
                       child: Padding(
                         padding: const EdgeInsets.all(4),
                         child: Column(
@@ -960,7 +991,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   ),
               ],
             ),
-            _billHint(s),
+
             const SizedBox(height: 18),
             Wrap(
               spacing: 8,
@@ -1319,7 +1350,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
             decoration: InputDecoration(labelText: l('billRef'), hintText: l('billRefHint')),
           ),
           const SizedBox(height: 6),
-          AmountBox(question: l('expUsual'), controller: _amount, hint: l('expUsualHint')),
+          AmountBox(question: l(_auto ? 'autoAmount' : 'billAmount'), controller: _amount, hint: l('billAmountHint')),
           const SizedBox(height: 18),
           SectionLabel(l('expWhenDue')),
           ListTile(leading: const Icon(Icons.calendar_today_outlined),

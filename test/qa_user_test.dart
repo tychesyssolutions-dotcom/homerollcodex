@@ -31,6 +31,25 @@ const milk = Vendor(name: 'Milk', presetKey: 'milk', kind: VendorKind.delivery, 
 void main() {
   sqfliteFfiInit();
 
+  test('link an existing electricity expense and undo without losing the original', () async {
+    final s = await fresh(DateTime(2026, 12, 2));
+    await s.saveExpense(Expense(date: '2026-12-01', category: 'electricity',
+        amount: 1240, method: 'upi', note: 'Original'));
+    final original = s.expenses.single;
+    await s.saveBill(RecurringBill(category: 'electricity', amount: 1240,
+        dueDay: 2, since: '2026-12-01'));
+    final bill = s.bills.single;
+    final payment = await s.payBill(bill, 1240, existing: original);
+    expect(s.expenses.length, 1);
+    expect(s.expenses.single.billId, bill.id);
+    expect(s.expenses.single.date, original.date);
+    await s.undoPayBill(bill, payment);
+    expect(s.expenses.length, 1);
+    expect(s.expenses.single.billId, isNull);
+    expect(s.expenses.single.note, 'Original');
+  });
+
+
   test('partial bill payment preserves its date and remaining balance after reload', () async {
     final s = await fresh(DateTime(2026, 12, 2));
     await s.saveBill(RecurringBill(category: 'electricity', amount: 1240,

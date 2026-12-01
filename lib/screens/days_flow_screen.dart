@@ -103,13 +103,18 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
       _What.awayAll => 'daysAwayAll',
       _What.awayDeliveries => 'daysAwayDeliveries',
     };
-    return l(key).replaceAll('{when}', _rangeText(s.lang)).replaceAll('{name}', who);
+    final sentence = l(key).replaceAll('{when}', _rangeText(s.lang)).replaceAll('{name}', who);
+    if (!_everyone && v != null && _sorted.first.isBefore(DateTime.parse(v.startDate))) {
+      return '$sentence\n${l('sinceWhen')} ${shortDate(s.lang, _sorted.first)}';
+    }
+    return sentence;
   }
 
   Future<void> _save(AppState s) async {
     final days = _sorted;
     final today = s.now();
     final plan = <DayEntry>[];
+    String? earlierStart;
     if (_everyone) {
       for (final d in days) {
         plan.addAll(planAway(
@@ -126,7 +131,7 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
       // Days before the helper's start: count from the first chosen day.
       if (days.first.isBefore(DateTime.parse(v.startDate))) {
         v = v.copyWith(startDate: ymd(days.first));
-        await s.updateVendor(v);
+        earlierStart = v.startDate;
       }
       for (final d in days) {
         plan.addAll(planRange(
@@ -142,7 +147,7 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
         ));
       }
     }
-    final undo = await s.markDays(plan);
+    final undo = await s.markDays(plan, earlierStart: earlierStart);
     if (mounted)
       setState(() {
         _undo = undo;

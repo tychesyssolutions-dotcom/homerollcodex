@@ -173,9 +173,10 @@ const loanRateGuess = {
 /// Something known about a month ahead: a renewal, a bonus, a loan ending,
 /// or last year's same month being high. [amount] 0 = not known.
 class FcItem {
-  const FcItem(this.emoji, this.text, [this.amount = 0]);
+  const FcItem(this.emoji, this.text, [this.amount = 0, this.unpriced = false]);
   final String emoji;
   final String text;
+  final bool unpriced;
   final double amount;
 }
 

@@ -330,6 +330,7 @@ class _TodoSheetState extends State<_TodoSheet> {
                     ? null
                     : () async {
                         _t.title = _title.text.trim();
+                        if (_t.date != widget.todo?.date) _t.anchorDay = _t.day?.day ?? 0;
                         await s.saveTodo(_t);
                         if (context.mounted) {
                           Navigator.pop(context);

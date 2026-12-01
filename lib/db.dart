@@ -28,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 20,
+      version: 21,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -149,6 +149,17 @@ class AppDb {
             }
           }
         }
+        if (oldVersion < 21) {
+          final todoCols = await db.rawQuery('PRAGMA table_info(todos)');
+          if (!todoCols.any((c) => c['name'] == 'anchor_day')) {
+            await db.execute('ALTER TABLE todos ADD COLUMN anchor_day INTEGER NOT NULL DEFAULT 0');
+            await db.execute('ALTER TABLE todos ADD COLUMN card_id INTEGER');
+          }
+          final cols = await db.rawQuery('PRAGMA table_info(bills)');
+          if (!cols.any((c) => c['name'] == 'loan_closed')) {
+            await db.execute('ALTER TABLE bills ADD COLUMN loan_closed INTEGER NOT NULL DEFAULT 0');
+          }
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -242,6 +253,8 @@ class AppDb {
         date TEXT NOT NULL DEFAULT '',
         minutes INTEGER NOT NULL DEFAULT -1,
         repeat TEXT NOT NULL DEFAULT 'none',
+        anchor_day INTEGER NOT NULL DEFAULT 0,
+        card_id INTEGER,
         done_at TEXT NOT NULL DEFAULT ''
       )''');
   }
@@ -442,6 +455,7 @@ class AppDb {
         stmt_date TEXT NOT NULL DEFAULT '',
         counts INTEGER NOT NULL DEFAULT 1,
         loan_kind TEXT NOT NULL DEFAULT '',
+        loan_closed INTEGER NOT NULL DEFAULT 0,
         emi_total INTEGER NOT NULL DEFAULT 0,
         emi_before INTEGER NOT NULL DEFAULT 0,
         parent_id INTEGER
@@ -469,6 +483,11 @@ class AppDb {
     await _db.update('bills', _out('bills', b.toMap()), where: 'id = ?', whereArgs: [b.id]);
     return b.id!;
   }
+
+  Future<void> savePrepayment(RecurringBill b, Expense e) => _db.transaction((txn) async {
+    await txn.update('bills', _out('bills', b.toMap()), where: 'id = ?', whereArgs: [b.id]);
+    await txn.insert('expenses', _out('expenses', e.toMap()));
+  });
 
   Future<void> deleteBill(int id) => _db.delete('bills', where: 'id = ?', whereArgs: [id]);
 
@@ -595,10 +614,20 @@ class AppDb {
   /// Saves many day entries in ONE transaction, replacing whatever each
   /// (helper, date) slot held. Returns what was there before, for Undo.
   /// If anything fails, nothing is saved.
-  Future<BulkUndo> setDays(List<DayEntry> entries) async {
+  Future<BulkUndo> setDays(List<DayEntry> entries, {String? earlierStart}) async {
     final slots = <({int vendorId, String date})>[];
+    final starts = <int,String>{};
     final previous = <DayEntry>[];
     await _db.transaction((txn) async {
+      if (earlierStart != null && entries.isNotEmpty) {
+        final id = entries.first.vendorId;
+        final row = (await txn.query('vendors', columns: ['start_date'], where: 'id = ?', whereArgs: [id])).single;
+        final old = row['start_date'] as String;
+        if (earlierStart.compareTo(old) < 0) {
+          starts[id] = old;
+          await txn.update('vendors', {'start_date': earlierStart}, where: 'id = ?', whereArgs: [id]);
+        }
+      }
       final seen = <String>{};
       for (final e in entries) {
         if (!seen.add('${e.vendorId}|${e.date}')) continue;
@@ -611,13 +640,16 @@ class AppDb {
         slots.add((vendorId: e.vendorId, date: e.date));
       }
     });
-    return BulkUndo(slots, previous);
+    return BulkUndo(slots, previous, starts);
   }
 
   /// Puts back exactly what [setDays] replaced: clears every slot it touched
   /// and re-inserts the old rows with their original ids. One transaction.
   Future<void> undoDays(BulkUndo undo) async {
     await _db.transaction((txn) async {
+      for (final start in undo.starts.entries) {
+        await txn.update('vendors', {'start_date': start.value}, where: 'id = ?', whereArgs: [start.key]);
+      }
       for (final s in undo.slots) {
         await txn.delete('entries',
             where: 'vendor_id = ? AND date = ?', whereArgs: [s.vendorId, s.date]);

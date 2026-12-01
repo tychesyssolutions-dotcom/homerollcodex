@@ -18,10 +18,11 @@ const docKinds = {
 
 DateTime? _date(String s) => s.isEmpty ? null : DateTime.tryParse(s);
 
-DateTime _addMonths(DateTime d, int months) {
+DateTime _addMonths(DateTime d, int months, [int anchor = 0]) {
   final m = DateTime(d.year, d.month + months, 1);
   final last = DateTime(m.year, m.month + 1, 0).day;
-  return DateTime(m.year, m.month, d.day > last ? last : d.day);
+  final day = anchor > 0 ? anchor : d.day;
+  return DateTime(m.year, m.month, day > last ? last : day);
 }
 
 class Appliance {
@@ -240,7 +241,7 @@ String ymKey(DateTime d) => ymd(d).substring(0, 7);
 /// reminder time and repeat.
 class Todo {
   Todo({this.id, required this.title, this.date = '', this.minutes = -1,
-      this.repeat = 'none', this.doneAt = ''});
+      this.repeat = 'none', this.doneAt = '', this.anchorDay = 0, this.cardId});
   int? id;
   String title;
   String date; // yyyy-MM-dd or '' (no date)
@@ -248,6 +249,8 @@ class Todo {
   int minutes;
   /// 'none', 'week', 'month' or 'quarter'.
   String repeat;
+  int anchorDay;
+  int? cardId;
   String doneAt; // yyyy-MM-dd when done (repeating ones move on instead)
 
   bool get done => doneAt.isNotEmpty;
@@ -256,8 +259,8 @@ class Todo {
   /// The next date for a repeating to-do after [d].
   DateTime? nextAfter(DateTime d) => switch (repeat) {
         'week' => DateTime(d.year, d.month, d.day + 7),
-        'month' => _addMonths(d, 1),
-        'quarter' => _addMonths(d, 3),
+        'month' => _addMonths(d, 1, anchorDay),
+        'quarter' => _addMonths(d, 3, anchorDay),
         _ => null,
       };
 
@@ -268,6 +271,8 @@ class Todo {
         'minutes': minutes,
         'repeat': repeat,
         'done_at': doneAt,
+        'anchor_day': anchorDay,
+        'card_id': cardId,
       };
 
   factory Todo.fromMap(Map<String, Object?> m) => Todo(
@@ -276,6 +281,8 @@ class Todo {
         date: (m['date'] as String?) ?? '',
         minutes: (m['minutes'] as int?) ?? -1,
         repeat: (m['repeat'] as String?) ?? 'none',
+        anchorDay: m['anchor_day'] as int? ?? 0,
+        cardId: m['card_id'] as int?,
         doneAt: (m['done_at'] as String?) ?? '',
       );
 }

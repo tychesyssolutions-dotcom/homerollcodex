@@ -80,7 +80,7 @@ class SimpleAccountsScreen extends StatelessWidget {
                 child: Card(
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                    title: Text(v.displayName(s.lang),
+                    title: Text(v.fullName(s.lang),
                         style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
                     subtitle: Text(
                         v.worksOn(today)
@@ -90,7 +90,7 @@ class SimpleAccountsScreen extends StatelessWidget {
                         style: const TextStyle(fontSize: 15)),
                     trailing: Builder(builder: (_) {
                       final owed = s.outstandingFor(v);
-                      return Text(rupees(owed < 0 ? 0 : owed),
+                      return Text(owed < 0 ? l('creditAhead').replaceAll('{x}', rupees(-owed)) : rupees(owed),
                           style: TextStyle(
                               fontFamily: amountFont,
                               fontSize: 22,

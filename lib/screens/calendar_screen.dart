@@ -166,7 +166,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     children: [
                       Text('${monthNames[s.lang]![_month.month - 1]} ${_month.year}',
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                      Text('${rupees(s.money(monthTotal))}${isCurrent ? ' ${l('soFar')}' : ''}',
+                      Text('${l('helperCharges')} · ${rupees(s.money(monthTotal))}${isCurrent ? ' ${l('soFar')}' : ''}',
                           style: TextStyle(fontSize: 14, color: AppColors.muted)),
                     ],
                   ),

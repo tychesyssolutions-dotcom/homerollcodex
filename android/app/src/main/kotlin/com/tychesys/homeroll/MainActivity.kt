@@ -13,6 +13,19 @@ import java.io.File
 class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "homeroll/settings")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "notifications") return@setMethodCallHandler result.notImplemented()
+                val intent = if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                } else {
+                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + packageName))
+                }
+                startActivity(intent)
+                result.success(null)
+            }
         // With the app lock on: blank in "recent apps", no screenshots.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "homeroll/secure")
             .setMethodCallHandler { call, result ->

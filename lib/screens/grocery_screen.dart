@@ -870,6 +870,12 @@ class _BillSectionState extends State<_BillSection> {
   }
 
   Future<void> _save(AppState s) async {
+    final invalid = [_total, ..._prices.values].any((c) =>
+        c.text.trim().isNotEmpty && parseAmount(c.text) == null);
+    if (invalid) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, 'invalidNumber'))));
+      return;
+    }
     final hadBill = g.amount > 0;
     g.total = parseAmount(_total.text.trim()) ?? 0;
     for (final e in _prices.entries) {

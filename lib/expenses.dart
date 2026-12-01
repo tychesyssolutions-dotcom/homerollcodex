@@ -128,6 +128,7 @@ class RecurringBill {
     this.stmtDate = '',
     this.counts = true,
     this.loanKind = '',
+    this.loanClosed = false,
     this.emiTotal = 0,
     this.emiBefore = 0,
     this.parentId,
@@ -187,6 +188,7 @@ class RecurringBill {
   String loanKind;
 
   /// How many EMIs in all, and how many were paid before it was added here.
+  bool loanClosed;
   int emiTotal;
   int emiBefore;
 
@@ -293,6 +295,7 @@ class RecurringBill {
         'stmt_date': stmtDate,
         'counts': counts ? 1 : 0,
         'loan_kind': loanKind,
+        'loan_closed': loanClosed ? 1 : 0,
         'emi_total': emiTotal,
         'emi_before': emiBefore,
         'parent_id': parentId,
@@ -319,6 +322,7 @@ class RecurringBill {
         stmtDate: (m['stmt_date'] as String?) ?? '',
         counts: ((m['counts'] as int?) ?? 1) == 1,
         loanKind: (m['loan_kind'] as String?) ?? '',
+        loanClosed: m['loan_closed'] == 1,
         emiTotal: (m['emi_total'] as int?) ?? 0,
         emiBefore: (m['emi_before'] as int?) ?? 0,
         parentId: m['parent_id'] as int?,

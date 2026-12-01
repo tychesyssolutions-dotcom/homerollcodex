@@ -2,6 +2,7 @@
 // with a phone number show too; India's emergency numbers are always there.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -16,7 +17,17 @@ import 'voice_screen.dart' show MicInField;
 Future<void> dial(BuildContext context, String phone) async {
   final d = dialable(phone);
   if (d == null) return;
-  await launchUrl(Uri(scheme: 'tel', path: d));
+  try {
+    if (await launchUrl(Uri(scheme: 'tel', path: d))) return;
+  } on PlatformException {
+    // Some tablets have no dialler.
+  }
+  if (!context.mounted) return;
+  final lang = context.read<AppState>().lang;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(phone),
+      action: SnackBarAction(label: tr(lang, 'copyNumber'),
+        onPressed: () => Clipboard.setData(ClipboardData(text: phone)))));
+
 }
 
 class ContactsScreen extends StatefulWidget {

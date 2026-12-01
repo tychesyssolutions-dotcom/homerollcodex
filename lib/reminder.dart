@@ -62,6 +62,14 @@ class Reminder {
     return false;
   }
 
+  static Future<bool?> permissionEnabled() async {
+    await init();
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) return android.areNotificationsEnabled();
+    final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+    return (await ios?.checkPermissions())?.isEnabled;
+  }
+
   /// Next occurrence of [hour]:[minute] after [now], in local time.
   static tz.TZDateTime nextAt(int hour, int minute, tz.TZDateTime now) {
     var t = tz.TZDateTime(now.location, now.year, now.month, now.day, hour, minute);

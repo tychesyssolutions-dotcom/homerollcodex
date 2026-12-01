@@ -300,7 +300,7 @@ class _CardRow extends StatelessWidget {
                   style: FilledButton.styleFrom(
                       backgroundColor: AppColors.success, foregroundColor: Colors.white),
                   onPressed: () => payCardFlow(context, b),
-                  child: Text(l('expPaid'))),
+                  child: Text(l('recordPayment'))),
             ),
           ]);
     }
@@ -665,14 +665,15 @@ class _StatementSheetState extends State<_StatementSheet> {
 /// Full / minimum / other amount; less than full warns about interest.
 Future<void> payCardFlow(BuildContext context, RecurringBill b) async {
   final s = context.read<AppState>();
-  final amount = await showModalBottomSheet<double>(
+  final result = await showModalBottomSheet<(double, DateTime)>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => _PayCardSheet(bill: b),
   );
-  if (amount == null || amount <= 0 || !context.mounted) return;
-  final e = await s.payCard(b, amount);
+  if (result == null || !context.mounted) return;
+  final (amount, paidOn) = result;
+  final e = await s.payCard(b, amount, paidOn: paidOn);
   if (!context.mounted) return;
   final left = s.cardNow(b).left;
   showSaved(context, s.lang,
@@ -692,6 +693,7 @@ class _PayCardSheet extends StatefulWidget {
 }
 
 class _PayCardSheetState extends State<_PayCardSheet> {
+  DateTime? _paidOn;
   int _pick = 0; // 0 full, 1 minimum, 2 other
   final _other = TextEditingController();
 
@@ -760,6 +762,13 @@ class _PayCardSheetState extends State<_PayCardSheet> {
                 decoration:
                     InputDecoration(prefixText: '₹ ', errorText: amountError(s.lang, _other.text)),
               ),
+            ListTile(leading: const Icon(Icons.calendar_today_outlined),
+              title: Text(l('payOn')), subtitle: Text(shortDate(s.lang, _paidOn ?? s.now())),
+              onTap: () async {
+                final date = await showDatePicker(context: context, initialDate: _paidOn ?? s.now(),
+                    firstDate: DateTime.tryParse(b.stmtDate) ?? s.now(), lastDate: s.now());
+                if (date != null && mounted) setState(() => _paidOn = date);
+              }),
             if (amount > 0 && amount < full)
               Container(
                 margin: const EdgeInsets.only(top: 10),
@@ -777,9 +786,9 @@ class _PayCardSheetState extends State<_PayCardSheet> {
                   minimumSize: const Size.fromHeight(56),
                   backgroundColor: AppColors.success,
                   foregroundColor: Colors.white),
-              onPressed: amount <= 0 || amountError(s.lang, _other.text) != null
+              onPressed: amount <= 0 || amount > full || (_pick == 2 && amountError(s.lang, _other.text) != null)
                   ? null
-                  : () => Navigator.pop(context, amount),
+                  : () => Navigator.pop(context, (amount, _paidOn ?? s.now())),
               child: Text('${l('save')} · ${rupees(amount)}',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ),
@@ -1057,11 +1066,11 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
 
   Future<void> _save(AppState s) async {
     final cardEmi = _kind == 'card';
-    final total = int.tryParse(_total.text.trim()) ?? 0;
-    final before = int.tryParse(_before.text.trim()) ?? 0;
+    final total = _total.text.trim().isEmpty ? 0 : parseIntAny(_total.text) ?? -1;
+    final before = _before.text.trim().isEmpty ? 0 : parseIntAny(_before.text) ?? -1;
     String? problem = amountError(s.lang, _amount.text);
     if ((parseNum(_amount.text.trim()) ?? 0) <= 0) problem ??= tr(s.lang, 'invalidNumber');
-    if (total > 0 && before > total) problem ??= tr(s.lang, 'loanCountBad');
+    if (total < 0 || before < 0 || (total > 0 && before > total)) problem ??= tr(s.lang, 'loanCountBad');
     if (cardEmi && _card == null) problem ??= tr(s.lang, 'loanNoCards');
     if (!cardEmi && _bank.text.trim().isEmpty) problem ??= tr(s.lang, 'loanNeedName');
     if (problem != null) {

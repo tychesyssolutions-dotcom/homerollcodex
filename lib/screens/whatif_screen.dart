@@ -14,6 +14,7 @@ import '../strings.dart';
 import '../theme.dart';
 import '../whatif.dart';
 import 'whatif_more.dart';
+import 'rate_change_screen.dart';
 import 'widgets.dart';
 
 class WhatIfScreen extends StatefulWidget {
@@ -41,7 +42,7 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
     final last = DateTime(t.year, t.month - 1);
     var helpers = 0.0;
     for (final v in s.vendors) {
-      helpers += s.billFor(v, s.periodMonthInView(v, last)).gross;
+      helpers += s.helperSpend(v,last);
     }
     final m = WiMonth(
         helpers: helpers,
@@ -196,6 +197,10 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
                 ],
               ),
             ),
+            if (_changes.length == 1 && _changes.single.kind == WiKind.salary)
+              OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => RateChangeScreen(vendorId: _changes.single.vendorId!, proposed: _changes.single.value))),
+                child: Text(l('applyRate'))),
             const SizedBox(height: 14),
             HeroCard(
               child: Column(

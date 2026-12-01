@@ -144,9 +144,11 @@ class _LoanCalcScreenState extends State<LoanCalcScreen> {
     final emi = emiFor(p, _rate, n);
     final total = roundRupees(emi * n);
     final interest = roundRupees(total - p);
-    final now = _monthNow(s);
     final running = [...s.loans, ...s.cardEmis].where((b) => !s.loanDone(b));
-    final allEmis = running.fold(0.0, (a, b) => a + b.amount) + emi;
+    final existingEmis = running.fold(0.0, (a, b) => a + b.amount);
+    final history = _monthNow(s);
+    final now = history < existingEmis ? existingEmis : history;
+    final allEmis = existingEmis + emi;
     final longer = _years + 2;
     final emiLong = emiFor(p, _rate, longer * 12);
     final intLong = roundRupees(emiLong * longer * 12 - p);
@@ -329,7 +331,7 @@ class _PrepayScreenState extends State<PrepayScreen> {
         const SizedBox(height: 12),
         _hero(
             l('wiLoanEnds'),
-            r.months < 0 ? l('wiNever') : _monthYear(s.lang, endAfter(r.months)),
+            r.months < 0 ? l('wiNever') : r.months == 0 ? l('today') : _monthYear(s.lang, endAfter(r.months)),
             r.months < 0
                 ? ''
                 : _f(l('wiInsteadOf'), {
@@ -373,6 +375,11 @@ class _PrepayScreenState extends State<PrepayScreen> {
     final r = _once
         ? payOff(roundRupees(balance - extra), _rate, payment: b.amount)
         : payOff(balance, _rate, payment: b.amount + extra);
+    if (_once && extra > balance) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          l('payoffLimit').replaceAll('{x}', rupees(balance)))));
+      return;
+    }
     if (r.months < 0) return;
     final ok = await showDialog<bool>(
       context: context,
@@ -387,19 +394,22 @@ class _PrepayScreenState extends State<PrepayScreen> {
     );
     if (ok != true) return;
     final paid = s.emisPaid(b);
+    final updated = RecurringBill.fromMap(b.toMap())
+      ..emiTotal = paid + r.months
+      ..loanClosed = r.months == 0;
     if (_once) {
-      await s.saveExpense(Expense(
+      await s.recordPrepayment(updated, Expense(
           date: ymd(s.now()),
           category: 'emi',
           amount: extra,
           note: '${loanTitle(s, b)} · ${l('wiPrepayWord')}',
           method: 'upi'));
     } else {
-      b.amount = roundRupees(b.amount + extra);
+      updated.amount = roundRupees(b.amount + extra);
+      await s.saveBill(updated);
     }
     // Fewer EMIs left: the ones paid so far plus the new count.
-    b.emiTotal = paid + r.months;
-    await s.saveBill(b);
+
     if (mounted) {
       showSaved(context, s.lang);
       Navigator.pop(context);
@@ -467,7 +477,8 @@ class _CardMinScreenState extends State<CardMinScreen> {
                       foregroundColor: Colors.white),
                   onPressed: () async {
                     final due = c == null ? s.now() : s.cardNow(c).due;
-                    await s.saveTodo(Todo(
+                    final existing = c == null ? null : s.todos.where((t) => t.cardId == c.id && !t.done).firstOrNull;
+                    await s.saveTodo(Todo(id: existing?.id, cardId: c?.id,
                         title: _f(l('wiCardTodo'),
                             {'x': rupees(plan), 'name': c?.cardTitle ?? l('cardShort')}),
                         date: ymd(due),
@@ -522,7 +533,7 @@ class _CardMinScreenState extends State<CardMinScreen> {
               const SizedBox(height: 10),
               AmountBox(question: l('wiPlanQ'), controller: _plan),
               const SizedBox(height: 10),
-              _hero(l('wiPayAllNow'), l('wiNoInterest'),
+              _hero('${l('wiPayAllNow')} · ${rupees(bal)}', l('wiNoInterest'),
                   bal <= 0 ? '' : _f(l('wiSavesVsMin'), {'x': rupees(minOnly.interest)})),
               const SizedBox(height: 10),
               _note(_f(l('wiCardNote'), {'r': qtyText(_rate)})),
@@ -536,8 +547,14 @@ class _CardMinScreenState extends State<CardMinScreen> {
 
 // ─────────────────────────────── Next 12 months ───────────────────────────────
 
-class YearAheadScreen extends StatelessWidget {
+class YearAheadScreen extends StatefulWidget {
   const YearAheadScreen({super.key});
+  @override
+  State<YearAheadScreen> createState() => _YearAheadState();
+}
+
+class _YearAheadState extends State<YearAheadScreen> {
+  double _saved = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -547,7 +564,16 @@ class YearAheadScreen extends StatelessWidget {
     final maxT = f.fold(0.0, (a, m) => m.total > a ? m.total : a);
     final usual = f.isEmpty ? 0.0 : f.map((m) => m.usual).reduce((a, b) => a + b) / f.length;
     final heavy = [for (final m in f) if (m.items.isNotEmpty) m];
-    final extraYear = f.fold(0.0, (a, m) => a + m.extra);
+    double cumulative = 0, monthly = 0;
+    int deposits = 0;
+    for (var i = 0; i < f.length; i++) {
+      cumulative += f[i].extra;
+      final needed = (cumulative - _saved) / (i + 1);
+      if (needed > monthly) {
+        monthly = needed;
+        deposits = i + 1;
+      }
+    }
     return Scaffold(
       appBar: AppBar(title: Text(l('wiYearTitle'))),
       body: ListView(
@@ -619,7 +645,8 @@ class YearAheadScreen extends StatelessWidget {
                         ),
                         Text(x.emoji, style: const TextStyle(fontSize: 18)),
                         const SizedBox(width: 6),
-                        Expanded(child: Text(x.text, style: const TextStyle(fontSize: 14))),
+                        Expanded(child: Text(x.unpriced ? '${x.text} · ${l('unknownCost')}' : x.text,
+                            style: const TextStyle(fontSize: 14))),
                         if (x.amount > 0)
                           Text(rupees(x.amount),
                               style: const TextStyle(fontFamily: amountFont, fontWeight: FontWeight.w700)),
@@ -629,11 +656,16 @@ class YearAheadScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          if (heavy.any((m) => m.extra > 0))
+            TextField(keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l('setAside'), prefixText: '₹ '),
+              onChanged: (v) => setState(() => _saved = parseAmount(v) ?? 0)),
           _note([
             l('wiYearFrom'),
-            if (extraYear > 0)
-              _f(l('wiPutAside'), {'x': rupees((extraYear / 12 / 100).ceil() * 100.0)}),
-            if (extraYear <= 0) l('wiYearNoHistory'),
+            if (deposits > 0)
+              _f(l('savingDeposits'), {'x': rupees(monthly.ceilToDouble()), 'n': '$deposits',
+                'm': monthNames[s.lang]![f[deposits - 1].month.month - 1]}),
+            if (heavy.isEmpty) l('wiYearNoHistory'),
           ].join(' ')),
         ],
       ),

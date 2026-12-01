@@ -7,7 +7,8 @@ import 'models.dart';
 /// What was overwritten by a bulk save: the (helper, date) slots touched and
 /// the entries that filled them before. Undo puts exactly these back.
 class BulkUndo {
-  BulkUndo(this.slots, this.previous);
+  BulkUndo(this.slots, this.previous, [this.starts = const {}]);
+  final Map<int,String> starts;
   final List<({int vendorId, String date})> slots;
   final List<DayEntry> previous;
 

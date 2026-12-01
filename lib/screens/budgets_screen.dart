@@ -76,9 +76,11 @@ class BudgetsScreen extends StatelessWidget {
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
                         color: Colors.white)),
-                if (monthly <= 0)
-                  Text(l('monthBudgetHint'),
-                      style: const TextStyle(fontSize: 13, color: Color(0xFFFFF8EF))),
+                OutlinedButton(onPressed: () async {
+                  final r = await askNumber(context, lang: s.lang, title: l('budget'),
+                      label: '₹', initial: monthly > 0 ? monthly : null);
+                  if (r != null) await s.setMonthlyBudget(r.value);
+                }, child: Text(l('budget'), style: const TextStyle(color: Colors.white))),
                 const BudgetBar(),
               ],
             ),

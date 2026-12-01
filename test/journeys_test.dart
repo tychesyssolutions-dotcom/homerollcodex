@@ -176,7 +176,7 @@ void main() {
     await tap(t, find.text('Petrol'));
     await tap(t, find.text('Save'));
     expect(s.expenses.single.amount, 500);
-    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Money'));
     await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Petrol'));
     await t.enterText(find.byType(TextFormField).first, '600');
@@ -268,7 +268,7 @@ void main() {
 
   testWidgets('a monthly bill from Payments: add it, Paid there → it moves to next month', (t) async {
     final s = await start(t, (_) async {});
-    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Money'));
     await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('🏢 Society maintenance'));
@@ -304,7 +304,7 @@ void main() {
 
   testWidgets('rent that writes itself: no Paid to tap, written once on the 1st', (t) async {
     final s = await start(t, (_) async {});
-    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Money'));
     await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('🏠 Rent'));
@@ -347,7 +347,7 @@ void main() {
   testWidgets('second Electricity bill: must be named; the first gets a name too', (t) async {
     final s = await start(t, (s) => s.saveBill(
         RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
-    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Money'));
     await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('⚡ Electricity'));
@@ -387,7 +387,7 @@ void main() {
 
   testWidgets('credit card: add it, bill comes, note it, pay minimum then the rest', (t) async {
     final s = await start(t, (_) async {});
-    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Money'));
     await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Credit cards'));
     await tap(t, find.text('Add a credit card'));
@@ -417,7 +417,7 @@ void main() {
     await t.runAsync(() => s.reloadFromDb());
     await t.pumpAndSettle();
     expect(find.textContaining('Due tomorrow'), findsWidgets);
-    await tap(t, find.text('Paid'));
+    await tap(t, find.text('Record payment'));
     await tap(t, find.text('Minimum only'));
     expect(find.textContaining('charges interest'), findsOneWidget);
     await tap(t, find.text('Save · ₹920'));
@@ -425,6 +425,7 @@ void main() {
     await t.pump(const Duration(seconds: 10));
 
     // Back on Today: Needs attention still has it, with what's left.
+    await tap(t, find.byType(BackButton));
     await tap(t, find.byType(BackButton));
     await tap(t, find.text('Today'));
     expect(find.textContaining('₹17,530'), findsWidgets);
@@ -438,7 +439,7 @@ void main() {
 
   testWidgets('a car loan on auto-debit: shows how many are paid, writes itself', (t) async {
     final s = await start(t, (_) async {});
-    await tap(t, find.text('Payments'));
+    await tap(t, find.text('Money'));
     await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('EMIs and loans'));
     await tap(t, find.text('Add an EMI or loan'));
@@ -545,7 +546,6 @@ void main() {
 
   testWidgets('contacts: add one from My home, it shows with a call button', (t) async {
     final s = await start(t, (_) async {});
-    await tap(t, find.text('Helpers'));
     await tap(t, find.text('My home'));
     await tap(t, find.text('Contacts'));
     await tap(t, find.text('Add'));

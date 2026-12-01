@@ -21,6 +21,7 @@ import 'package:ghar_hisab/screens/days_flow_screen.dart';
 import 'package:ghar_hisab/screens/expenses_screen.dart';
 import 'package:ghar_hisab/screens/grocery_screen.dart';
 import 'package:ghar_hisab/screens/home_vault_screen.dart';
+import 'package:ghar_hisab/screens/money_screen.dart';
 import 'package:ghar_hisab/screens/pay_screen.dart';
 import 'package:ghar_hisab/screens/rate_change_screen.dart';
 import 'package:ghar_hisab/screens/reports_screen.dart';
@@ -135,6 +136,7 @@ void main() {
         'Year ahead': (_) => const YearAheadScreen(),
         'Save goal': (_) => const GoalScreen(),
         'Budgets': (_) => const BudgetsScreen(),
+        'Money': (_) => const MoneyScreen(),
         'My home': (_) => const MyHomeScreen(),
         'Appliances': (_) => const AppliancesScreen(),
         'Appliance': (s) => ApplianceScreen(id: s.appliances.single.id!),
@@ -160,6 +162,7 @@ void main() {
           addTearDown(t.view.reset);
           final s = await household(t, lang);
           final problems = <String>[];
+          final previousHandler = FlutterError.onError;
           FlutterError.onError = (d) {
             if (problems.length > 3) return; // one screen can flood: keep the first few
             final where = d.toString().split('\n').where((x) => x.contains('file:///') && x.contains('/lib/')).take(1).join();
@@ -189,7 +192,7 @@ void main() {
             await t.drag(scroll.first, const Offset(0, -4000), warnIfMissed: false);
             await t.pump(const Duration(milliseconds: 100));
           }
-          FlutterError.onError = FlutterError.presentError;
+          FlutterError.onError = previousHandler;
           AppColors.dark = false;
           await t.pumpWidget(const SizedBox());
           await t.pump(const Duration(seconds: 10));

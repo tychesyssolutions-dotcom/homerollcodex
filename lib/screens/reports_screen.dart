@@ -57,7 +57,7 @@ List<_Part> _partsFor(AppState s, DateTime month) {
   final parts = <_Part>[];
   for (var i = 0; i < s.vendors.length; i++) {
     final v = s.vendors[i];
-    final a = s.billFor(v, s.periodMonthInView(v, month)).gross;
+    final a = s.helperSpend(v, month);
     if (a > 0) {
       parts.add(_Part(
           'v${v.id}', v.fullName(s.lang), workPicture(v.presetKey, v.kind), helperColor(v.id), a,

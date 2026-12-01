@@ -12,7 +12,8 @@ import '../numbers.dart';
 /// the amount (with − / +), from when (today is already chosen), Save.
 /// A first price needs no "from when": it covers every day.
 class RateChangeScreen extends StatefulWidget {
-  const RateChangeScreen({super.key, required this.vendorId});
+  const RateChangeScreen({super.key, required this.vendorId, this.proposed});
+  final double? proposed;
   final int vendorId;
 
   @override
@@ -28,7 +29,7 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
     super.initState();
     final s = context.read<AppState>();
     final v = s.vendors.firstWhere((x) => x.id == widget.vendorId);
-    final p = priceOn(v, s.now());
+    final p = widget.proposed ?? priceOn(v, s.now());
     _amount.text = p > 0 ? qtyText(p) : '';
   }
 

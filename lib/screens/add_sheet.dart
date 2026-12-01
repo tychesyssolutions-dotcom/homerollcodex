@@ -16,7 +16,9 @@ import 'grocery_screen.dart' show GroceryPickScreen;
 import 'pay_screen.dart';
 import 'vendor_form_screen.dart';
 import 'voice_screen.dart';
-import 'whatif_screen.dart';
+import 'widgets.dart' show SectionLabel;
+import 'cards_screen.dart';
+import 'contacts_screen.dart';
 
 Future<void> showAddSheet(BuildContext context) async {
   final s = context.read<AppState>();
@@ -62,14 +64,19 @@ Future<void> showAddSheet(BuildContext context) async {
 
   final tiles = <(String, String, VoidCallback)>[
     ('🧾', 'addExpenseTile', () => openAddExpense(context)),
-    ('⚡', 'addBillTile', () => go(const AddBillScreen())),
-    ('💵', 'addPaidTile', paid),
-    ('👥', 'addHelperTile', () => go(const VendorFormScreen())),
+    ('⚡', 'recurringBill', () => go(const AddBillScreen())),
+    ('💵', 'paidHelper', paid),
     (
       '🛒',
       'groceries',
       () => go(GroceryPickScreen(list: GroceryList(date: ymd(s.now()), lines: [])))
     ),
+    ('👥', 'addHelperTile', () => go(const VendorFormScreen())),
+    ('✓', 'todoTile', () => editTodo(context, null)),
+  ];
+  final more = <(String, String, VoidCallback)>[
+    ('💳', 'cardsTitle', () => go(const AddCardScreen())),
+    ('🏦', 'loansTitle', () => go(const AddLoanScreen())),
     (
       '🥕',
       'vegList',
@@ -77,17 +84,60 @@ Future<void> showAddSheet(BuildContext context) async {
     ),
     ('📅', 'severalDays', () => go(const DaysFlowScreen())),
     ('🎤', 'speakToTell', () => go(const VoiceScreen())),
-    ('🧮', 'whatIf', () => go(const WhatIfScreen())),
-    ('✓', 'todoTile', () => editTodo(context, null)),
-    ('🏠', 'myHome', () => go(const MyHomeScreen())),
+    ('📄', 'documents', () => go(const DocForm())),
+    ('📞', 'contactsTitle', () => editContact(context, null)),
+    ('🧊', 'appliances', () => go(const ApplianceForm())),
   ];
+
+  Widget grid(BuildContext sheet, Iterable<(String, String, VoidCallback)> options) =>
+      GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 0.95 /
+            MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
+        children: [
+          for (final (emoji, key, onTap) in options)
+            Material(
+              color: AppColors.card,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: AppColors.line, width: 1.5)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  onTap();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(emoji, style: const TextStyle(fontSize: 30)),
+                      const SizedBox(height: 6),
+                      Text(l(key),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w700, height: 1.25)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
 
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -95,49 +145,11 @@ Future<void> showAddSheet(BuildContext context) async {
           children: [
             Text(l('addWhat'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 14),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.95 /
-                  MediaQuery.textScalerOf(context)
-                      .scale(1)
-                      .clamp(1.0, 2.0), // taller with large text
-              children: [
-                for (final (emoji, key, onTap) in tiles)
-                  Material(
-                    color: AppColors.card,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        side: BorderSide(color: AppColors.line, width: 1.5)),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        onTap();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(emoji, style: const TextStyle(fontSize: 30)),
-                            const SizedBox(height: 6),
-                            Text(l(key),
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 14, fontWeight: FontWeight.w700, height: 1.25)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            for (final group in [('moneyTab', tiles.take(4)), ('myHome', tiles.skip(4))]) ...[
+              SectionLabel(l(group.$1)),
+              grid(ctx, group.$2),
+            ],
+            ExpansionTile(title: Text(l('otherActions')), children: [grid(ctx, more)]),
           ],
         ),
       ),

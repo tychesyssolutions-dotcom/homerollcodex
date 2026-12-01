@@ -46,7 +46,7 @@ void main() {
     await t.pump();
     expect(find.text('Needs attention'), findsOneWidget);
     expect(find.text('Due in 3 days · ~₹1,200'), findsOneWidget);
-    expect(find.text('Payments'), findsOneWidget);
+    expect(find.text('Money'), findsOneWidget);
 
     await t.tap(find.text('＋ Add'));
     await t.pumpAndSettle();
@@ -71,7 +71,7 @@ void main() {
     expect(s.expenses.length, 2); expect(s.expenses.map((e) => e.amount).toList()..sort(), [500, 1240]);
     expect(find.text('Needs attention'), findsNothing);
 
-    await t.tap(find.text('Payments'));
+    await t.tap(find.text('Money'));
     await t.pumpAndSettle();
     await t.tap(find.text('Bills and expenses'));
     await t.pumpAndSettle();

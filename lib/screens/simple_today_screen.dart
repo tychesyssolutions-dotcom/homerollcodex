@@ -14,7 +14,7 @@ import '../theme.dart';
 import '../widget_sync.dart' show todayStatus;
 import '../voice.dart';
 import 'today_screen.dart'
-    show BackupNudge, BudgetBar, KindIcon, ModeToggle, NameNudge, NotNeededButton;
+    show showDues, BackupNudge, BudgetBar, KindIcon, ModeToggle, NameNudge, NotNeededButton;
 import 'voice_screen.dart';
 import 'vendor_detail_screen.dart';
 import 'quick_setup_screen.dart';
@@ -83,8 +83,8 @@ class SimpleTodayScreen extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(l('totalToGive'),
-                            style: TextStyle(fontSize: 18, color: AppColors.gold)),
+                        child: TextButton(onPressed: () => showDues(context, s), child: Text(l('helperGroceryDues'),
+                            style: TextStyle(fontSize: 18, color: AppColors.gold))),
                       ),
                       // Big amounts with large text on a small phone: shrink,
                       // never overflow.

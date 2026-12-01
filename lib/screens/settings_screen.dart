@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -143,6 +144,15 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: Column(
               children: [
+                if (s.alertsBlocked)
+                  ListTile(leading: const Icon(Icons.notifications_off_outlined),
+                    title: Text(l('notifDenied')), onTap: () async {
+                      if (Platform.isAndroid) {
+                        await const MethodChannel('homeroll/settings').invokeMethod<void>('notifications');
+                      } else {
+                        await s.syncAlerts(ask: true);
+                      }
+                    }),
                 SwitchListTile(
                   title: Text(l('billAlertsSet')),
                   value: s.billAlerts,
@@ -355,9 +365,8 @@ Future<void> runBackup(BuildContext context, AppState s, {String? fromText}) asy
       files: [XFile(file.path, mimeType: 'application/json')],
       subject: 'Homeroll backup ${ymd(s.now())}',
     ));
-    // Android often can't tell whether the user picked a target, so only
-    // an explicit dismiss counts as "not backed up".
-    if (fromText == null && result.status != ShareResultStatus.dismissed) {
+    // Advance the export timestamp only when the share target is confirmed.
+    if (fromText == null && result.status == ShareResultStatus.success) {
       await s.markBackedUp();
     }
   } catch (e) {
@@ -480,9 +489,14 @@ class _BackupCardState extends State<_BackupCard> {
   }
 
   Future<void> _restore(AppState s) async {
-    final picked = await FilePicker.pickFile();
-    if (picked == null) return;
-    await _restoreText(s, await picked.xFile.readAsString());
+    try {
+      final picked = await FilePicker.pickFile();
+      if (picked == null) return;
+      final text = await picked.xFile.readAsString();
+      if (mounted) await _restoreText(s, text);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, 'invalidBackup'))));
+    }
   }
 
   /// Checks [text], asks, then replaces everything (used by the file picker

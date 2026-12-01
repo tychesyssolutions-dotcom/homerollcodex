@@ -34,6 +34,8 @@ class _PayScreenState extends State<PayScreen> {
   String _step = 'choose'; // choose → other → confirm → done
   final _amount = TextEditingController();
   Payment? _saved;
+  bool _saving = false;
+  DateTime? _paidOn;
 
   /// The helper's signature for this payment, once taken.
   File? _signature;
@@ -72,20 +74,25 @@ class _PayScreenState extends State<PayScreen> {
         foregroundColor: AppColors.onStrong,
         minimumSize: const Size.fromHeight(64));
 
+    final sentence = (_paidOn == null ? l('paySentence') : l('gaveOn'))
+        .replaceAll('{d}', shortDate(s.lang, _paidOn ?? s.now()))
+        .replaceAll('{name}', name).replaceAll('{x}', rupees(_value));
     Widget body;
     Future<void> record({String note = ''}) async {
-      final p = await s.recordPaid(v, _value, periodMonth: widget.periodMonth, note: note);
-      if (!mounted) return;
-      setState(() {
-        _saved = p;
-        _left = s.outstandingFor(s.vendors.firstWhere((x) => x.id == v.id));
-        _step = 'done';
-      });
-      s.say(l('paySentence')
-          .split('\n')
-          .first
-          .replaceAll('{name}', name)
-          .replaceAll('{x}', rupees(_value)));
+      if (_saving) return;
+      setState(() => _saving = true);
+      try {
+        final p = await s.recordPaid(v, _value, periodMonth: widget.periodMonth, paidOn: _paidOn, note: note);
+        if (!mounted) return;
+        setState(() {
+          _saved = p;
+          _left = s.outstandingFor(s.vendors.firstWhere((x) => x.id == v.id));
+          _step = 'done';
+        });
+        s.say(sentence.split('\n').first);
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
     }
 
     switch (_step) {
@@ -170,12 +177,19 @@ class _PayScreenState extends State<PayScreen> {
                 boxShadow: AppDecor.shadow,
               ),
               child: Text(
-                  l('paySentence').replaceAll('{name}', name).replaceAll('{x}', rupees(_value)),
+                  sentence,
                   style: const TextStyle(fontSize: 22, height: 1.6)),
             ),
             const SizedBox(height: 20),
+            ListTile(leading: const Icon(Icons.calendar_today_outlined),
+              title: Text(l('payOn')), subtitle: Text(shortDate(s.lang, _paidOn ?? s.now())),
+              onTap: () async {
+                final date = await showDatePicker(context: context, initialDate: _paidOn ?? s.now(),
+                    firstDate: DateTime(1990), lastDate: s.now());
+                if (date != null && mounted) setState(() => _paidOn = date);
+              }),
             // Has a UPI ID: pay from here in GPay / PhonePe / Paytm.
-            if (isValidUpiId(v.upiId)) ...[
+            if (isValidUpiId(v.upiId) && (_paidOn == null || ymd(_paidOn!) == ymd(s.now()))) ...[
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary, minimumSize: const Size.fromHeight(64)),
@@ -217,7 +231,7 @@ class _PayScreenState extends State<PayScreen> {
             ],
             FilledButton(
               style: bigGreen(),
-              onPressed: () => record(),
+              onPressed: _saving ? null : () => record(),
               child: Text(l(isValidUpiId(v.upiId) ? 'paidInCash' : 'yesSave'),
                   style: const TextStyle(fontSize: 20)),
             ),
@@ -320,12 +334,12 @@ class _PayScreenState extends State<PayScreen> {
     String l(String k) => tr(s.lang, k);
     final caption = l('receiptText')
         .replaceAll('{name}', name)
-        .replaceAll('{d}', shortDate(s.lang, s.now()))
+        .replaceAll('{d}', shortDate(s.lang, DateTime.parse(_saved!.date)))
         .replaceAll('{x}', rupees(_value))
         .replaceAll('{left}', rupees(_left > 0 ? _left : 0));
     try {
       await sendCard(_receiptKey,
-          fileName: 'receipt_${v.id}_${ymd(s.now())}',
+          fileName: 'receipt_${v.id}_${_saved!.date}',
           caption: caption,
           number: whatsappNumber(v.phone));
     } catch (_) {
@@ -358,7 +372,7 @@ class _PayScreenState extends State<PayScreen> {
       emoji: '🧾',
       title: l('receiptTitle'),
       subtitle:
-          '${v.fullName(lang)} · ${l('paidOnDate').replaceAll('{d}', shortDate(lang, s.now()))}',
+          '${v.fullName(lang)} · ${l('paidOnDate').replaceAll('{d}', shortDate(lang, DateTime.parse(_saved!.date)))}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

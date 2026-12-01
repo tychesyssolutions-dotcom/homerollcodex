@@ -38,6 +38,8 @@ class CheckInScreen extends StatefulWidget {
 class _CheckInScreenState extends State<CheckInScreen> {
   late final List<Vendor> _list;
   int _i = 0;
+  int _prompt = 0;
+  bool _advancing = false;
   bool _listening = false;
   bool _retried = false; // one "say again" per question
   bool _useMic = true;
@@ -79,25 +81,28 @@ class _CheckInScreenState extends State<CheckInScreen> {
   Future<void> _ask() async {
     if (!mounted) return;
     final s = context.read<AppState>();
+    if (_advancing) return;
     if (_i >= _list.length) return _finish();
+    final prompt = ++_prompt;
+    bool current() => mounted && !_advancing && prompt == _prompt;
     final v = _list[_i];
     await Voice.sayAndWait(_question(s, v), s.lang);
-    if (!mounted || !_useMic) return;
+    if (!current() || !_useMic) return;
     setState(() {
       _listening = true;
       _hint = '';
     });
     // Short listen: a yes / no takes a second or two.
     var r = await Voice.listen(s.lang, maxListen: const Duration(seconds: 6));
-    if (!mounted) return;
+    if (!current()) return;
     // Nothing heard: ask once more, then fall back to the buttons.
     if (r.error == ListenError.noSpeech && !_retried) {
       _retried = true;
       setState(() => _hint = tr(s.lang, 'ciOnceMore'));
       await Voice.sayAndWait(tr(s.lang, 'ciOnceMore'), s.lang);
-      if (!mounted) return;
+      if (!current()) return;
       r = await Voice.listen(s.lang, maxListen: const Duration(seconds: 6));
-      if (!mounted) return;
+      if (!current()) return;
     }
     setState(() => _listening = false);
     if (r.error != ListenError.none) {
@@ -114,11 +119,18 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
   Future<void> _answer(bool came) async {
     final s = context.read<AppState>();
-    await Voice.stopListening();
+    if (_advancing || _i >= _list.length) return;
+    _advancing = true;
+    _prompt++;
     final v = _list[_i];
-    // Saved either way, so the check-in doesn't ask again today.
-    await s.setDay(v, s.now(), came ? DayStatus.came : DayStatus.skipped,
-        qty: came && v.kind == VendorKind.delivery ? v.defaultQty : null);
+    try {
+      await Voice.stopListening();
+      await s.setDay(v, s.now(), came ? DayStatus.came : DayStatus.skipped,
+          qty: came && v.kind == VendorKind.delivery ? v.defaultQty : null);
+    } finally {
+      _advancing = false;
+    }
+    if (!mounted) return;
     _answers.add((v: v, came: came));
     setState(() {
       _i++;
@@ -130,7 +142,15 @@ class _CheckInScreenState extends State<CheckInScreen> {
   }
 
   Future<void> _skip() async {
-    await Voice.stopListening();
+    if (_advancing || _i >= _list.length) return;
+    _advancing = true;
+    _prompt++;
+    try {
+      await Voice.stopListening();
+    } finally {
+      _advancing = false;
+    }
+    if (!mounted) return;
     setState(() {
       _i++;
       _listening = false;

@@ -14,7 +14,6 @@ import '../numbers.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../vault.dart';
-import 'budgets_screen.dart';
 import 'contacts_screen.dart';
 import 'todos_screen.dart';
 import 'dhobi_photos.dart' show askPhotoSource;
@@ -46,7 +45,7 @@ Widget _photo(String path, {double? h, BoxFit fit = BoxFit.cover}) {
       height: h,
       color: AppColors.primarySoft,
       alignment: Alignment.center,
-      child: const Text('🧾', style: TextStyle(fontSize: 28)),
+      child: f == null ? const Text('🧾', style: TextStyle(fontSize: 28)) : Builder(builder: (context) => Tooltip(message: tr(context.read<AppState>().lang, 'missingPhoto'), child: const Icon(Icons.broken_image_outlined))),
     );
   }
   return Image.file(f, height: h, width: double.infinity, fit: fit);
@@ -112,12 +111,13 @@ class MyHomeScreen extends StatelessWidget {
         );
 
     // Coming up: services, warranties ending, renewals (next 30 days).
-    final soon = <(DateTime, String, String, VoidCallback?)>[
+    final soon = <(DateTime, String, String, String, VoidCallback?)>[
       for (final (a, d) in s.servicesDue(days: 30))
         (
           d,
           '${a.emoji} ${a.name} · ${l('serviceWord')}',
           _when(s.lang, d, today),
+          'logServiceAction',
           () => logServiceFlow(context, a, isService: true)
         ),
       for (final a in s.warrantiesEnding())
@@ -125,15 +125,20 @@ class MyHomeScreen extends StatelessWidget {
           DateTime.parse(a.warrantyUntil),
           '${a.emoji} ${a.name} · ${l('warrantyEnds')}',
           _when(s.lang, DateTime.parse(a.warrantyUntil), today),
-          null
+          'open',
+          () => go(ApplianceScreen(id: a.id!))
         ),
       for (final d in s.renewalsDue())
         (
           DateTime.parse(d.renewDate),
           '${d.emoji} ${d.title} · ${l('renewWord')}',
           _when(s.lang, DateTime.parse(d.renewDate), today),
-          null
+          'renewAction',
+          () => go(DocForm(edit: d))
         ),
+      for (final t in s.todosDue)
+        if (t.day != null)
+          (t.day!, t.title, todoLine(s.lang, t, today), 'doneBtn', () => completeTodoFlow(context, t)),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
 
     return Scaffold(
@@ -155,17 +160,10 @@ class MyHomeScreen extends StatelessWidget {
               tile(
                   '🧊',
                   l('appliances'),
-                  _f(l('appliancesSub'), {'n': '${s.appliances.length}', 'w': '$inWarranty'}),
+                  next.isEmpty ? _f(l('appliancesSub'), {'n': '${s.appliances.length}', 'w': '$inWarranty'}) : '${next.first.$1.name} · ${_when(s.lang, next.first.$2, today)}',
                   () => go(const AppliancesScreen())),
               tile('📄', l('documents'), _f(l('documentsSub'), {'n': '${s.documents.length}'}),
                   () => go(const DocumentsScreen())),
-              tile(
-                  '🛠️',
-                  l('upkeep'),
-                  next.isEmpty
-                      ? l('upkeepNone')
-                      : '${next.first.$1.name}: ${_when(s.lang, next.first.$2, today)}',
-                  () => go(const AppliancesScreen(scheduledOnly: true))),
               tile('📞', l('contactsTitle'), l('contactsTile'), () => go(const ContactsScreen())),
               tile(
                   '✓',
@@ -174,8 +172,6 @@ class MyHomeScreen extends StatelessWidget {
                       ? _f(l('todosTile'), {'n': '${s.todos.where((x) => !x.done).length}'})
                       : _f(l('todosToday'), {'n': '${s.todosDue.length}'}),
                   () => go(const TodosScreen())),
-              tile('🎯', l('budgets'), _f(l('budgetsTile'), {'n': '${s.categoryBudgets.length}'}),
-                  () => go(const BudgetsScreen())),
             ],
           ),
           if (soon.isNotEmpty) ...[
@@ -190,10 +186,9 @@ class MyHomeScreen extends StatelessWidget {
                     if (i > 0) Divider(height: 1, color: AppColors.divider),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
+                          Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(soon[i].$2,
@@ -202,10 +197,9 @@ class MyHomeScreen extends StatelessWidget {
                                 Text(soon[i].$3,
                                     style: TextStyle(fontSize: 13, color: AppColors.muted)),
                               ],
-                            ),
                           ),
-                          if (soon[i].$4 != null)
-                            OutlinedButton(onPressed: soon[i].$4, child: Text(l('doneBtn'))),
+                          if (soon[i].$5 != null)
+                            OutlinedButton(onPressed: soon[i].$5, child: Text(l(soon[i].$4))),
                         ],
                       ),
                     ),
@@ -1103,6 +1097,8 @@ class _DocFormState extends State<DocForm> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
+          Text(l('photoLocal'), style: TextStyle(color: AppColors.muted)),
+          if (_d.photo.isNotEmpty && !File(_d.photo).existsSync()) Text(l('missingPhoto')),
           GestureDetector(
             onTap: _d.photo.isEmpty
                 ? null

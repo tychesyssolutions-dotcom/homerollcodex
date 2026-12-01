@@ -7,9 +7,9 @@ import 'checkin_screen.dart' show CheckInScreen;
 import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
-import 'expenses_screen.dart' show PaymentsScreen;
+import 'money_screen.dart';
 import 'calendar_screen.dart';
-import 'reports_screen.dart';
+import 'home_vault_screen.dart';
 import 'settings_screen.dart';
 import 'simple_accounts_screen.dart';
 import 'simple_today_screen.dart';
@@ -115,8 +115,8 @@ class _HomeShellState extends State<HomeShell> {
           TodayScreen(),
           CalendarScreen(),
           VendorsScreen(),
-          PaymentsScreen(),
-          ReportsScreen(),
+          MoneyScreen(),
+          MyHomeScreen(),
         ],
       ),
       bottomNavigationBar: _floating(NavigationBar(
@@ -139,11 +139,11 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
               icon: const Icon(Icons.receipt_long_outlined),
               selectedIcon: const Icon(Icons.receipt_long),
-              label: l('payments')),
+              label: l('moneyTab')),
           NavigationDestination(
-              icon: const Icon(Icons.bar_chart_outlined),
-              selectedIcon: const Icon(Icons.bar_chart),
-              label: l('reports')),
+              icon: const Icon(Icons.home_work_outlined),
+              selectedIcon: const Icon(Icons.home_work),
+              label: l('myHome')),
         ],
       )),
     );

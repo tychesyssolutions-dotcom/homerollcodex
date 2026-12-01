@@ -292,6 +292,7 @@ class AppState extends ChangeNotifier {
 
   // ---- Bill and pay-day reminders ----
 
+  bool get alertsBlocked => _prefs.getBool('alertsBlocked') ?? false;
   bool get billAlerts => _prefs.getBool('billAlerts') ?? true;
   bool get payAlerts => _prefs.getBool('payAlerts') ?? true;
   bool get homeAlerts => _prefs.getBool('homeAlerts') ?? true;
@@ -478,7 +479,17 @@ class AppState extends ChangeNotifier {
       final alerts = alertsNow();
       if (alerts.isNotEmpty && (ask || !(_prefs.getBool('alertPermAsked') ?? false))) {
         await _prefs.setBool('alertPermAsked', true);
-        await Reminder.requestPermission();
+        final granted = await Reminder.requestPermission();
+        await _prefs.setBool('alertsBlocked', !granted);
+        notifyListeners();
+        if (!granted) return;
+      } else if (_prefs.getBool('alertPermAsked') == true) {
+        final enabled = await Reminder.permissionEnabled();
+        if (enabled != null && alertsBlocked == enabled) {
+          await _prefs.setBool('alertsBlocked', !enabled);
+          notifyListeners();
+        }
+        if (enabled == false) return;
       }
       final old = [
         for (final x in _prefs.getStringList('alertIds') ?? const <String>[]) int.parse(x)
@@ -496,8 +507,8 @@ class AppState extends ChangeNotifier {
     var granted = true;
     // Permission is asked only here, when the user switches it on.
     if (on) granted = await Reminder.requestPermission();
-    reminderOn = on;
-    await _prefs.setBool('reminderOn', on);
+    reminderOn = on && granted;
+    await _prefs.setBool('reminderOn', reminderOn);
     notifyListeners();
     await _syncReminder();
     return granted;
@@ -825,6 +836,14 @@ class AppState extends ChangeNotifier {
     unawaited(syncAlerts());
   }
 
+  Future<void> recordPrepayment(RecurringBill b, Expense e) async {
+    await _db.savePrepayment(b, e);
+    bills = await _db.bills();
+    expenses = await _db.expenses();
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
+
   Future<int> deleteBill(RecurringBill b) async {
     final binId = await _db.trashRows(
         'bill', '${expenseCat(b.category).emoji} ${b.fullTitle(lang)}', [('bills', 'id = ?', [b.id])],
@@ -855,8 +874,8 @@ class AppState extends ChangeNotifier {
   /// [amount], the bill stays due with the rest left; otherwise it moves to
   /// its next due date. Returns the expense (for undo).
   Future<Expense> payBill(RecurringBill b, double amount,
-      {String method = 'cash', double? billTotal, String? category}) async {
-    final t = ymd(now());
+      {String method = 'cash', double? billTotal, String? category, DateTime? paidOn}) async {
+    final t = ymd(paidOn ?? now());
     final before = (b.lastPaid, b.partTotal, b.paidDue);
     // The due date this payment is for: the one the user sees as due.
     final dueNow = b.everyDays > 0 ? null : b.nextDue(now());
@@ -946,6 +965,7 @@ class AppState extends ChangeNotifier {
       final items = <FcItem>[];
       var loansNow = 0.0;
       for (final b in [...loans, ...cardEmis]) {
+        if (loanDone(b)) continue;
         final end = loanEnds(b);
         if (end != null && end.isBefore(m)) continue; // finished by then
         if (b.isLoan) loansNow += b.amount;
@@ -956,12 +976,12 @@ class AppState extends ChangeNotifier {
       for (final d in documents) {
         final r = DateTime.tryParse(d.renewDate);
         if (r != null && r.year == m.year && r.month == m.month) {
-          items.add(FcItem(d.emoji, '${d.title} · ${l('renewWord')}'));
+          items.add(FcItem(d.emoji, '${d.title} · ${l('renewWord')}', 0, true));
         }
       }
       final bd = bonusDate;
       if (bd != null && bd.month == m.month) {
-        items.add(FcItem('🪔', l('festivalBonus')));
+        items.add(FcItem('🪔', l('festivalBonus'), 0, true));
       }
       // Last year's same month, when it was well above the usual.
       final ly = DateTime(m.year - 1, m.month);
@@ -1012,7 +1032,7 @@ class AppState extends ChangeNotifier {
 
   /// A loan or card EMI with every EMI paid: no more reminders.
   bool loanDone(RecurringBill b) =>
-      (b.isLoan || b.isCardEmi) && b.emiTotal > 0 && emisPaid(b) >= b.emiTotal;
+      (b.isLoan || b.isCardEmi) && (b.loanClosed || (b.emiTotal > 0 && emisPaid(b) >= b.emiTotal));
 
   /// The month of the last EMI (for "ends Mar 2029").
   DateTime? loanEnds(RecurringBill b) {
@@ -1080,9 +1100,9 @@ class AppState extends ChangeNotifier {
 
   /// Pays a card's bill (all, the minimum, or any amount). Less than all
   /// keeps it due with the rest left.
-  Future<Expense> payCard(RecurringBill b, double amount, {String method = 'upi'}) =>
+  Future<Expense> payCard(RecurringBill b, double amount, {String method = 'upi', DateTime? paidOn}) =>
       payBill(b, amount, method: method, billTotal: b.stmtTotal,
-          category: b.counts ? 'card' : cardRepay);
+          category: b.counts ? 'card' : cardRepay, paidOn: paidOn);
 
   /// What an earlier bill still owes each monthly helper (only those owed).
   Map<Vendor, double> get payDue {
@@ -1101,7 +1121,7 @@ class AppState extends ChangeNotifier {
     final m = DateTime(t.year, t.month);
     var helpers = 0.0;
     for (final v in vendors) {
-      helpers += billFor(v, periodMonthInView(v, m)).gross;
+      helpers += helperSpend(v, m);
     }
     final g = grocerySpend(groceries, m), e = expenseSpend(expenses, m);
     var text = tr(lang, 'askSpent')
@@ -1341,6 +1361,7 @@ class AppState extends ChangeNotifier {
   Future<Todo> completeTodo(Todo t) async {
     final before = Todo.fromMap(t.toMap());
     final d = t.day;
+    if (t.anchorDay == 0 && d != null) t.anchorDay = d.day;
     var next = d == null ? null : t.nextAfter(d);
     // Done late: move on until it's in the future, not to another past date.
     final today = DateTime(now().year, now().month, now().day);
@@ -1491,7 +1512,7 @@ class AppState extends ChangeNotifier {
     if (key == 'helpers') {
       var x = 0.0;
       for (final v in vendors) {
-        x += billFor(v, periodMonthInView(v, m)).gross;
+        x += helperSpend(v, m);
       }
       return roundRupees(x);
     }
@@ -1667,7 +1688,7 @@ class AppState extends ChangeNotifier {
     final today = DateTime(t.year, t.month, t.day);
     var n = 0;
     for (final b in bills) {
-      if (!b.writesItself || b.amount <= 0 || b.isCard || b.isCardEmi) continue;
+      if (loanDone(b) || !b.writesItself || b.amount <= 0 || b.isCard || b.isCardEmi) continue;
       // Never written yet: start from the first due date on or after the day
       // it was added (not just this month's), so a phone left unopened for a
       // while still gets every month.
@@ -2024,9 +2045,9 @@ class AppState extends ChangeNotifier {
   /// (the running one by default). Advances and month-end payments are the
   /// same thing here; balances carry, so the app sorts out the rest.
   Future<Payment> recordPaid(Vendor v, double amount,
-          {DateTime? periodMonth, String note = ''}) =>
+          {DateTime? periodMonth, DateTime? paidOn, String note = ''}) =>
       addPayment(v, periodMonth ?? currentPeriodMonth(v), amount,
-          PaymentKind.settlement, note: note);
+          PaymentKind.settlement, note: note, paidOn: paidOn);
 
   /// Deletes [v]; returns a function that undoes it (everything comes back).
   Future<Future<void> Function()> deleteVendorUndoable(Vendor v) async {
@@ -2179,10 +2200,18 @@ class AppState extends ChangeNotifier {
 
   /// What the month cost (before advances and payments), across helpers.
   /// For months before any helper started this is 0.
+  double helperSpend(Vendor v, DateTime month) {
+    final charges = dayItemsFor(v, month).values.fold(0.0, (sum, day) => sum + day.amount);
+    final key = ym(month);
+    final extras = _months.values.expand((m) => m.payments).where((p) =>
+        p.vendorId == v.id && p.kind == PaymentKind.extra && p.date.startsWith(key));
+    return roundRupees(charges + extras.fold(0.0, (sum, p) => sum + p.amount));
+  }
+
   double totalSpend(DateTime month) {
     double sum = 0;
     for (final v in vendors) {
-      sum += billFor(v, periodMonthInView(v, month)).gross;
+      sum += helperSpend(v, month);
     }
     sum += grocerySpend(groceries, month);
     sum += expenseSpend(expenses, month);
@@ -2249,8 +2278,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Saves many days at once (one transaction). Returns what to undo.
-  Future<BulkUndo> markDays(List<DayEntry> entries) async {
-    final undo = await _db.setDays(entries);
+  Future<BulkUndo> markDays(List<DayEntry> entries, {String? earlierStart}) async {
+    final undo = await _db.setDays(entries, earlierStart: earlierStart);
     await _refreshSlots(undo);
     return undo;
   }
@@ -2262,6 +2291,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _refreshSlots(BulkUndo undo) async {
+    if (undo.starts.isNotEmpty) await _reloadVendors();
     final months = {for (final s in undo.slots) s.date.substring(0, 7)};
     for (final m in months) {
       if (_months.containsKey(m)) await _refreshMonth(m);
@@ -2314,10 +2344,10 @@ class AppState extends ChangeNotifier {
   /// Saves a payment and returns it (with its id, for Undo).
   Future<Payment> addPayment(Vendor v, DateTime month, double amount,
       PaymentKind kind,
-      {String note = ''}) async {
+      {String note = '', DateTime? paidOn}) async {
     final p = Payment(
       vendorId: v.id!,
-      date: ymd(now()),
+      date: ymd(paidOn ?? now()),
       amount: amount,
       kind: kind,
       month: ym(month),

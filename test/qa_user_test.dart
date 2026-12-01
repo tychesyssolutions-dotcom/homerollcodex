@@ -31,6 +31,49 @@ const milk = Vendor(name: 'Milk', presetKey: 'milk', kind: VendorKind.delivery, 
 void main() {
   sqfliteFfiInit();
 
+  test('calendar spending splits a cross-month milk bill and includes a bonus once', () async {
+    final s = await fresh(DateTime(2026, 12, 2));
+    await s.addVendor(milk.copyWith(startDate: '2026-11-10', billStartDay: 10));
+    final v = s.vendors.single;
+    await s.addPayment(v, DateTime(2026, 11), 500, PaymentKind.extra);
+    expect(s.totalSpend(DateTime(2026, 11)), 21 * 60);
+    expect(s.totalSpend(DateTime(2026, 12)), 2 * 60 + 500);
+    final p = await s.recordPaid(v, 100, paidOn: DateTime(2026, 12, 1));
+    expect(p.date, '2026-12-01');
+  });
+
+  test('bulk undo restores the start date and prior attendance', () async {
+    final s = await fresh(DateTime(2026, 12, 2));
+    await s.addVendor(milk);
+    final undo = await s.markDays([DayEntry(vendorId: s.vendors.single.id!,
+        date: '2026-10-30', status: DayStatus.skipped)], earlierStart: '2026-10-30');
+    expect(s.vendors.single.startDate, '2026-10-30');
+    await s.undoMarkDays(undo);
+    expect(s.vendors.single.startDate, milk.startDate);
+  });
+
+  test('monthly tasks return to their original day after February', () async {
+    final s = await fresh(DateTime(2027, 1, 31));
+    await s.saveTodo(Todo(title: 'Rent', date: '2027-01-31', repeat: 'month'));
+    await s.completeTodo(s.todos.single);
+    expect(s.todos.single.date, '2027-02-28');
+    await s.completeTodo(s.todos.single);
+    expect(s.todos.single.date, '2027-03-31');
+  });
+
+  test('settling before the first EMI stops future debits and the forecast', () async {
+    final s = await fresh(DateTime(2026, 12, 1));
+    await s.saveBill(RecurringBill(category: 'emi', loanKind: 'car', since: '2026-12-01',
+        dueDay: 15, autoPay: true, amount: 2000, emiTotal: 12));
+    final settled = RecurringBill.fromMap(s.loans.single.toMap())..loanClosed = true..emiTotal = 0;
+    await s.recordPrepayment(settled, Expense(date: '2026-12-01', category: 'emi', amount: 20000));
+    s.now = () => DateTime(2027, 1, 16);
+    await s.applyAutoBills();
+    expect(s.loanDone(s.loans.single), isTrue);
+    expect(s.expenses.length, 1);
+  });
+
+
   test('maid stops, comes back: the days away are not paid from her leaves', () async {
     final s = await fresh(DateTime(2026, 11, 30));
     await s.addVendor(maid);

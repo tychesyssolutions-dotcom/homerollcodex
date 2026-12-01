@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'dhobi_photos.dart';
+import 'grocery_screen.dart';
 import 'checkin_screen.dart' show CheckInButton;
 import 'attention_cards.dart' show NeedsAttentionCard, UpcomingCard;
 import 'expenses_screen.dart' show ExpenseActionsRow;
@@ -173,6 +174,27 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 }
 
+Future<void> showDues(BuildContext context, AppState s) async {
+  final route = await showModalBottomSheet<Widget>(context: context, showDragHandle: true,
+    builder: (ctx) => SafeArea(child: ListView(shrinkWrap: true, children: [
+      ListTile(title: Text(tr(s.lang, 'helperGroceryDues')), trailing: Text(rupees(s.totalDueNow()))),
+      for (final v in s.vendors)
+        if (s.outstandingFor(v) > 0)
+          ListTile(leading: Text(workPicture(v.presetKey, v.kind)), title: Text(v.fullName(s.lang)),
+              trailing: Text(rupees(s.outstandingFor(v))), onTap: () =>
+              Navigator.pop(ctx, VendorDetailScreen(vendorId: v.id!))),
+      for (final g in s.groceries)
+        if (!g.paid && g.amount > 0)
+          ListTile(leading: Text(g.isVeg ? '🥕' : '🛒'),
+            title: Text(tr(s.lang, g.isVeg ? 'vegList' : 'groceries')),
+            subtitle: Text(shortDate(s.lang, DateTime.parse(g.spendDate))),
+            trailing: Text(rupees(g.amount)), onTap: () => Navigator.pop(ctx, GroceryListScreen(list: g))),
+    ])));
+  if (context.mounted && route != null) {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => route));
+  }
+}
+
 class _DueCard extends StatelessWidget {
   const _DueCard({required this.today});
   final DateTime today;
@@ -199,23 +221,16 @@ class _DueCard extends StatelessWidget {
             .replaceAll('{x}', rupees(diff.abs().roundToDouble()));
       }
     }
-    final daysLeft = daysInMonth(today.year, today.month) - today.day;
-    final billChip = daysLeft == 0
-        ? l('billToday')
-        : daysLeft == 1
-            ? l('billTomorrow')
-            : l('daysToBill').replaceAll('{n}', '$daysLeft');
-
     return HeroCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l('dueSoFar').toUpperCase(),
+          TextButton.icon(onPressed: () => showDues(context, s), icon: Icon(Icons.receipt_long_outlined, color: AppColors.gold), label: Text(l('helperGroceryDues').toUpperCase(),
               style: TextStyle(
                   color: AppColors.gold,
                   fontSize: 12.5,
                   letterSpacing: 1.4,
-                  fontWeight: FontWeight.w700)),
+                  fontWeight: FontWeight.w700))),
           const SizedBox(height: 4),
           Text(rupees(due),
               style: const TextStyle(
@@ -230,8 +245,7 @@ class _DueCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (compare != null) _chip(compare),
-              _chip(billChip),
+              if (compare != null) _chip('${l('estimatedSpend')} · $compare'),
             ],
           ),
           const BudgetBar(),

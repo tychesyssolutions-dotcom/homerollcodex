@@ -939,59 +939,18 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               ],
             ),
             const SizedBox(height: 18),
-            KeyedSubtree(key: _billHintKey, child: _billHint(s)),
-            if (_cat != null)
-              Text('${expenseCat(_cat!).emoji} ${expenseCat(_cat!).name(s.lang)}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            SectionLabel(l('expWhatFor')),
-            if (_catMissing)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(l('expPickCat'), style: TextStyle(color: AppColors.warn)),
-              ),
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              // Taller tiles with large text, so two-line names fit.
-              childAspectRatio: 0.82 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
-              children: [
-                for (final c in expenseCats)
-                  Material(
-                    color: _cat == c.key ? AppColors.primarySoft : AppColors.card,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                          color: _cat == c.key ? AppColors.primary : AppColors.border,
-                          width: _cat == c.key ? 2 : 1),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => _chooseCategory(c.key),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(c.emoji, style: const TextStyle(fontSize: 28)),
-                            const SizedBox(height: 4),
-                            Text(c.name(s.lang),
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: _cat == c.key ? FontWeight.w700 : FontWeight.w500)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            DropdownButtonFormField<String>(
+              key: ValueKey(_cat),
+              initialValue: _cat,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l('expWhatFor'),
+                  errorText: _catMissing ? l('expPickCat') : null),
+              items: [for (final category in expenseCats)
+                DropdownMenuItem(value: category.key,
+                    child: Row(children: [Text(category.emoji), const SizedBox(width: 10), Text(category.name(s.lang))]))],
+              onChanged: _saving ? null : (value) { if (value != null) _chooseCategory(value); },
             ),
-
+            KeyedSubtree(key: _billHintKey, child: _billHint(s)),
             const SizedBox(height: 18),
             Wrap(
               spacing: 8,

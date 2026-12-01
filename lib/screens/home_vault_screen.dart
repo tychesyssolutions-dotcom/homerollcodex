@@ -162,7 +162,7 @@ class MyHomeScreen extends StatelessWidget {
                   l('appliances'),
                   next.isEmpty ? _f(l('appliancesSub'), {'n': '${s.appliances.length}', 'w': '$inWarranty'}) : '${next.first.$1.name} · ${_when(s.lang, next.first.$2, today)}',
                   () => go(const AppliancesScreen())),
-              tile('📄', l('documents'), _f(l('documentsSub'), {'n': '${s.documents.length}'}),
+              tile('📄', l('documents'), '${s.documents.length} · ${l(s.lockEnabled ? 'docsLocked' : 'docsLockOff')}',
                   () => go(const DocumentsScreen())),
               tile('📞', l('contactsTitle'), l('contactsTile'), () => go(const ContactsScreen())),
               tile(

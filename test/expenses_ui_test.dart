@@ -63,7 +63,10 @@ void main() {
     await t.tap(saveAction());
     await t.pump();
     expect(find.text('Please tap what it was for.'), findsOneWidget);
-    await t.tap(find.text('Petrol'));
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Petrol').last);
+    await t.pumpAndSettle();
     await t.tap(saveAction());
     await settle(t);
     expect(s.expenses.single.amount, 500);
@@ -80,7 +83,7 @@ void main() {
 
     await t.tap(find.text('Money'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Bills and expenses'));
+    await t.tap(find.text('Household bills'));
     await t.pumpAndSettle();
     expect(find.textContaining('₹1,740'), findsWidgets);
   });

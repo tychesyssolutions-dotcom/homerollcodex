@@ -13,8 +13,15 @@ import 'reports_screen.dart';
 import 'whatif_more.dart';
 import 'whatif_screen.dart';
 
-class MoneyScreen extends StatelessWidget {
+class MoneyScreen extends StatefulWidget {
   const MoneyScreen({super.key});
+
+  @override
+  State<MoneyScreen> createState() => _MoneyScreenState();
+}
+
+class _MoneyScreenState extends State<MoneyScreen> {
+  int _section = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +41,12 @@ class MoneyScreen extends StatelessWidget {
             label: Text(l('add'))),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
+        Wrap(spacing: 8, children: [
+          for (final entry in [(0, 'toPayTab'), (1, 'spendingTab'), (2, 'planTab')])
+            ChoiceChip(label: Text(l(entry.$2)), selected: _section == entry.$1,
+                onSelected: (_) => setState(() => _section = entry.$1)),
+        ]),
+        const SizedBox(height: 12),
         HeroCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${monthNames[s.lang]![month.month - 1]} · ${l('costsSoFar')}',
@@ -61,7 +74,7 @@ class MoneyScreen extends StatelessWidget {
                   ]),
                 )),
         ])),
-        if (household.isNotEmpty)
+        if (_section == 0 && household.isNotEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               ListTile(leading: Text(expenseCat(household.first.category).emoji),
@@ -70,7 +83,7 @@ class MoneyScreen extends StatelessWidget {
                 trailing: Text(rupees(household.first.partTotal > 0 ? s.billLeft(household.first) : household.first.amount))),
               FilledButton(onPressed: () => payBillFlow(context, household.first), child: Text(l('recordPayment'))),
             ]))),
-        if (due.isNotEmpty)
+        if (_section == 0 && due.isNotEmpty)
           Card(
               child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -92,10 +105,14 @@ class MoneyScreen extends StatelessWidget {
           final columns = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 260 ? 1 : 2;
           return Wrap(spacing: 8, runSpacing: 8, children: [
             for (final item in <(String, String, Widget)>[
-              ('💳', 'cardsTitle', const CardsScreen()),
-              ('🏦', 'loansTitle', const LoansScreen()),
-              ('🎯', 'budgets', const BudgetsScreen()),
-              ('🧮', 'whatIf', const WhatIfScreen()),
+              if (_section == 0) ...[
+                ('💳', 'cardsTitle', const CardsScreen()),
+                ('🏦', 'loansTitle', const LoansScreen()),
+              ],
+              if (_section == 2) ...[
+                ('🎯', 'budgets', const BudgetsScreen()),
+                ('🧮', 'whatIf', const WhatIfScreen()),
+              ],
             ])
               SizedBox(
                   width: (box.maxWidth - (columns - 1) * 8) / columns,
@@ -108,10 +125,15 @@ class MoneyScreen extends StatelessWidget {
           ]);
         }),
         for (final item in <(String, String, Widget)>[
-          ('🧾', 'expBillsAndExpenses', const PaymentsScreen(initialPart: 1)),
-          ('👥', 'bills', const PaymentsScreen()),
-          ('📊', 'reports', const ReportsScreen()),
-          ('📈', 'wiYearTitle', const YearAheadScreen()),
+          if (_section == 0) ...[
+            ('🧾', 'householdBills', const PaymentsScreen(initialPart: 1)),
+            ('👥', 'helperBills', const PaymentsScreen()),
+          ],
+          if (_section == 1) ...[
+            ('🧾', 'expBillsAndExpenses', const PaymentsScreen(initialPart: 1)),
+            ('📊', 'reports', const ReportsScreen()),
+          ],
+          if (_section == 2) ('📈', 'wiYearTitle', const YearAheadScreen()),
         ])
           Card(
               child: ListTile(

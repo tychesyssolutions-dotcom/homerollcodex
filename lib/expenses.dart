@@ -360,6 +360,7 @@ class RecurringBill {
     // Never paid: this month's, unless the bill was added after it (added on
     // the 29th for a bill due on the 1st: the first one is next month's).
     final first = DateTime.parse(since);
+    if (first.isAfter(t)) return firstDueFrom(first);
     final thisOne = on(t.year, t.month);
     return thisOne.isBefore(DateTime(first.year, first.month, first.day))
         ? on(t.year, t.month + 1)

@@ -412,6 +412,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   late DateTime _date;
   bool _scanning = false;
   bool _catMissing = false;
+  bool _saving = false;
+  RecurringBill? _selectedBill;
 
   @override
   void initState() {
@@ -482,6 +484,24 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final d = await showDatePicker(
         context: context, initialDate: _date, firstDate: DateTime(now.year - 2), lastDate: now);
     if (d != null) setState(() => _date = d);
+  }
+
+  Future<void> _submit(AppState s) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final selected = _selectedBill;
+      if (selected != null && selected.category == _cat) {
+        await _payBill(s, selected);
+      } else {
+        await _save(s);
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(s.lang, 'saveRetry'))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _save(AppState s) async {
@@ -568,14 +588,45 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       if (mounted) Navigator.pop(context);
       return;
     }
+    double? total;
+    if (b.isCard && amt > s.cardNow(b).left) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, 'billTotalBad'))));
+      return;
+    }
+    if (!b.isCard && b.partTotal <= 0) {
+      final result = await askNumber(context, lang: s.lang,
+          title: tr(s.lang, 'billTotalQ'), label: '₹',
+          initial: b.amount > amt ? b.amount : amt);
+      if (result == null || !mounted) return;
+      total = result.value;
+      if (total < amt || total <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(s.lang, 'billTotalBad'))));
+        return;
+      }
+    }
+    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(tr(s.lang, 'recordPayment')),
+      content: Text('${b.fullTitle(s.lang)}\n${tr(s.lang, 'billTotalQ')} ${rupees(total ?? (b.isCard ? s.cardNow(b).left : b.partTotal))}\n${tr(s.lang, 'recordPayment')} ${rupees(amt)}\n${shortDate(s.lang, _date)} · ${_method.toUpperCase()}'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.lang, 'save')))]));
+    if (accepted != true || !mounted) return;
     final e = b.isCard
-        ? await s.payCard(b, amt, method: _method)
-        : await s.payBill(b, amt, method: _method);
+        ? await s.payCard(b, amt, method: _method, paidOn: _date)
+        : await s.payBill(b, amt, method: _method, paidOn: _date, billTotal: total);
     if (!mounted) return;
-    showSaved(context, s.lang,
-        text: _fill(tr(s.lang, 'expBillPaid'), {'x': rupees(amt)}),
-        onUndo: () => s.undoPayBill(b, e));
-    Navigator.pop(context);
+    final left = b.isCard ? s.cardNow(s.bills.firstWhere((x) => x.id == b.id)).left
+        : s.billLeft(s.bills.firstWhere((x) => x.id == b.id));
+    final undo = await showDialog<bool>(context: context, barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.check_circle, color: AppColors.success, size: 48),
+        title: Text(tr(s.lang, 'saved')),
+        content: Text('${b.fullTitle(s.lang)}\n${tr(s.lang, 'recordPayment')} ${rupees(amt)}\n${tr(s.lang, 'payLeft').replaceAll('{x}', rupees(left))}\n${shortDate(s.lang, _date)} · ${_method.toUpperCase()}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.lang, 'undo'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'done'))),
+        ]));
+    if (undo == true) await s.undoPayBill(b, e);
+    if (mounted) Navigator.pop(context);
   }
 
   /// Can be paid now: not one that writes itself, and not paid recently
@@ -624,7 +675,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             ]),
           ),
           OutlinedButton(
-            onPressed: () => Navigator.pushReplacement(
+            onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
                     builder: (_) => _cat == 'card'
@@ -673,17 +724,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                           color: _billOpen(s, b) ? AppColors.muted : AppColors.success)),
                 ]),
               ),
-              _billOpen(s, b)
-                  ? FilledButton(
-                      style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.success, foregroundColor: Colors.white),
-                      onPressed: () => _payBill(s, b),
-                      child: Text(l('expThisOne')))
-                  : OutlinedButton(onPressed: () => _payBill(s, b), child: Text(l('expThisOne'))),
+              Radio<int>(value: b.id!, groupValue: _selectedBill?.id,
+                onChanged: _saving ? null : (_) => setState(() => _selectedBill = b)),
             ]),
           ),
         const SizedBox(height: 6),
-        Text(l('expOrSeparate'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+        Material(color: Colors.transparent, child: RadioListTile<bool>(value: true, groupValue: _selectedBill == null,
+            title: Text(l('expOrSeparate')),
+            onChanged: _saving ? null : (_) => setState(() => _selectedBill = null))),
       ]),
     );
   }
@@ -753,9 +801,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 minimumSize: const Size.fromHeight(60),
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white),
-            onPressed: () => _save(s),
+            onPressed: _saving ? null : () => _submit(s),
             child:
-                Text(l('save'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                Text(_selectedBill != null && _selectedBill!.category == _cat ? l('recordPayment') : l('save'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
           ),
         ),
       ),
@@ -939,6 +987,8 @@ class _AddBillScreenState extends State<AddBillScreen> {
   String _cat = 'electricity';
   bool _monthly = true;
   int _dueDay = 5;
+  DateTime? _firstDue;
+  bool _autoConsent = false;
   bool _auto = false;
   String _method = 'cash';
   late final TextEditingController _ref;
@@ -979,8 +1029,9 @@ class _AddBillScreenState extends State<AddBillScreen> {
     if (widget.category != null) {
       _cat = widget.category!;
       _monthly = _cat != 'gas';
-      _auto = const {'rent', 'emi', 'society', 'school'}.contains(_cat);
+      _auto = false;
     }
+    _amount.addListener(() { if (mounted) setState(() {}); });
     _name = TextEditingController(text: b?.name ?? '');
     _ref = TextEditingController(text: b?.ref ?? '');
     _days = TextEditingController(text: b != null && b.everyDays > 0 ? '${b.everyDays}' : '30');
@@ -990,6 +1041,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
       if (b.dueDay > 0) _dueDay = b.dueDay;
       _auto = b.autoPay;
       _method = b.method;
+      _autoConsent = b.autoPay;
     }
   }
 
@@ -1002,11 +1054,29 @@ class _AddBillScreenState extends State<AddBillScreen> {
     super.dispose();
   }
 
+  bool _saving = false;
+
+  Future<void> _submit(AppState s) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await _save(s);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(s.lang, 'saveRetry'))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _save(AppState s) async {
-    final every = int.tryParse(parseNum(_days.text.trim())?.round().toString() ?? '') ?? 0;
+    final every = parseIntAny(_days.text) ?? 0;
     String? problem;
     if (!_monthly && (every < 1 || every > 366)) problem = 'expEveryBad';
-    if (amountError(s.lang, _amount.text) != null) problem = 'tooBig';
+    if (_amount.text.trim().isNotEmpty && parseAmount(_amount.text) == null) problem = 'invalidNumber';
+    if (_monthly && _auto && (parseAmount(_amount.text) ?? 0) <= 0) problem = 'invalidNumber';
+    if (_monthly && _auto && !_autoConsent) problem = 'autoConsent';
+
     // Two of a kind must be told apart: a name, not one already used.
     final others = _siblings(s);
     final name = _name.text.trim();
@@ -1034,6 +1104,11 @@ class _AddBillScreenState extends State<AddBillScreen> {
         await s.saveBill(first);
       }
     }
+    if (widget.edit == null && _firstDue == null) {
+      final preview = RecurringBill(category: _cat, since: ymd(s.now()),
+          dueDay: _monthly ? _dueDay : 0, everyDays: _monthly ? 0 : every);
+      _firstDue = preview.nextDue(s.now());
+    }
     final b = widget.edit ?? RecurringBill(category: _cat, since: ymd(s.now()));
     b
       ..category = _cat
@@ -1044,6 +1119,11 @@ class _AddBillScreenState extends State<AddBillScreen> {
       ..autoPay = _monthly && _auto
       ..method = _method
       ..ref = _ref.text.trim();
+    if (_firstDue != null) {
+      b.since = ymd(_monthly ? _firstDue! : _firstDue!.subtract(Duration(days: every)));
+      b.lastPaid = '';
+      b.paidDue = '';
+    }
     await s.saveBill(b);
     if (!mounted) return;
     showSaved(context, s.lang);
@@ -1154,7 +1234,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
                 minimumSize: const Size.fromHeight(60),
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white),
-            onPressed: () => _save(s),
+            onPressed: _saving ? null : () => _submit(s),
             child:
                 Text(l('save'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
           ),
@@ -1184,7 +1264,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
                     if (k == 'gas') _monthly = false;
                     // A new bill: the usual kind for it (rent writes itself).
                     if (widget.edit == null) {
-                      _auto = const {'rent', 'emi', 'society', 'school'}.contains(k);
+                      _auto = false;
                     }
                   }),
                 ),
@@ -1212,12 +1292,28 @@ class _AddBillScreenState extends State<AddBillScreen> {
           AmountBox(question: l('expUsual'), controller: _amount, hint: l('expUsualHint')),
           const SizedBox(height: 18),
           SectionLabel(l('expWhenDue')),
+          ListTile(leading: const Icon(Icons.calendar_today_outlined),
+            title: Text(l('firstDue')),
+            subtitle: Text(_firstDue == null ? l('chooseDate') : shortDate(s.lang, _firstDue!)),
+            onTap: () async {
+              final t = s.now();
+              final picked = await showDatePicker(context: context, initialDate: _firstDue ?? t,
+                  firstDate: DateTime(t.year - 2), lastDate: DateTime(t.year + 5));
+              if (picked != null && mounted) setState(() {
+                _firstDue = picked;
+                _dueDay = picked.day;
+              });
+            }),
+
           BigChoice(
             onTap: () async {
-              setState(() => _monthly = true);
               final d =
                   await pickBillDay(context, s.lang, _dueDay, maxDay: 31, titleKey: 'expWhenDue');
-              if (d != null) setState(() => _dueDay = d);
+              if (d != null) setState(() { _dueDay = d; _monthly = true;
+                final t = s.now();
+                _firstDue = DateTime(t.year, t.month, d);
+                if (_firstDue!.isBefore(DateTime(t.year,t.month,t.day))) _firstDue = DateTime(t.year,t.month + 1,d);
+              });
             },
             background: _monthly ? AppColors.primarySoft : null,
             border: _monthly ? AppColors.primary : null,
@@ -1274,6 +1370,13 @@ class _AddBillScreenState extends State<AddBillScreen> {
               ),
               const SizedBox(height: 10),
             ],
+            if (_firstDue != null)
+              Card(child: Padding(padding: const EdgeInsets.all(16),
+                child: Text('${l(_auto ? 'billAuto' : 'billRemind')} · ${shortDate(s.lang, _firstDue!)}\n${rupees(parseAmount(_amount.text) ?? 0)}',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)))),
+            if (_auto)
+              CheckboxListTile(value: _autoConsent, title: Text(l('autoConsent')),
+                onChanged: (v) => setState(() => _autoConsent = v ?? false)),
             if (_auto)
               Wrap(spacing: 8, children: [
                 for (final m in ['cash', 'upi'])

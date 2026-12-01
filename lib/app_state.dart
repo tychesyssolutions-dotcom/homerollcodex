@@ -883,7 +883,6 @@ class AppState extends ChangeNotifier {
     final paidBefore = billPaidSoFar(b);
     final e = Expense(date: t, category: category ?? b.category, amount: amount, method: method,
         note: _billNote(b), billId: b.id);
-    e.id = await _db.saveExpense(e);
     if (paidBefore + amount >= total - 0.005) {
       b.lastPaid = t; // fully paid: next time
       if (dueNow != null) b.paidDue = ymd(dueNow);
@@ -891,7 +890,14 @@ class AppState extends ChangeNotifier {
     } else {
       b.partTotal = total; // a part: the rest stays due
     }
-    await _db.saveBill(b);
+    try {
+      e.id = await _db.recordBillPayment(b, e);
+    } catch (_) {
+      b.lastPaid = before.$1;
+      b.partTotal = before.$2;
+      b.paidDue = before.$3;
+      rethrow;
+    }
     expenses = await _db.expenses();
     bills = await _db.bills();
     notifyListeners();

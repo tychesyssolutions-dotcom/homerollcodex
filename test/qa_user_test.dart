@@ -31,6 +31,25 @@ const milk = Vendor(name: 'Milk', presetKey: 'milk', kind: VendorKind.delivery, 
 void main() {
   sqfliteFfiInit();
 
+  test('partial bill payment preserves its date and remaining balance after reload', () async {
+    final s = await fresh(DateTime(2026, 12, 2));
+    await s.saveBill(RecurringBill(category: 'electricity', amount: 1240,
+        dueDay: 15, since: '2026-12-01'));
+    await s.payBill(s.bills.single, 500, billTotal: 1240,
+        paidOn: DateTime(2026, 12, 1), method: 'upi');
+    await s.reloadFromDb();
+    expect(s.expenses.single.date, '2026-12-01');
+    expect(s.billLeft(s.bills.single), 740);
+    expect(s.bills.single.lastPaid, isEmpty);
+  });
+
+  test('a recurring bill starts in the selected future month', () {
+    final b = RecurringBill(category: 'rent', amount: 12000,
+        dueDay: 1, since: '2027-03-01');
+    expect(b.nextDue(DateTime(2026, 12, 1)), DateTime(2027, 3, 1));
+  });
+
+
   test('calendar spending splits a cross-month milk bill and includes a bonus once', () async {
     final s = await fresh(DateTime(2026, 12, 2));
     await s.addVendor(milk.copyWith(startDate: '2026-11-10', billStartDay: 10));

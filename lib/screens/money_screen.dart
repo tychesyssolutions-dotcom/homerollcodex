@@ -24,6 +24,8 @@ class MoneyScreen extends StatelessWidget {
     void open(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
     final due = s.cards.where((b) => s.cardNow(b).state == CardState.due).toList()
       ..sort((a, b) => s.cardNow(a).due.compareTo(s.cardNow(b).due));
+    final household = s.billsDue.where((b) => !b.isCard && !b.isCardEmi && !s.loanDone(b)).toList()
+      ..sort((a,b) => a.nextDue(month).compareTo(b.nextDue(month)));
     return Scaffold(
       appBar: AppBar(title: Text(l('moneyTab')), actions: [
         TextButton.icon(
@@ -58,6 +60,15 @@ class MoneyScreen extends StatelessWidget {
                   ]),
                 )),
         ])),
+        if (household.isNotEmpty)
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ListTile(leading: Text(expenseCat(household.first.category).emoji),
+                title: Text(household.first.fullTitle(s.lang)),
+                subtitle: Text(shortDate(s.lang, household.first.nextDue(month))),
+                trailing: Text(rupees(household.first.partTotal > 0 ? s.billLeft(household.first) : household.first.amount))),
+              FilledButton(onPressed: () => payBillFlow(context, household.first), child: Text(l('recordPayment'))),
+            ]))),
         if (due.isNotEmpty)
           Card(
               child: Padding(

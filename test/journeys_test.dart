@@ -311,7 +311,11 @@ void main() {
     await t.enterText(find.byType(TextField).at(2), '15000');
     await tap(t, find.textContaining('Every month, on the'));
     await tap(t, find.text('1st of the month'));
-    expect(find.text('✍️ Write it for me'), findsOneWidget); // rent: chosen already
+    await t.ensureVisible(find.text('✍️ Write it for me'));
+    await tap(t, find.text('✍️ Write it for me'));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await t.pumpAndSettle();
+    await tap(t, find.byType(Checkbox));
     await tap(t, find.text('Save'));
     expect(s.bills.single.writesItself, isTrue);
     expect(find.text('Writes itself'), findsOneWidget);
@@ -337,7 +341,11 @@ void main() {
     await t.enterText(find.byType(TextFormField).first, '1240');
     await tap(t, find.text('Electricity'));
     expect(find.text('Is this one of your bills?'), findsOneWidget);
-    await tap(t, find.text('This one'));
+    await tap(t, find.byType(Radio<int>).first);
+    await tap(t, find.text('Record payment'));
+    await tap(t, find.text('Save'));
+    await tap(t, find.text('Save'));
+    await tap(t, find.text('Done'));
     expect(s.expenses.single.billId, s.bills.single.id);
     expect(s.expenses.single.amount, 1240);
     expect(s.billsDue, isEmpty); // paid
@@ -526,7 +534,10 @@ void main() {
     expect(find.text('Due tomorrow · ₹17,530'), findsOneWidget); // what's left, not ₹18,450
     expect(find.text('Bill comes on 3 Dec'), findsOneWidget); // never paid: not "✓ paid"
     expect(find.textContaining('paid 30'), findsNothing);
-    await tap(t, find.text('This one').first);
+    await tap(t, find.byType(Radio<int>).first);
+    await tap(t, find.text('Record payment'));
+    await tap(t, find.text('Save'));
+    await tap(t, find.text('Done'));
     expect(s.cardNow(s.cards.first).state, CardState.waiting); // paid off
     await finish(t);
   });

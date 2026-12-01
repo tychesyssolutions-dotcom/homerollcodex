@@ -484,6 +484,12 @@ class AppDb {
     return b.id!;
   }
 
+  Future<int> recordBillPayment(RecurringBill b, Expense e) => _db.transaction((txn) async {
+    final id = await txn.insert('expenses', _out('expenses', e.toMap()));
+    await txn.update('bills', _out('bills', b.toMap()), where: 'id = ?', whereArgs: [b.id]);
+    return id;
+  });
+
   Future<void> savePrepayment(RecurringBill b, Expense e) => _db.transaction((txn) async {
     await txn.update('bills', _out('bills', b.toMap()), where: 'id = ?', whereArgs: [b.id]);
     await txn.insert('expenses', _out('expenses', e.toMap()));

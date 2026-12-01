@@ -506,7 +506,7 @@ void main() {
     });
     expect(find.textContaining('You have 2 Electricity bills'), findsOneWidget);
     await tap(t, find.text('Open'));
-    await tap(t, find.text('Home').first);
+    await tap(t, find.widgetWithText(ChoiceChip, 'Home').first);
     await tap(t, find.text('Shop').last);
     await tap(t, find.text('Done'));
     expect(s.bills.map((b) => b.name), unorderedEquals(['Home', 'Shop']));

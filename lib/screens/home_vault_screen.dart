@@ -16,6 +16,8 @@ import '../theme.dart';
 import '../vault.dart';
 import 'contacts_screen.dart';
 import 'todos_screen.dart';
+import 'settings_screen.dart' show SettingsScreen;
+import 'grocery_screen.dart' show GroceryHomeScreen;
 import 'dhobi_photos.dart' show askPhotoSource;
 import 'widgets.dart';
 
@@ -142,7 +144,10 @@ class MyHomeScreen extends StatelessWidget {
     ]..sort((a, b) => a.$1.compareTo(b.$1));
 
     return Scaffold(
-      appBar: AppBar(title: Text(l('myHome'))),
+      appBar: AppBar(title: Text(l('homeTab')), actions: [
+        IconButton(tooltip: l('settings'), icon: const Icon(Icons.settings_outlined),
+          onPressed: () => go(const SettingsScreen())),
+      ]),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
@@ -157,6 +162,7 @@ class MyHomeScreen extends StatelessWidget {
             childAspectRatio: 0.95 /
                 MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
             children: [
+              tile('🛒', l('groceries'), l('vegList'), () => go(const GroceryHomeScreen())),
               tile(
                   '🧊',
                   l('appliances'),

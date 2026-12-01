@@ -6,6 +6,7 @@ import '../strings.dart';
 import '../theme.dart';
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
+import 'settings_screen.dart' show SettingsScreen;
 
 class VendorsScreen extends StatelessWidget {
   const VendorsScreen({super.key});
@@ -17,6 +18,8 @@ class VendorsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        actions: [IconButton(tooltip: l('settings'), icon: const Icon(Icons.settings_outlined),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())))],
         title:
             Text(l('vendors'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
       ),

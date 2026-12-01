@@ -76,7 +76,7 @@ void main() {
     final s = await state(t, simple: false);
     await t.pumpWidget(app(s));
     await t.pump();
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
     await t.runAsync(() => s.setSimpleMode(true));
     await t.pump();
     expect(find.byType(NavigationDestination), findsNWidgets(3));
@@ -119,7 +119,7 @@ void main() {
       ));
       await t.pump();
       expect(t.takeException(), isNull);
-      await t.tap(find.byType(NavigationDestination).at(simple ? 1 : 4));
+      await t.tap(find.byType(NavigationDestination).at(simple ? 1 : 3));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await t.pump();
       expect(t.takeException(), isNull);

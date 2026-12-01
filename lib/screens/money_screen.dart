@@ -6,6 +6,7 @@ import '../expenses.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'add_sheet.dart';
+import 'settings_screen.dart' show SettingsScreen;
 import 'budgets_screen.dart';
 import 'cards_screen.dart';
 import 'expenses_screen.dart';
@@ -35,8 +36,10 @@ class _MoneyScreenState extends State<MoneyScreen> {
       ..sort((a,b) => a.nextDue(month).compareTo(b.nextDue(month)));
     return Scaffold(
       appBar: AppBar(title: Text(l('moneyTab')), actions: [
+        IconButton(tooltip: l('settings'), icon: const Icon(Icons.settings_outlined),
+            onPressed: () => open(const SettingsScreen())),
         TextButton.icon(
-            onPressed: () => showAddSheet(context),
+            onPressed: () => showAddSheet(context, paymentsOnly: true),
             icon: const Icon(Icons.add),
             label: Text(l('add'))),
       ]),

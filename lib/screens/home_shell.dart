@@ -8,7 +8,6 @@ import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'money_screen.dart';
-import 'calendar_screen.dart';
 import 'home_vault_screen.dart';
 import 'settings_screen.dart';
 import 'simple_accounts_screen.dart';
@@ -107,13 +106,12 @@ class _HomeShellState extends State<HomeShell> {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     if (s.simpleMode) return _simple(s, l);
-    if (_tab > 4) _tab = 0;
+    if (_tab > 3) _tab = 0;
     return Scaffold(
       body: IndexedStack(
         index: _tab,
         children: const [
           TodayScreen(),
-          CalendarScreen(),
           VendorsScreen(),
           MoneyScreen(),
           MyHomeScreen(),
@@ -129,10 +127,6 @@ class _HomeShellState extends State<HomeShell> {
               selectedIcon: const Icon(Icons.today),
               label: l('today')),
           NavigationDestination(
-              icon: const Icon(Icons.calendar_month_outlined),
-              selectedIcon: const Icon(Icons.calendar_month),
-              label: l('calendar')),
-          NavigationDestination(
               icon: const Icon(Icons.people_outline),
               selectedIcon: const Icon(Icons.people),
               label: l('vendors')),
@@ -143,7 +137,7 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
               icon: const Icon(Icons.home_work_outlined),
               selectedIcon: const Icon(Icons.home_work),
-              label: l('myHome')),
+              label: l('homeTab')),
         ],
       )),
     );

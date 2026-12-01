@@ -177,7 +177,8 @@ void main() {
 
   testWidgets('expense: add, change the amount, delete, undo — always one, never two', (t) async {
     final s = await start(t, (_) async {});
-    await tap(t, find.text('＋ Add'));
+    await tap(t, find.text('＋ Record money paid'));
+    await tap(t, find.text('Set up something new'));
     await tap(t, find.text('Expense'));
     await t.enterText(find.byType(TextFormField).first, '500');
     await tap(t, find.byType(DropdownButtonFormField<String>));
@@ -206,7 +207,8 @@ void main() {
       await s.payBill(s.bills.single, 25000);
     });
     for (final (answer, count) in [('No, it\'s the same', 1), ('Add again', 2)]) {
-      await tap(t, find.text('＋ Add'));
+      await tap(t, find.text('＋ Record money paid'));
+    await tap(t, find.text('Set up something new'));
       await tap(t, find.text('Expense'));
       await t.enterText(find.byType(TextFormField).first, '25000');
       await tap(t, find.byType(DropdownButtonFormField<String>));
@@ -301,7 +303,7 @@ void main() {
   testWidgets('Calendar: pay the bill on its date; the date then shows it paid', (t) async {
     final s = await start(t, (s) => s.saveBill(
         RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
-    await tap(t, find.text('Calendar'));
+    await tap(t, find.byTooltip('Calendar'));
     await tap(t, find.byIcon(Icons.chevron_right));
     await tap(t, find.text('Paid'));
     await tap(t, saveAction());
@@ -345,7 +347,8 @@ void main() {
       (t) async {
     final s = await start(t, (s) => s.saveBill(
         RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
-    await tap(t, find.text('＋ Add'));
+    await tap(t, find.text('＋ Record money paid'));
+    await tap(t, find.text('Set up something new'));
     await tap(t, find.text('Expense'));
     await t.enterText(find.byType(TextFormField).first, '1240');
     await tap(t, find.byType(DropdownButtonFormField<String>));
@@ -535,7 +538,8 @@ void main() {
       await s.saveBill(RecurringBill(category: 'card', bank: 'SBI Card', ref: '9012', stmtDay: 3,
           dueDay: 21, since: '2026-11-30'));
     });
-    await tap(t, find.text('＋ Add'));
+    await tap(t, find.text('＋ Record money paid'));
+    await tap(t, find.text('Set up something new'));
     await tap(t, find.text('Expense'));
     await t.enterText(find.byType(TextFormField).first, '17530');
     await tap(t, find.byType(DropdownButtonFormField<String>));
@@ -554,7 +558,8 @@ void main() {
   testWidgets('a budget: spending past 80% through the screens shows the warning', (t) async {
     final s = await start(t, (s) => s.setCategoryBudget('petrol', 1000));
     expect(find.textContaining('Petrol'), findsNothing);
-    await tap(t, find.text('＋ Add'));
+    await tap(t, find.text('＋ Record money paid'));
+    await tap(t, find.text('Set up something new'));
     await tap(t, find.text('Expense'));
     await t.enterText(find.byType(TextFormField).first, '900');
     await tap(t, find.byType(DropdownButtonFormField<String>));
@@ -567,7 +572,7 @@ void main() {
 
   testWidgets('contacts: add one from My home, it shows with a call button', (t) async {
     final s = await start(t, (_) async {});
-    await tap(t, find.text('My home'));
+    await tap(t, find.text('Home'));
     await tap(t, find.text('Contacts'));
     await tap(t, find.text('Add'));
     await t.enterText(find.byType(TextField).at(0), 'Ramesh');
@@ -587,7 +592,7 @@ void main() {
     expect(find.byType(NavigationDestination), findsNWidgets(3));
     await tap(t, find.text('Full'));
     expect(s.simpleMode, isFalse);
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
     await finish(t);
   });
 }

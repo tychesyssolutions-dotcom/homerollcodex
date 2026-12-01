@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'dhobi_photos.dart';
+import 'calendar_screen.dart';
 import 'grocery_screen.dart';
 import 'checkin_screen.dart' show CheckInButton;
 import 'attention_cards.dart' show NeedsAttentionCard, UpcomingCard;
@@ -85,6 +86,8 @@ class _TodayScreenState extends State<TodayScreen> {
                     onPressed: () => Voice.toggle(
                         l('voiceTotal').replaceAll('{x}', rupees(s.totalDueNow())), s.lang),
                   ),
+                IconButton(tooltip: l('calendar'), icon: const Icon(Icons.calendar_month_outlined),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarScreen()))),
                 const ModeToggle(),
                 const SizedBox(width: 4),
                 IconButton.outlined(
@@ -470,6 +473,9 @@ class _VendorCard extends StatelessWidget {
                 Text(vendor.personIn(s.lang),
                     style:
                         TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink)),
+              if (s.entryFor(vendor, today) == null && !waiting && !vendor.isOffDay(today) &&
+                  (vendor.kind == VendorKind.staff || vendor.kind == VendorKind.delivery))
+                Text(l('assumedDay'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
               Text(subtitle, style: TextStyle(fontSize: 13, color: AppColors.muted)),
             ],
           ),
@@ -590,10 +596,10 @@ class _VendorCard extends StatelessWidget {
                 ),
               );
           return Row(children: [
-            btn(came, l('came'), AppColors.success, AppColors.successSoft,
+            btn(entry != null && came, l('came'), AppColors.success, AppColors.successSoft,
                 () => record(DayStatus.came, qty: 1)),
             const SizedBox(width: 8),
-            btn(!came, offToday ? l('notTheirDay') : l('notToday'), AppColors.warn,
+            btn(entry != null && !came, offToday ? l('notTheirDay') : l('notToday'), AppColors.warn,
                 AppColors.softRed, () => record(DayStatus.skipped, qty: 0)),
           ]);
         }
@@ -651,7 +657,7 @@ class _VendorCard extends StatelessWidget {
         final isOff = vendor.isOffDay(today) && entry == null;
         final status = entry?.status ?? (isOff ? DayStatus.holiday : DayStatus.came);
         Widget choice(DayStatus st, String label, Color color, Color soft) {
-          final on = status == st;
+          final on = entry != null && status == st;
           return Expanded(
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(

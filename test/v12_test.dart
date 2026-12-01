@@ -141,7 +141,9 @@ void main() {
     await t.pumpWidget(ChangeNotifierProvider.value(
         value: s, child: MaterialApp(theme: buildTheme('en'), home: const HomeShell())));
     await t.pump();
-    await t.tap(find.text('＋ Add'));
+    await t.tap(find.text('＋ Record money paid'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Set up something new'));
     await t.pumpAndSettle();
     expect(find.text('What do you want to add?'), findsOneWidget);
     await t.tap(find.text('More options'));

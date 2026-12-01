@@ -55,7 +55,9 @@ void main() {
     expect(find.text('Due in 3 days · ~₹1,200'), findsOneWidget);
     expect(find.text('Money'), findsOneWidget);
 
-    await t.tap(find.text('＋ Add'));
+    await t.tap(find.text('＋ Record money paid'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Set up something new'));
     await t.pumpAndSettle();
     await t.tap(find.text('Expense')); // the one Add sheet
     await t.pumpAndSettle();

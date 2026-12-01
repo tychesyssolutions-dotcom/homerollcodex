@@ -11,7 +11,7 @@ import '../theme.dart';
 import 'home_vault_screen.dart';
 import 'todos_screen.dart' show editTodo;
 import 'days_flow_screen.dart';
-import 'expenses_screen.dart' show AddBillScreen, openAddExpense;
+import 'expenses_screen.dart' show AddBillScreen, AddExpenseScreen, PaymentsScreen, openAddExpense;
 import 'grocery_screen.dart' show GroceryPickScreen;
 import 'pay_screen.dart';
 import 'vendor_form_screen.dart';
@@ -20,14 +20,14 @@ import 'widgets.dart' show SectionLabel;
 import 'cards_screen.dart';
 import 'contacts_screen.dart';
 
-Future<void> showAddSheet(BuildContext context) async {
+Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) async {
   final s = context.read<AppState>();
   String l(String k) => tr(s.lang, k);
   void go(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
 
   // "I paid someone": straight to the helper when there is only one.
   Future<void> paid() async {
-    final helpers = s.activeVendors;
+    final helpers = s.vendors.where((v) => v.worksOn(s.now()) || s.outstandingFor(v) != 0).toList();
     if (helpers.isEmpty) {
       go(const VendorFormScreen());
       return;
@@ -60,6 +60,31 @@ Future<void> showAddSheet(BuildContext context) async {
             ),
           );
     if (v != null && context.mounted) go(PayScreen(vendorId: v.id!));
+  }
+
+  if (paymentsOnly) {
+    final destination = await showModalBottomSheet<Object>(context: context,
+      showDragHandle: true, isScrollControlled: true,
+      builder: (ctx) => SafeArea(child: ListView(shrinkWrap: true, children: [
+        ListTile(title: Text(l('paidPurpose'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+        ListTile(leading: const Text('👥'), title: Text(l('payHelperChoice')),
+          onTap: () => Navigator.pop(ctx, 'helper')),
+        ListTile(leading: const Text('⚡'), title: Text(l('householdBills')),
+          onTap: () => Navigator.pop(ctx, const PaymentsScreen(initialPart: 1))),
+        ListTile(leading: const Text('🧾'), title: Text(l('purchaseChoice')),
+          onTap: () => Navigator.pop(ctx, const AddExpenseScreen())),
+        ListTile(leading: const Text('💳'), title: Text(l('cardLoanChoice')),
+          onTap: () => Navigator.pop(ctx, const CardsScreen())),
+        ListTile(title: Text(l('loansTitle')),
+          onTap: () => Navigator.pop(ctx, const LoansScreen())),
+        ListTile(leading: const Icon(Icons.add), title: Text(l('setupNew')),
+          onTap: () => Navigator.pop(ctx, 'setup')),
+      ])));
+    if (!context.mounted || destination == null) return;
+    if (destination == 'setup') { await showAddSheet(context); }
+    else if (destination == 'helper') { await paid(); }
+    else if (destination is Widget) { await Navigator.push(context, MaterialPageRoute(builder: (_) => destination)); }
+    return;
   }
 
   final tiles = <(String, String, VoidCallback)>[

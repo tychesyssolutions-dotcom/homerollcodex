@@ -349,9 +349,9 @@ class ExpenseActionsRow extends StatelessWidget {
                 backgroundColor: AppColors.success,
                 foregroundColor: AppColors.onStrong,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-            onPressed: () => showAddSheet(context),
+            onPressed: () => showAddSheet(context, paymentsOnly: true),
             child: FittedBox(
-                fit: BoxFit.scaleDown, child: Text('＋ ${l('addAny')}', style: text, maxLines: 1)),
+                fit: BoxFit.scaleDown, child: Text('＋ ${l('recordMoney')}', style: text, maxLines: 1)),
           ),
         ),
         const SizedBox(width: 10),

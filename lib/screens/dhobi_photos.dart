@@ -363,6 +363,12 @@ Future<Map<String, double>?> askGivenItems(BuildContext context, AppState s, Ven
             children: [
               Text(l('givenWhat'),
                   style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
+              if (dhobiItemTypes.every((t) => dhobiRate(v, t, today) <= 0))
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(l('noRateYet'),
+                      style: TextStyle(fontSize: 13, color: AppColors.warn)),
+                ),
               const SizedBox(height: 8),
               for (final t in dhobiItemTypes)
                 Padding(

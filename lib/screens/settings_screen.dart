@@ -267,10 +267,14 @@ class SettingsScreen extends StatelessWidget {
               isThreeLine: true,
               onTap: () async {
                 final t = s.now();
-                final d = await showDatePicker(
+                final today = DateTime(t.year, t.month, t.day);
+                final nov1 = DateTime(t.year, 11, 1);
+                final defaultDate = nov1.isBefore(today) ? DateTime(t.year + 1, 11, 1) : nov1;
+                final initial = s.bonusDate ?? defaultDate;
+                final d = await safeDatePicker(
                   context: context,
-                  initialDate: s.bonusDate ?? DateTime(t.year, 11, 1),
-                  firstDate: DateTime(t.year, t.month, t.day),
+                  initialDate: initial.isBefore(today) ? today : initial,
+                  firstDate: today,
                   lastDate: DateTime(t.year + 1, 12, 31),
                   locale: Locale(s.lang),
                   helpText: l('bonusDay'),

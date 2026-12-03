@@ -89,18 +89,24 @@ class GroceryHomeScreen extends StatelessWidget {
             const SizedBox(height: 12),
           ],
           if (lists.isNotEmpty) ...[
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              // Opens a copy to check; saved only when something is kept.
-              onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => GroceryPickScreen(list: lists.first.copyFor(s.now())))),
-              icon: const Icon(Icons.replay),
-              label: Text('${l('grSame')} (${listTitle(s.lang, lists.first)})',
-                  style: const TextStyle(fontSize: 17)),
-            ),
-            const SizedBox(height: 24),
+            for (final prev in [
+              lists.where((x) => !x.isVeg).firstOrNull,
+              lists.where((x) => x.isVeg).firstOrNull,
+            ].nonNulls) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                // Opens a copy to check; saved only when something is kept.
+                onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => GroceryPickScreen(list: prev.copyFor(s.now())))),
+                icon: const Icon(Icons.replay),
+                label: Text('${l('grSame')} (${listTitle(s.lang, prev)})',
+                    style: const TextStyle(fontSize: 17)),
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 16),
             SectionLabel(l('grOld')),
             for (final g in lists)
               Card(

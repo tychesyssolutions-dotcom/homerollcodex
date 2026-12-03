@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghar_hisab/app_state.dart';
 import 'package:ghar_hisab/db.dart';
@@ -7,8 +8,11 @@ import 'package:ghar_hisab/grocery.dart';
 import 'package:ghar_hisab/models.dart';
 import 'package:ghar_hisab/screens/checkin_screen.dart';
 import 'package:ghar_hisab/screens/expenses_screen.dart';
+import 'package:ghar_hisab/screens/settings_screen.dart';
 import 'package:ghar_hisab/screens/vendor_form_screen.dart';
+import 'package:ghar_hisab/screens/vendors_screen.dart';
 import 'package:ghar_hisab/screens/voice_add_helper_screen.dart';
+import 'package:ghar_hisab/screens/voice_screen.dart';
 import 'package:ghar_hisab/screens/widgets.dart';
 import 'package:ghar_hisab/screens/grocery_screen.dart';
 import 'package:ghar_hisab/screens/reports_screen.dart';
@@ -33,7 +37,11 @@ void main() {
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     await t.pumpWidget(ChangeNotifierProvider.value(value: state,
-        child: MaterialApp(theme: buildTheme('en'), home: page(state))));
+        child: MaterialApp(
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('en'), Locale('te'), Locale('hi')],
+            theme: buildTheme('en'),
+            home: page(state))));
     await t.pump();
     return state;
   }
@@ -223,5 +231,48 @@ void main() {
     expect(s.billLeft(updated), 0);
     expect(updated.lastPaid, '2026-01-05');
     expect(updated.nextDue(s.now()), DateTime(2026, 2, 5));
+  });
+
+  testWidgets('festival bonus date picker opens safely in December when unset', (t) async {
+    await mount(t, (_) => const SettingsScreen());
+    final tile = find.text('Festival bonus day');
+    await t.ensureVisible(tile);
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('empty helpers screen offers a direct Add helper button', (t) async {
+    await mount(t, (_) => const VendorsScreen());
+    expect(find.text('Add helper'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('tapping a voice example card answers immediately', (t) async {
+    await mount(t, (_) => const VoiceScreen());
+    await t.tap(find.textContaining('How much did I spend this month?'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('₹'), findsWidgets);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('grocery home shows repeat buttons for both grocery and veg lists', (t) async {
+    final s = await mount(t, (_) => const GroceryHomeScreen());
+    await t.runAsync(() async {
+      await s.saveGroceryList(GroceryList(
+          kind: 'grocery', date: '2026-12-01', lines: [GroceryLine(name: 'Rice', qty: '1 kg')]));
+      await s.saveGroceryList(GroceryList(
+          kind: 'veg', date: '2026-12-02', lines: [GroceryLine(name: 'Tomato', qty: '1 kg')]));
+    });
+    await t.pumpAndSettle();
+    expect(find.textContaining('Same as last time (Grocery list)'), findsOneWidget);
+    expect(find.textContaining('Same as last time (Vegetable list)'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
   });
 }

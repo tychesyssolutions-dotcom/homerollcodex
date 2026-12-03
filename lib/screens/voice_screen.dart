@@ -109,9 +109,14 @@ class _VoiceScreenState extends State<VoiceScreen> {
       });
       return;
     }
-    final intent = parseVoice(r.text, s.vendors, today: s.now());
+    await _handleText(s, r.text);
+  }
+
+  Future<void> _handleText(AppState s, String text) async {
+    String l(String k) => tr(s.lang, k);
+    final intent = parseVoice(text, s.vendors, today: s.now());
     setState(() {
-      _heard = r.text;
+      _heard = text;
       _intent = intent;
     });
 
@@ -334,7 +339,11 @@ class _VoiceScreenState extends State<VoiceScreen> {
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: card('“${l(k)}”'),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => _handleText(s, l(k)),
+                child: card('“${l(k)}”'),
+              ),
             ),
         ];
     }

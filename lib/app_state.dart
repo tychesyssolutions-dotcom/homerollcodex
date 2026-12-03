@@ -800,11 +800,13 @@ class AppState extends ChangeNotifier {
     if (old != null && bill != null) {
       final updated = RecurringBill.fromMap(bill.toMap());
       e.category = bill.isCard ? (bill.counts ? 'card' : cardRepay) : bill.category;
-      e.billDue = old.billDue;
+      final targetDue = _expenseDue(updated, old);
+      e.billDue = targetDue;
       final priorTotal = old.billTotal > 0 ? old.billTotal : bill.partTotal > 0
           ? bill.partTotal : stored.where((x) => x.billId == bill.id &&
-              x.date.substring(0, 7) == old.date.substring(0, 7))
+              _sameBillCycle(updated, x, targetDue))
               .fold(0.0, (sum, x) => sum + x.amount);
+      old.billDue = targetDue;
       old.billTotal = priorTotal;
       e.billTotal = priorTotal;
       _reconcilePayment(updated, old, [for (final row in stored) if (row.id != e.id) row, e]);
@@ -822,12 +824,17 @@ class AppState extends ChangeNotifier {
   /// Moves [e] to the bin (Deleted items). Returns the bin item's id, for
   /// Undo.
   Future<int> deleteExpense(Expense e) async {
-    if (e.billId != null && e.billTotal == 0) {
+    if (e.billId != null) {
       final bill = bills.where((b) => b.id == e.billId).firstOrNull;
-      e.billTotal = bill != null && bill.partTotal > 0 ? bill.partTotal
-          : expenses.where((x) => x.billId == e.billId &&
-              x.date.substring(0, 7) == e.date.substring(0, 7))
-              .fold(0.0, (sum, x) => sum + x.amount);
+      if (bill != null) {
+        if (e.billDue.isEmpty) e.billDue = _expenseDue(bill, e);
+        if (e.billTotal == 0) {
+          e.billTotal = bill.partTotal > 0 ? bill.partTotal
+              : expenses.where((x) => x.billId == e.billId &&
+                  _sameBillCycle(bill, x, e.billDue))
+                  .fold(0.0, (sum, x) => sum + x.amount);
+        }
+      }
     }
     final source = bills.where((b) => b.id != null && b.id == e.billId).firstOrNull;
     final updated = source == null ? null : RecurringBill.fromMap(source.toMap());
@@ -846,14 +853,33 @@ class AppState extends ChangeNotifier {
     return binId;
   }
 
+  String _expenseDue(RecurringBill bill, Expense e) {
+    if (e.billDue.isNotEmpty) return e.billDue;
+    if (bill.everyDays > 0) return e.date;
+    return bill.coveredDueForDate(e.date);
+  }
+
+  bool _sameBillCycle(RecurringBill bill, Expense e, String target) {
+    if (e.billDue.isNotEmpty) return e.billDue == target;
+    if (bill.everyDays > 0) {
+      final a = DateTime.tryParse(e.date);
+      final b = DateTime.tryParse(target);
+      if (a == null || b == null) return e.date.substring(0, 7) == target.substring(0, 7);
+      final gap = (bill.everyDays / 2).floor().clamp(1, 15);
+      return a.difference(b).inDays.abs() <= gap;
+    }
+    return bill.coveredDueForDate(e.date) == target;
+  }
+
   void _reconcilePayment(RecurringBill bill, Expense affected, List<Expense> all) {
-    final target = affected.billDue.isNotEmpty ? affected.billDue
-        : bill.paidDue.isNotEmpty ? bill.paidDue : ymd(bill.nextDue(now()));
+    final target = _expenseDue(bill, affected);
+    final settled = bill.paidDue.isNotEmpty
+        ? bill.paidDue
+        : (bill.lastPaid.isNotEmpty ? bill.coveredDueForDate(bill.lastPaid) : '');
     // Earlier statement corrections must not reopen a later settled statement.
-    if (bill.paidDue.isNotEmpty && target.compareTo(bill.paidDue) < 0) return;
+    if (settled.isNotEmpty && target.compareTo(settled) < 0) return;
     final linked = all.where((e) => e.billId == bill.id).toList();
-    bool inCycle(Expense e) => e.billDue.isNotEmpty ? e.billDue == target
-        : e.date.substring(0, 7) == affected.date.substring(0, 7);
+    bool inCycle(Expense e) => _sameBillCycle(bill, e, target);
     final cycle = linked.where(inCycle).toList();
     final paid = cycle.fold(0.0, (sum, e) => sum + e.amount);
     final total = affected.billTotal > 0 ? affected.billTotal
@@ -864,10 +890,14 @@ class AppState extends ChangeNotifier {
       bill.paidDue = bill.everyDays > 0 ? '' : target;
       bill.partTotal = 0;
     } else {
-      final previous = linked.where((e) => !inCycle(e)).toList()
+      final previous = linked
+          .where((e) => !inCycle(e) && _expenseDue(bill, e).compareTo(target) < 0)
+          .toList()
         ..sort((a, b) => a.date.compareTo(b.date));
       bill.lastPaid = previous.isEmpty ? '' : previous.last.date;
-      bill.paidDue = previous.isEmpty ? '' : previous.last.billDue;
+      bill.paidDue = previous.isEmpty
+          ? ''
+          : (bill.everyDays > 0 ? '' : _expenseDue(bill, previous.last));
       bill.partTotal = paid > 0 ? total : 0;
     }
   }
@@ -901,9 +931,10 @@ class AppState extends ChangeNotifier {
   /// What has been paid towards [b] this time (part payments), or 0.
   double billPaidSoFar(RecurringBill b) {
     if (b.partTotal <= 0) return 0;
+    final due = ymd(b.nextDue(now()));
     return roundRupees(expenses
-        .where((e) => e.billId == b.id && (e.billDue.isNotEmpty
-            ? e.billDue == ymd(b.nextDue(now())) : e.date.compareTo(b.lastPaid) > 0))
+        .where((e) => e.billId == b.id && (b.everyDays > 0 && e.billDue.isEmpty
+            ? e.date.compareTo(b.lastPaid) > 0 : _sameBillCycle(b, e, due)))
         .fold(0.0, (a, e) => a + e.amount));
   }
 

@@ -169,4 +169,59 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });
+
+  test('legacy cross-month part payment keeps remaining due and cycle on delete', () async {
+    SharedPreferences.setMockInitialValues({'lang': 'en'});
+    final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+        singleInstance: false);
+    final s = AppState(db, await SharedPreferences.getInstance());
+    s.now = () => DateTime(2026, 1, 4);
+    await s.reloadFromDb();
+    await s.saveBill(RecurringBill(
+        category: 'electricity', dueDay: 5, since: '2025-11-01',
+        lastPaid: '2026-01-03', paidDue: '2026-01-05'));
+    final bill = s.bills.single;
+    await db.saveExpense(Expense(
+        date: '2025-12-31', category: 'electricity', amount: 500, billId: bill.id));
+    final finalId = await db.saveExpense(Expense(
+        date: '2026-01-03', category: 'electricity', amount: 740, billId: bill.id));
+    await s.reloadFromDb();
+
+    final finalExpense = s.expenses.firstWhere((e) => e.id == finalId);
+    await s.deleteExpense(finalExpense);
+
+    final updated = s.bills.single;
+    expect(updated.nextDue(s.now()), DateTime(2026, 1, 5));
+    expect(updated.partTotal, 1240);
+    expect(s.billPaidSoFar(updated), 500);
+    expect(s.billLeft(updated), 740);
+  });
+
+  test('editing an older legacy bill payment keeps later settled month settled', () async {
+    SharedPreferences.setMockInitialValues({'lang': 'en'});
+    final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+        singleInstance: false);
+    final s = AppState(db, await SharedPreferences.getInstance());
+    s.now = () => DateTime(2026, 1, 10);
+    await s.reloadFromDb();
+    await s.saveBill(RecurringBill(
+        category: 'electricity', dueDay: 5, since: '2025-11-01',
+        lastPaid: '2026-01-05', paidDue: ''));
+    final bill = s.bills.single;
+    final decId = await db.saveExpense(Expense(
+        date: '2025-12-05', category: 'electricity', amount: 1240, billId: bill.id));
+    await db.saveExpense(Expense(
+        date: '2026-01-05', category: 'electricity', amount: 1240, billId: bill.id));
+    await s.reloadFromDb();
+
+    final decEdited = Expense(
+        id: decId, date: '2025-12-05', category: 'electricity', amount: 500, billId: bill.id);
+    await s.saveExpense(decEdited);
+
+    final updated = s.bills.single;
+    expect(updated.partTotal, 0);
+    expect(s.billLeft(updated), 0);
+    expect(updated.lastPaid, '2026-01-05');
+    expect(updated.nextDue(s.now()), DateTime(2026, 2, 5));
+  });
 }

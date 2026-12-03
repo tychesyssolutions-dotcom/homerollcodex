@@ -336,6 +336,25 @@ class RecurringBill {
         parentId: m['parent_id'] as int?,
       );
 
+  /// Monthly: the due date covered by a payment on [paid] (within half a month
+  /// before or after: paid 30 Nov → 1 Dec bill; paid 3 Nov → 1 Nov bill).
+  DateTime _monthlyCovered(DateTime paid) {
+    final from = DateTime(paid.year, paid.month, paid.day - 15);
+    final same = _onDay(from.year, from.month, dueDay);
+    return same.isBefore(from) ? _onDay(from.year, from.month + 1, dueDay) : same;
+  }
+
+  /// Infers the bill occurrence (`yyyy-MM-dd`) covered by a payment on
+  /// [paidDate] when `billDue` was not recorded on older expenses.
+  String coveredDueForDate(String paidDate) {
+    final paid = DateTime.tryParse(paidDate);
+    if (paid == null) return '';
+    if (everyDays > 0) return paidDate;
+    if (isCard && stmtDay > 0) return ymd(dueAfter(lastStatement(paid)));
+    if (dueDay <= 0) return paidDate;
+    return ymd(_monthlyCovered(paid));
+  }
+
   /// The next day this bill is due, given [today].
   /// Monthly: this month's due day, unless already paid this month (then
   /// next month's). Every N days: last paid + N (or since + N).
@@ -359,10 +378,7 @@ class RecurringBill {
     // bill; paid 3 Nov → the 1 Nov bill).
     final paid = DateTime.tryParse(lastPaid);
     if (paid != null) {
-      final from = DateTime(paid.year, paid.month, paid.day - 15);
-      final covered = on(from.year, from.month).isBefore(from)
-          ? on(from.year, from.month + 1)
-          : on(from.year, from.month);
+      final covered = _monthlyCovered(paid);
       return on(covered.year, covered.month + 1);
     }
     // Never paid: this month's, unless the bill was added after it (added on

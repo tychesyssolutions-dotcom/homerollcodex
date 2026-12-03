@@ -130,6 +130,16 @@ class _LoanCalcScreenState extends State<LoanCalcScreen> {
   int _years = 5;
 
   @override
+  void initState() {
+    super.initState();
+    _amount.addListener(_recalculate);
+  }
+
+  void _recalculate() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
     _amount.dispose();
     super.dispose();
@@ -255,9 +265,30 @@ class _PrepayScreenState extends State<PrepayScreen> {
   final _extra = TextEditingController(text: '2000');
 
   @override
+  void initState() {
+    super.initState();
+    _extra.addListener(_recalculate);
+  }
+
+  void _recalculate() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
     _extra.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = context.read<AppState>();
+    final loans = s.loans.where((b) => !s.loanDone(b) && b.emiTotal > 0);
+    if (_loan == null && loans.isNotEmpty) {
+      _loan = loans.first;
+      _rate = loanRateGuess[_loan!.loanKind] ?? 10;
+    }
   }
 
   void _pick(RecurringBill b) => setState(() {
@@ -270,7 +301,6 @@ class _PrepayScreenState extends State<PrepayScreen> {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     final loans = s.loans.where((b) => !s.loanDone(b) && b.emiTotal > 0).toList();
-    if (_loan == null && loans.isNotEmpty) _pick(loans.first);
     final b = _loan;
     final extra = parseAmount(_extra.text) ?? 0;
     Widget body;
@@ -431,6 +461,17 @@ class _CardMinScreenState extends State<CardMinScreen> {
   final _bal = TextEditingController();
   final _plan = TextEditingController();
   double _rate = 3.5; // a month
+
+  @override
+  void initState() {
+    super.initState();
+    _bal.addListener(_recalculate);
+    _plan.addListener(_recalculate);
+  }
+
+  void _recalculate() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {

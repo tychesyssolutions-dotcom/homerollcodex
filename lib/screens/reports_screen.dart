@@ -113,6 +113,17 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   late DateTime _month;
+  bool _loadFailed = false;
+
+  Future<void> _selectMonth(DateTime month) async {
+    setState(() { _month = month; _loadFailed = false; });
+    try {
+      await context.read<AppState>().ensureMonth(month);
+    } catch (_) {
+      if (mounted && _month == month) setState(() => _loadFailed = true);
+    }
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
@@ -280,7 +291,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         IconButton(
                           tooltip: l('previous'),
                           onPressed: () =>
-                              setState(() => _month = DateTime(_month.year, _month.month - 1)),
+                              _selectMonth(DateTime(_month.year, _month.month - 1)),
                           icon: const Icon(Icons.chevron_left),
                         ),
                         Expanded(
@@ -293,13 +304,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           onPressed: isCurrent
                               ? null
                               : () =>
-                                  setState(() => _month = DateTime(_month.year, _month.month + 1)),
+                                  _selectMonth(DateTime(_month.year, _month.month + 1)),
                           icon: const Icon(Icons.chevron_right),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    if (!s.isMonthLoaded(_month))
+                    if (_loadFailed)
+                      TextButton(onPressed: () => _selectMonth(_month), child: Text(l('retry')))
+                    else if (!s.isMonthLoaded(_month))
                       const Padding(
                         padding: EdgeInsets.all(24),
                         child: Center(child: CircularProgressIndicator()),

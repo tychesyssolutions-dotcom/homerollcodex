@@ -116,6 +116,36 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('typing loan amount refreshes EMI and action without another selection', (t) async {
+    await screen(t, const LoanCalcScreen(), (_) async {});
+    await t.enterText(find.byType(TextFormField).first, '100000');
+    await t.pumpAndSettle();
+    expect(find.text('₹2,149'), findsWidgets);
+    expect(find.text('₹10,747'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('typing extra payment refreshes prepayment action', (t) async {
+    await screen(t, const PrepayScreen(), (s) => s.saveBill(RecurringBill(
+        category: 'emi', loanKind: 'car', bank: 'HDFC', amount: 8400, dueDay: 10,
+        since: '2026-12-01', emiTotal: 60, emiBefore: 18)));
+    await t.enterText(find.byType(TextFormField).first, '3000');
+    await t.pumpAndSettle();
+    expect(find.textContaining('Make it real: EMI ₹11,400'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('typing card balance and plan updates results and reminder action', (t) async {
+    await screen(t, const CardMinScreen(), (_) async {});
+    await t.enterText(find.byType(TextFormField).first, '12000');
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField).last, '2000');
+    await t.pumpAndSettle();
+    expect(find.textContaining('Remind me to pay ₹2,000'), findsOneWidget);
+    expect(find.textContaining('PAY IT ALL NOW · ₹12,000'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('take a loan: EMI shown; Make it real opens the EMI filled in', (t) async {
     final s = await screen(t, const LoanCalcScreen(), (_) async {});
     expect(find.text('₹10,747'), findsWidgets);

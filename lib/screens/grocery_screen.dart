@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
@@ -331,6 +332,7 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
   }
 
   bool _leaving = false;
+  late final String _initialList;
 
   Future<void> _seeList(AppState s) async {
     _leaving = true;
@@ -344,6 +346,7 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
   @override
   void initState() {
     super.initState();
+    _initialList = jsonEncode(g.toMap());
     _scroll.addListener(_onScroll);
   }
 
@@ -479,7 +482,8 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
     // Going back keeps what was picked (saved as this list), never loses it.
     return PopScope(
         onPopInvokedWithResult: (didPop, _) {
-          if (didPop && !_leaving && g.lines.isNotEmpty) s.saveGroceryList(g);
+          if (didPop && !_leaving && jsonEncode(g.toMap()) != _initialList &&
+              (g.id != null || g.lines.isNotEmpty)) s.saveGroceryList(g);
         },
         child: Scaffold(
           appBar: AppBar(
@@ -805,6 +809,18 @@ class _BillSection extends StatefulWidget {
 }
 
 class _BillSectionState extends State<_BillSection> {
+  @override
+  void didUpdateWidget(covariant _BillSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    for (final line in _prices.keys.toList()) {
+      if (!g.lines.contains(line)) _prices.remove(line)!.dispose();
+    }
+    for (final line in g.lines) {
+      _prices.putIfAbsent(line, () => TextEditingController(
+          text: line.price > 0 ? qtyText(line.price) : ''));
+    }
+  }
+
   late final TextEditingController _total;
   late final Map<GroceryLine, TextEditingController> _prices;
   bool _each = false;

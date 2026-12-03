@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghar_hisab/app_state.dart';
+import 'package:ghar_hisab/db.dart';
+import 'package:ghar_hisab/grocery.dart';
+import 'package:ghar_hisab/screens/grocery_screen.dart';
+import 'package:ghar_hisab/screens/reports_screen.dart';
+import 'package:ghar_hisab/theme.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  sqfliteFfiInit();
+
+  Future<AppState> mount(WidgetTester t, Widget Function(AppState) page) async {
+    late AppState state;
+    await t.runAsync(() async {
+      SharedPreferences.setMockInitialValues({'onboarded': false, 'lang': 'en'});
+      final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+          singleInstance: false);
+      state = AppState(db, await SharedPreferences.getInstance());
+      state.now = () => DateTime(2026, 12, 3);
+    });
+    t.view.physicalSize = const Size(1080, 4000);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ChangeNotifierProvider.value(value: state,
+        child: MaterialApp(theme: buildTheme('en'), home: page(state))));
+    await t.pump();
+    return state;
+  }
+
+  testWidgets('reports load an older month with no helper history', (t) async {
+    final s = await mount(t, (_) => const ReportsScreen());
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 15; i++) {
+      await t.ensureVisible(find.byIcon(Icons.chevron_left));
+      await t.tap(find.byIcon(Icons.chevron_left));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await t.pump();
+    }
+    expect(s.isMonthLoaded(DateTime(2025, 9)), isTrue);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('grocery pricing includes lines added after the bill section mounted', (t) async {
+    final list = GroceryList(date: '2026-12-03', lines: [
+      GroceryLine(name: 'First item', qty: '1', price: 10),
+    ]);
+    final s = await mount(t, (_) => GroceryListScreen(list: list));
+    final before = find.byType(TextField).evaluate().length;
+    list.lines.add(GroceryLine(name: 'New item', qty: '1'));
+    s.notifyAll();
+    await t.pump();
+    expect(find.byType(TextField).evaluate().length, before + 1);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('back saves removal of the final item in an existing grocery list', (t) async {
+    final list = GroceryList(date: '2026-12-03', lines: [
+      GroceryLine(name: 'Rice', qty: '1 kg'),
+    ]);
+    final state = await mount(t, (_) => Scaffold(body: Builder(builder: (context) =>
+        TextButton(onPressed: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => GroceryPickScreen(list: list))),
+          child: const Text('Edit list')))));
+    await t.runAsync(() => state.saveGroceryList(list));
+    await t.tap(find.text('Edit list'));
+    await t.pumpAndSettle();
+    list.lines.clear();
+    await t.pageBack();
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await t.pumpAndSettle();
+    expect(state.groceries.single.lines, isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('back from an untouched repeated list creates no saved copy', (t) async {
+    final copy = GroceryList(date: '2026-12-03', lines: [
+      GroceryLine(name: 'Rice', qty: '1 kg'),
+    ]);
+    final s = await mount(t, (_) => Scaffold(body: Builder(builder: (context) =>
+        TextButton(onPressed: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => GroceryPickScreen(list: copy))),
+          child: const Text('Open copy')))));
+    await t.tap(find.text('Open copy'));
+    await t.pumpAndSettle();
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(s.groceries, isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+}

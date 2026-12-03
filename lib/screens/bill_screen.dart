@@ -38,7 +38,8 @@ String billMessage(MonthBill b, String lang, {double previous = 0}) {
       lines.add('${l('changedOn')}: $parts');
     }
   }
-  lines.add('${l('payable')}: ${rupees(b.due < 0 ? 0 : b.due)}');
+  final totalDue = roundRupees(b.due + previous);
+  lines.add('${l('payable')}: ${rupees(totalDue < 0 ? 0 : totalDue)}');
   lines.add('');
   lines.add(l('sentWith'));
   return lines.join('\n');

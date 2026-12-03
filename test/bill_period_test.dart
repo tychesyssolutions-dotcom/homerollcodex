@@ -10,6 +10,18 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 DateTime d(int y, int m, int day) => DateTime(y, m, day);
 
 void main() {
+  test('shared payable includes previous debt and credit in every language', () {
+    const v = Vendor(id: 1, name: 'Maid', kind: VendorKind.staff,
+        salary: 3000, startDate: '2026-11-01');
+    final b = computeBill(vendor: v, year: 2026, month: 11, entries: [],
+        payments: [], upTo: d(2026, 11, 30));
+    for (final lang in ['en', 'te', 'hi']) {
+      expect(billMessage(b, lang, previous: 500), contains('₹3,500'));
+      expect(billMessage(b, lang, previous: -500), contains('₹2,500'));
+      expect(billMessage(b, lang, previous: -4000).split('\n').where((x) => x.contains('₹0')), isNotEmpty);
+    }
+  });
+
   group('start day 1 (unchanged)', () {
     const maid = Vendor(
         id: 1, name: 'Maid', kind: VendorKind.staff, salary: 3000,

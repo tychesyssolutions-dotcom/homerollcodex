@@ -50,6 +50,7 @@ const Map<String, Map<String, String>> _t = {
   'setupNew': {'en': 'Set up something new', 'te': 'కొత్తది చేర్చండి', 'hi': 'कुछ नया जोड़ें'},
   'assumedDay': {'en': 'As usual · not confirmed', 'te': 'రోజూలాగే · ఇంకా నిర్ధారించలేదు', 'hi': 'रोज़ जैसा · पुष्टि बाकी'},
   'homeTab': {'en': 'Home', 'te': 'ఇల్లు', 'hi': 'घर'},
+  'retry': {'en': 'Try again', 'te': 'మళ్ళీ ప్రయత్నించండి', 'hi': 'फिर कोशिश करें'},
   'nextDueLabel': {'en': 'Next due date', 'te': 'తర్వాత కట్టాల్సిన తేదీ', 'hi': 'अगली देय तारीख'},
   'firstPaymentDue': {'en': 'First payment due date', 'te': 'మొదట కట్టాల్సిన తేదీ', 'hi': 'पहले भुगतान की देय तारीख'},
   'firstRecording': {'en': 'First recording date', 'te': 'మొదట ఖర్చు నమోదు చేసే తేదీ', 'hi': 'खर्च दर्ज करने की पहली तारीख'},

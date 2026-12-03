@@ -25,7 +25,8 @@ Future<File?> bundlePhoto(int? entryId) async {
 }
 
 /// Saves a photo of a bundle from the camera or the gallery.
-Future<bool> captureBundlePhoto(AppState s, int entryId, ImageSource source) async {
+Future<bool> captureBundlePhoto(AppState s, int entryId, ImageSource source, {BuildContext? context}) async {
+  try {
   final shot = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 80);
   if (shot == null) return false;
   await File(shot.path).copy((await bundlePhotoFile(entryId)).path);
@@ -33,6 +34,11 @@ Future<bool> captureBundlePhoto(AppState s, int entryId, ImageSource source) asy
   PaintingBinding.instance.imageCache.clear();
   s.notifyAll();
   return true;
+  } catch (_) {
+    if (context != null && context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(s.lang, 'photoFailed'))));
+    return false;
+  }
 }
 
 /// Camera or gallery?
@@ -95,7 +101,7 @@ Future<void> offerBundlePhoto(BuildContext context, AppState s, int entryId, dou
     ),
   );
   if (ok != true) return;
-  await captureBundlePhoto(s, entryId, ImageSource.camera);
+  await captureBundlePhoto(s, entryId, ImageSource.camera, context: context);
 }
 
 /// After clothes come back: how many are still with the dhobi, with the
@@ -200,7 +206,7 @@ class BundlePhotoStrip extends StatelessWidget {
       await _confirmDelete(context, s, f);
     } else if (action == 'change') {
       final src = await askPhotoSource(context, s.lang);
-      if (src != null) await captureBundlePhoto(s, e.id!, src);
+      if (src != null) await captureBundlePhoto(s, e.id!, src, context: context);
     }
   }
 
@@ -225,7 +231,7 @@ class BundlePhotoStrip extends StatelessWidget {
 
   Future<void> _add(BuildContext context, AppState s, DayEntry e) async {
     final src = await askPhotoSource(context, s.lang);
-    if (src != null) await captureBundlePhoto(s, e.id!, src);
+    if (src != null) await captureBundlePhoto(s, e.id!, src, context: context);
   }
 
   @override

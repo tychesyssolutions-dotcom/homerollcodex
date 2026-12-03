@@ -450,7 +450,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 
   bool get _dirty => _amount.text != (widget.edit == null ? '' : qtyText(widget.edit!.amount)) ||
-      _note.text != (widget.edit?.note ?? '') || _cat != widget.edit?.category ||
+      _note.text != (widget.edit?.note ?? '') || _cat != (widget.edit?.category == cardRepay ? 'card' : widget.edit?.category) ||
       _method != (widget.edit?.method ?? 'cash');
 
   Future<void> _confirmLeave() async {
@@ -475,7 +475,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     _amount = TextEditingController(text: e == null ? '' : qtyText(e.amount));
     _amount.addListener(() { if (mounted) setState(() {}); });
     _note = TextEditingController(text: e?.note ?? '');
-    _cat = e?.category;
+    _cat = e?.category == cardRepay ? 'card' : e?.category;
     _method = e?.method ?? 'cash';
     _date = e == null ? s.now() : DateTime.parse(e.date);
   }
@@ -501,7 +501,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   Future<void> _scan(AppState s, ImageSource source) async {
     String l(String k) => tr(s.lang, k);
     final messenger = ScaffoldMessenger.of(context);
-    final shot = await ImagePicker().pickImage(source: source, maxWidth: 2000, imageQuality: 85);
+    final shot = await pickHouseholdPhoto(context, source);
     if (shot == null) return;
     setState(() => _scanning = true);
     final reader = TextRecognizer(script: TextRecognitionScript.latin);
@@ -534,7 +534,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   Future<void> _pickDate(AppState s) async {
     final now = s.now();
-    final d = await showDatePicker(
+    final d = await safeDatePicker(
         context: context, initialDate: _date, firstDate: DateTime(now.year - 2), lastDate: now);
     if (d != null) setState(() => _date = d);
   }
@@ -632,7 +632,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       if (again == true) {
         final e = Expense(
             date: ymd(_date),
-            category: _cat!,
+            category: b.isCard && !b.counts ? cardRepay : _cat!,
             amount: amt,
             note: _note.text.trim(),
             method: _method);
@@ -1317,7 +1317,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
             subtitle: Text(_firstDue == null ? l('chooseDate') : shortDate(s.lang, _firstDue!)),
             onTap: widget.edit != null ? null : () async {
               final t = s.now();
-              final picked = await showDatePicker(context: context, initialDate: _firstDue ?? t,
+              final picked = await safeDatePicker(context: context, initialDate: _firstDue ?? t,
                   firstDate: DateTime(t.year - 2), lastDate: DateTime(t.year + 5));
               if (picked != null && mounted) setState(() {
                 _firstDue = picked;

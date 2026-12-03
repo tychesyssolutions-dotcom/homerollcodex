@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghar_hisab/app_state.dart';
 import 'package:ghar_hisab/db.dart';
 import 'package:ghar_hisab/grocery.dart';
+import 'package:ghar_hisab/models.dart';
+import 'package:ghar_hisab/screens/vendor_form_screen.dart';
+import 'package:ghar_hisab/screens/widgets.dart';
 import 'package:ghar_hisab/screens/grocery_screen.dart';
 import 'package:ghar_hisab/screens/reports_screen.dart';
 import 'package:ghar_hisab/theme.dart';
@@ -30,6 +33,36 @@ void main() {
     await t.pump();
     return state;
   }
+
+  testWidgets('saved dates outside an old picker range remain editable', (t) async {
+    await mount(t, (_) => Scaffold(body: Builder(builder: (context) =>
+      TextButton(onPressed: () => safeDatePicker(context: context,
+          initialDate: DateTime(2010, 1, 1), firstDate: DateTime(2024),
+          lastDate: DateTime(2026)), child: const Text('Date')))));
+    await t.tap(find.text('Date'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('saving a helper form preserves a rate changed while it was open', (t) async {
+    final state = await mount(t, (s) => Scaffold(body: Builder(builder: (context) =>
+      TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(
+        builder: (_) => VendorFormScreen(vendor: s.vendors.single))),
+        child: const Text('Edit helper')))));
+    await t.runAsync(() => state.addVendor(const Vendor(name: 'Milk', presetKey: 'milk',
+        kind: VendorKind.delivery, rate: 60, unit: 'L', startDate: '2026-12-01')));
+    await t.tap(find.text('Edit helper'));
+    await t.pumpAndSettle();
+    await t.runAsync(() => state.setPrice(state.vendors.single, 80, DateTime(2026, 12, 3)));
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await t.pumpAndSettle();
+    expect(priceOn(state.vendors.single, state.now()), 80);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('reports load an older month with no helper history', (t) async {
     final s = await mount(t, (_) => const ReportsScreen());

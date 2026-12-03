@@ -250,7 +250,7 @@ Future<void> editDay(BuildContext context, AppState s, Vendor vendor, DateTime d
         lang: s.lang,
         title: l('quantity'),
         label: vendor.unit.isEmpty ? l('quantity') : vendor.unitText(s.lang),
-        initial: v.qty > 0 ? v.qty : vendor.defaultQty,
+        initial: v.qty,
         withNote: true);
     if (res == null) return;
     await s.setDay(vendor, day, res.value <= 0 ? DayStatus.skipped : DayStatus.came,
@@ -263,7 +263,7 @@ Future<void> editDay(BuildContext context, AppState s, Vendor vendor, DateTime d
     if (before == null) {
       s.clearDay(vendor, day);
     } else {
-      s.setDay(vendor, day, before.status, qty: before.qty, note: before.note);
+      s.setDay(vendor, day, before.status, qty: before.qty, note: before.note, unpaid: before.unpaid);
     }
   });
 }

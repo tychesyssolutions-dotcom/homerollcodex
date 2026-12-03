@@ -19,6 +19,15 @@ Future<String> entriesSnapshot(AppDb db) async =>
 
 void main() {
   sqfliteFfiInit();
+
+  test('bulk marking clips to a stopped helper last day', () {
+    final v = Vendor(id: 99, name: 'Milk', kind: VendorKind.delivery, rate: 60,
+        startDate: '2026-11-01', endDate: '2026-11-10');
+    final plan = planRange(vendor: v, from: DateTime(2026, 11, 9),
+        to: DateTime(2026, 11, 12), today: DateTime(2026, 11, 20), status: DayStatus.skipped);
+    expect(plan.map((e) => e.date), ['2026-11-09', '2026-11-10']);
+  });
+
   final today = d(2026, 11, 26);
 
   const milk = Vendor(

@@ -56,6 +56,7 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
     String l(String k) => tr(s.lang, k);
     final v = s.vendors.where((x) => x.id == c.vendorId).firstOrNull;
     final t = s.now();
+    if (c.vendorId != null && v == null) return l('noData');
     return switch (c.kind) {
       WiKind.salary =>
         '${workPicture(v!.presetKey, v.kind)} ${v.fullName(s.lang)}: ${rupees(priceOn(v, t))} → ${rupees(c.value)}',

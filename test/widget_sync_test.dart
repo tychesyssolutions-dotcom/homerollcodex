@@ -1,11 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghar_hisab/models.dart';
+import 'package:ghar_hisab/grocery.dart';
 import 'package:ghar_hisab/reminder.dart';
 import 'package:ghar_hisab/widget_sync.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 void main() {
+  test('widget total includes unpaid groceries', () {
+    final model = buildWidgetModel(vendors: [], entries: [], payments: [],
+        today: DateTime(2026, 12, 3), lang: 'en',
+        groceries: [GroceryList(date: '2026-12-03', lines: [], total: 300, paid: false)]);
+    expect(model.total, contains('300'));
+  });
+
   final today = DateTime(2026, 11, 26); // Thursday
   const milk = Vendor(id: 1, name: 'Milk', kind: VendorKind.delivery, rate: 60,
       defaultQty: 1, unit: 'L', startDate: '2026-11-01');

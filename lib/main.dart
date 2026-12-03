@@ -119,6 +119,11 @@ class _GharHisabAppState extends State<GharHisabApp> with WidgetsBindingObserver
               LockScreen(onUnlocked: () => setState(() => _locked = false)),
           ],
         );
+        page = NavigatorPopHandler(
+          enabled: _locked && state.lockEnabled,
+          onPopWithResult: (_) {},
+          child: page,
+        );
         if (!state.largeText) return page;
         final mq = MediaQuery.of(context);
         return MediaQuery(

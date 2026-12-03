@@ -833,7 +833,7 @@ class _BillSectionState extends State<_BillSection> {
   Future<void> _scan(AppState s, ImageSource source) async {
     String l(String k) => tr(s.lang, k);
     final messenger = ScaffoldMessenger.of(context);
-    final shot = await ImagePicker().pickImage(source: source, maxWidth: 2000, imageQuality: 85);
+    final shot = await pickHouseholdPhoto(context, source);
     if (shot == null) return;
     setState(() => _scanning = true);
     final reader = TextRecognizer(script: TextRecognitionScript.latin);

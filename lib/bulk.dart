@@ -51,6 +51,7 @@ List<DayEntry> planRange({
 
   final out = <DayEntry>[];
   for (var d = a; !d.isAfter(b); d = DateTime(d.year, d.month, d.day + 1)) {
+    if (!vendor.worksOn(d)) continue;
     if ((vendor.kind == VendorKind.staff || vendor.kind == VendorKind.delivery) &&
       vendor.isOffDay(d)) {
       continue;

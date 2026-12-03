@@ -18,7 +18,9 @@ class BillHistoryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
-    final v = s.vendors.firstWhere((x) => x.id == vendorId);
+    final v = s.vendors.where((x) => x.id == vendorId).firstOrNull;
+    if (v == null) return Scaffold(appBar: AppBar(title: Text(l('billHistory'))),
+        body: Center(child: Text(l('noData'))));
     final first = periodMonthOf(v, DateTime.parse(v.startDate));
     final last = s.currentPeriodMonth(v);
     final months = <DateTime>[];

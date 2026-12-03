@@ -31,13 +31,19 @@ String _f(String s, Map<String, String> v) {
 Future<String?> takeHomePhoto(BuildContext context, String lang) async {
   final src = await askPhotoSource(context, lang);
   if (src == null) return null;
-  final shot = await ImagePicker().pickImage(source: src, maxWidth: 2000, imageQuality: 85);
+  final shot = await pickHouseholdPhoto(context, src);
   if (shot == null) return null;
+  try {
   final dir = Directory('${(await getApplicationSupportDirectory()).path}/home');
   if (!await dir.exists()) await dir.create(recursive: true);
   final path = '${dir.path}/${DateTime.now().microsecondsSinceEpoch}.jpg';
   await File(shot.path).copy(path);
   return path;
+  } catch (_) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(lang, 'photoFailed'))));
+    return null;
+  }
 }
 
 Widget _photo(String path, {double? h, BoxFit fit = BoxFit.cover}) {
@@ -54,7 +60,7 @@ Widget _photo(String path, {double? h, BoxFit fit = BoxFit.cover}) {
 }
 
 Future<DateTime?> _pickDate(BuildContext context, DateTime initial, {DateTime? last}) =>
-    showDatePicker(
+    safeDatePicker(
         context: context,
         initialDate: initial,
         firstDate: DateTime(1990),

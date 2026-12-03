@@ -51,6 +51,8 @@ const Map<String, Map<String, String>> _t = {
   'assumedDay': {'en': 'As usual · not confirmed', 'te': 'రోజూలాగే · ఇంకా నిర్ధారించలేదు', 'hi': 'रोज़ जैसा · पुष्टि बाकी'},
   'homeTab': {'en': 'Home', 'te': 'ఇల్లు', 'hi': 'घर'},
   'retry': {'en': 'Try again', 'te': 'మళ్ళీ ప్రయత్నించండి', 'hi': 'फिर कोशिश करें'},
+  'photoFailed': {'en': 'Could not open or save the photo. Check camera or photo permissions and try again.', 'te': 'ఫోటో తెరవడం లేదా సేవ్ చేయడం కాలేదు. అనుమతులు చూసి మళ్ళీ ప్రయత్నించండి.', 'hi': 'फ़ोटो खोल या सेव नहीं सके। कैमरा या फ़ोटो की अनुमति जाँचकर फिर कोशिश करें।'},
+  'unlockHelp': {'en': 'Unlock was unsuccessful. Check that your phone has a PIN, pattern, or biometric lock set up, then try again.', 'te': 'అన్‌లాక్ కాలేదు. ఫోన్‌లో PIN లేదా స్క్రీన్ లాక్ పెట్టి మళ్ళీ ప్రయత్నించండి.', 'hi': 'अनलॉक नहीं हुआ। फ़ोन में PIN या स्क्रीन लॉक सेट करके फिर कोशिश करें।'},
   'nextDueLabel': {'en': 'Next due date', 'te': 'తర్వాత కట్టాల్సిన తేదీ', 'hi': 'अगली देय तारीख'},
   'firstPaymentDue': {'en': 'First payment due date', 'te': 'మొదట కట్టాల్సిన తేదీ', 'hi': 'पहले भुगतान की देय तारीख'},
   'firstRecording': {'en': 'First recording date', 'te': 'మొదట ఖర్చు నమోదు చేసే తేదీ', 'hi': 'खर्च दर्ज करने की पहली तारीख'},

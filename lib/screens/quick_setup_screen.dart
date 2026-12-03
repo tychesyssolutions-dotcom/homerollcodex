@@ -27,12 +27,13 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
   late DateTime _start;
   late double _qty;
 
-  Vendor get _v => context.read<AppState>().vendors.firstWhere((x) => x.id == widget.vendorId);
+  Vendor? get _v => context.read<AppState>().vendors.where((x) => x.id == widget.vendorId).firstOrNull;
 
   @override
   void initState() {
     super.initState();
     final v = _v;
+    if (v == null) { _start = DateTime.now(); _qty = 1; return; }
     _person.text = v.person;
     _start = DateTime.parse(v.startDate);
     _qty = v.defaultQty <= 0 ? 1 : v.defaultQty;
@@ -48,10 +49,12 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
   double get _value => parseAmount(_price.text.trim()) ?? 0;
 
   Future<void> _save(AppState s) async {
-    final v = _v.copyWith(
+    final current = _v;
+    if (current == null) return;
+    final v = current.copyWith(
       person: _person.text.trim(),
       startDate: ymd(_start),
-      defaultQty: _v.kind == VendorKind.delivery ? _qty : _v.defaultQty,
+      defaultQty: current.kind == VendorKind.delivery ? _qty : current.defaultQty,
     );
     await s.updateVendor(v);
     final fresh = s.vendors.firstWhere((x) => x.id == v.id);
@@ -67,7 +70,8 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
-    final v = s.vendors.firstWhere((x) => x.id == widget.vendorId);
+    final v = s.vendors.where((x) => x.id == widget.vendorId).firstOrNull;
+    if (v == null) return Scaffold(appBar: AppBar(), body: Center(child: Text(l('noData'))));
     final question = switch (v.kind) {
       VendorKind.staff => 'askSalary',
       VendorKind.fixed => 'askMonthly',
@@ -165,7 +169,7 @@ class _QuickSetupScreenState extends State<QuickSetupScreen> {
                   style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
               onTap: () async {
                 final t = s.now();
-                final picked = await showDatePicker(
+                final picked = await safeDatePicker(
                   context: context,
                   initialDate: _start,
                   firstDate: DateTime(t.year - 2),

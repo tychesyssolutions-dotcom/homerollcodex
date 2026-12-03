@@ -31,6 +31,54 @@ const milk = Vendor(name: 'Milk', presetKey: 'milk', kind: VendorKind.delivery, 
 void main() {
   sqfliteFfiInit();
 
+  test('deleting and restoring final instalment reopens then settles its bill', () async {
+    final s = await fresh(DateTime(2026, 12, 3));
+    await s.saveBill(RecurringBill(category: 'electricity', amount: 1240,
+        dueDay: 3, since: '2026-12-01'));
+    await s.payBill(s.bills.single, 500, billTotal: 1240);
+    final finalPayment = await s.payBill(s.bills.single, 740, billTotal: 1240);
+    final bin = await s.deleteExpense(finalPayment);
+    expect(s.billLeft(s.bills.single), 740);
+    expect(s.bills.single.nextDue(s.now()), DateTime(2026, 12, 3));
+    await s.restoreFromBin(bin);
+    expect(s.billLeft(s.bills.single), 0);
+    expect(s.bills.single.nextDue(s.now()), DateTime(2027, 1, 3));
+  });
+
+  test('editing settled payment amount updates the recurring balance', () async {
+    final s = await fresh(DateTime(2026, 12, 3));
+    await s.saveBill(RecurringBill(category: 'rent', amount: 1200,
+        dueDay: 3, since: '2026-12-01'));
+    final paid = await s.payBill(s.bills.single, 1200);
+    paid.amount = 500;
+    await s.saveExpense(paid);
+    expect(s.billLeft(s.bills.single), 700);
+  });
+
+  test('editing counted card repayment keeps its spending exclusion', () async {
+    final s = await fresh(DateTime(2026, 12, 3));
+    await s.saveBill(RecurringBill(category: 'card', bank: 'HDFC', ref: '1234',
+        counts: false, stmtDay: 1, dueDay: 20, since: '2026-11-01'));
+    await s.setStatement(s.cards.single, 1200, 100);
+    final paid = await s.payCard(s.cards.single, 1200);
+    paid.amount = 500;
+    paid.category = 'card';
+    await s.saveExpense(paid);
+    expect(s.expenses.single.category, cardRepay);
+    expect(s.cardNow(s.cards.single).left, 700);
+  });
+
+  test('quantity and note edits preserve daily unpaid status', () async {
+    final s = await fresh(DateTime(2026, 12, 3));
+    await s.addVendor(milk.copyWith(paysDaily: true));
+    final v = s.vendors.single;
+    await s.setDay(v, s.now(), DayStatus.came);
+    await s.setDayUnpaid(v, s.now(), true);
+    await s.setDay(v, s.now(), DayStatus.came, qty: 2, note: 'Extra');
+    expect(s.entryFor(v, s.now())!.unpaid, isTrue);
+  });
+
+
   test('link an existing electricity expense and undo without losing the original', () async {
     final s = await fresh(DateTime(2026, 12, 2));
     await s.saveExpense(Expense(date: '2026-12-01', category: 'electricity',

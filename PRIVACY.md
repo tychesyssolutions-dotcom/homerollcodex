@@ -40,7 +40,7 @@ On your phone only, inside the app's private storage:
 ## Photos
 
 - **Bill photos** (grocery bills and expenses): the total is read **on your phone** by an on-device text-recognition model (Google ML Kit, bundled in the app). The photo is not saved by Homeroll and is not uploaded.
-- **Dhobi bundle photos, appliance bill photos and document photos**: saved in the app's private storage (not in your gallery). You can delete each one in the app; uninstalling deletes them all. They are **not included in backups**, so keep the paper originals. With the app lock on, they are behind your fingerprint or screen lock.
+- **Dhobi bundle photos, appliance bill photos and document photos**: saved in the app's private storage (not in your gallery). You can delete each one in the app; uninstalling deletes them all. They are **not included in exported JSON backups**. Android device backup and phone-to-phone transfer may include these photos when enabled. Keep the paper originals. With the app lock on, they are behind your fingerprint or screen lock.
 
 ## Permissions the app asks for
 
@@ -52,7 +52,7 @@ On your phone only, inside the app's private storage:
 | Run at start-up | To set the daily reminder again after the phone restarts |
 | Vibrate, keep awake | Small technical permissions used by the reminder and the home-screen widget |
 
-With the app lock on, the app's screen is hidden in the "recent apps" view and screenshots are blocked.
+With the app lock on, Android hides the app in recent apps and blocks screenshots. On iOS, the app hides its content when inactive or when screen recording or mirroring is detected. iOS allows still screenshots.
 
 The app does **not** ask for internet, location, contacts or storage access. Photos come from the system camera or photo picker that you open yourself.
 

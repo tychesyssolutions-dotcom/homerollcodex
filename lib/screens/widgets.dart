@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../strings.dart';
 import '../theme.dart';
@@ -381,4 +382,35 @@ class GreetingText extends StatelessWidget {
                     TextStyle(color: AppColors.dark ? const Color(0xFFF0A766) : AppColors.primary)),
         ]),
       );
+}
+
+
+Future<DateTime?> safeDatePicker({
+  required BuildContext context,
+  required DateTime initialDate,
+  required DateTime firstDate,
+  required DateTime lastDate,
+  String? helpText,
+  Locale? locale,
+}) {
+  final first = firstDate.isBefore(initialDate) ? firstDate : initialDate;
+  final last = lastDate.isAfter(initialDate) ? lastDate : initialDate;
+  return showDatePicker(context: context, initialDate: initialDate,
+      firstDate: first, lastDate: last.isBefore(first) ? first : last,
+      helpText: helpText, locale: locale);
+}
+
+
+Future<XFile?> pickHouseholdPhoto(BuildContext context, ImageSource source,
+    {double maxWidth = 2000, int imageQuality = 85}) async {
+  try {
+    return await ImagePicker().pickImage(source: source, maxWidth: maxWidth,
+        imageQuality: imageQuality);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:
+          Text(tr(Localizations.localeOf(context).languageCode, 'photoFailed'))));
+    }
+    return null;
+  }
 }

@@ -68,6 +68,8 @@ class Expense {
     this.method = 'cash',
     this.billId,
     this.repeatId,
+    this.billDue = '',
+    this.billTotal = 0,
   });
   int? id;
   String date; // yyyy-MM-dd
@@ -80,6 +82,8 @@ class Expense {
 
   /// Set when it was written automatically by a repeating expense (🔁).
   int? repeatId;
+  String billDue;
+  double billTotal;
 
   Map<String, Object?> toMap() => {
         if (id != null) 'id': id,
@@ -90,6 +94,8 @@ class Expense {
         'method': method,
         'bill_id': billId,
         'repeat_id': repeatId,
+        'bill_due': billDue,
+        'bill_total': billTotal,
       };
 
   factory Expense.fromMap(Map<String, Object?> m) => Expense(
@@ -101,6 +107,8 @@ class Expense {
         method: (m['method'] as String?) ?? 'cash',
         billId: m['bill_id'] as int?,
         repeatId: m['repeat_id'] as int?,
+        billDue: m['bill_due'] as String? ?? '',
+        billTotal: (m['bill_total'] as num? ?? 0).toDouble(),
       );
 }
 

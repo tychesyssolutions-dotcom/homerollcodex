@@ -8,6 +8,7 @@
         <include domain="file" path="auto_backups/" />
         <include domain="file" path="signatures/" />
         <include domain="file" path="dhobi/" />
+        <include domain="file" path="home/" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />
@@ -15,5 +16,6 @@
         <include domain="file" path="auto_backups/" />
         <include domain="file" path="signatures/" />
         <include domain="file" path="dhobi/" />
+        <include domain="file" path="home/" />
     </device-transfer>
 </data-extraction-rules>

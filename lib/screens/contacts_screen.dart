@@ -19,7 +19,7 @@ Future<void> dial(BuildContext context, String phone) async {
   if (d == null) return;
   try {
     if (await launchUrl(Uri(scheme: 'tel', path: d))) return;
-  } on PlatformException {
+  } catch (_) {
     // Some tablets have no dialler.
   }
   if (!context.mounted) return;

@@ -794,7 +794,26 @@ class AppState extends ChangeNotifier {
   List<RecurringBill> bills = [];
 
   Future<void> saveExpense(Expense e) async {
-    e.id = await _db.saveExpense(e);
+    final stored = await _db.expenses();
+    final old = stored.where((x) => x.id == e.id).firstOrNull;
+    final bill = bills.where((b) => b.id == e.billId && e.billId != null).firstOrNull;
+    if (old != null && bill != null) {
+      final updated = RecurringBill.fromMap(bill.toMap());
+      e.category = bill.isCard ? (bill.counts ? 'card' : cardRepay) : bill.category;
+      e.billDue = old.billDue;
+      final priorTotal = old.billTotal > 0 ? old.billTotal : bill.partTotal > 0
+          ? bill.partTotal : stored.where((x) => x.billId == bill.id &&
+              x.date.substring(0, 7) == old.date.substring(0, 7))
+              .fold(0.0, (sum, x) => sum + x.amount);
+      old.billTotal = priorTotal;
+      e.billTotal = priorTotal;
+      _reconcilePayment(updated, old, [for (final row in stored) if (row.id != e.id) row, e]);
+      await _db.recordBillPayment(updated, e);
+      bills = await _db.bills();
+      unawaited(syncAlerts());
+    } else {
+      e.id = await _db.saveExpense(e);
+    }
     expenses = await _db.expenses();
     notifyListeners();
     unawaited(_checkBudget(e.category));
@@ -803,29 +822,54 @@ class AppState extends ChangeNotifier {
   /// Moves [e] to the bin (Deleted items). Returns the bin item's id, for
   /// Undo.
   Future<int> deleteExpense(Expense e) async {
+    if (e.billId != null && e.billTotal == 0) {
+      final bill = bills.where((b) => b.id == e.billId).firstOrNull;
+      e.billTotal = bill != null && bill.partTotal > 0 ? bill.partTotal
+          : expenses.where((x) => x.billId == e.billId &&
+              x.date.substring(0, 7) == e.date.substring(0, 7))
+              .fold(0.0, (sum, x) => sum + x.amount);
+    }
+    final source = bills.where((b) => b.id != null && b.id == e.billId).firstOrNull;
+    final updated = source == null ? null : RecurringBill.fromMap(source.toMap());
+    if (updated != null) {
+      _reconcilePayment(updated, e, expenses.where((x) => x.id != e.id).toList());
+    }
     final c = expenseCat(e.category);
     final binId = await _db.trashRows(
-        'expense', '${c.emoji} ${c.name(lang)} ${rupees(e.amount)}', [('expenses', 'id = ?', [e.id])],
-        at: now());
+        'expense', '${c.emoji} ${c.name(lang)} ${rupees(e.amount)}',
+        [('expenses', 'id = ?', [e.id])], at: now(),
+        updatedBill: updated, expenseSnapshot: e);
     expenses = await _db.expenses();
-    // A bill's payment deleted: the bill goes back to its last other payment
-    // (or unpaid), so it reminds again.
-    final bill = bills.where((b) => b.id != null && b.id == e.billId).firstOrNull;
-    // Every part of a part-paid bill deleted: a plain unpaid bill again.
-    if (bill != null && bill.partTotal > 0 && billPaidSoFar(bill) == 0) {
-      bill.partTotal = 0;
-      await _db.saveBill(bill);
-      bills = await _db.bills();
-    }
-    if (bill != null && bill.lastPaid == e.date) {
-      final others = [for (final x in expenses) if (x.billId == bill.id) x.date]..sort();
-      bill.lastPaid = others.isEmpty ? '' : others.last;
-      bill.paidDue = ''; // worked out again from the remaining payment
-      await _db.saveBill(bill);
-      bills = await _db.bills();
-    }
+    bills = await _db.bills();
+    unawaited(syncAlerts());
     notifyListeners();
     return binId;
+  }
+
+  void _reconcilePayment(RecurringBill bill, Expense affected, List<Expense> all) {
+    final target = affected.billDue.isNotEmpty ? affected.billDue
+        : bill.paidDue.isNotEmpty ? bill.paidDue : ymd(bill.nextDue(now()));
+    // Earlier statement corrections must not reopen a later settled statement.
+    if (bill.paidDue.isNotEmpty && target.compareTo(bill.paidDue) < 0) return;
+    final linked = all.where((e) => e.billId == bill.id).toList();
+    bool inCycle(Expense e) => e.billDue.isNotEmpty ? e.billDue == target
+        : e.date.substring(0, 7) == affected.date.substring(0, 7);
+    final cycle = linked.where(inCycle).toList();
+    final paid = cycle.fold(0.0, (sum, e) => sum + e.amount);
+    final total = affected.billTotal > 0 ? affected.billTotal
+        : bill.partTotal > 0 ? bill.partTotal : bill.isCard ? bill.stmtTotal : bill.amount;
+    if (paid >= total - 0.005 && total > 0) {
+      final dates = cycle.map((e) => e.date).toList()..sort();
+      bill.lastPaid = dates.last;
+      bill.paidDue = bill.everyDays > 0 ? '' : target;
+      bill.partTotal = 0;
+    } else {
+      final previous = linked.where((e) => !inCycle(e)).toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+      bill.lastPaid = previous.isEmpty ? '' : previous.last.date;
+      bill.paidDue = previous.isEmpty ? '' : previous.last.billDue;
+      bill.partTotal = paid > 0 ? total : 0;
+    }
   }
 
   Future<void> saveBill(RecurringBill b) async {
@@ -858,7 +902,8 @@ class AppState extends ChangeNotifier {
   double billPaidSoFar(RecurringBill b) {
     if (b.partTotal <= 0) return 0;
     return roundRupees(expenses
-        .where((e) => e.billId == b.id && e.date.compareTo(b.lastPaid) > 0)
+        .where((e) => e.billId == b.id && (e.billDue.isNotEmpty
+            ? e.billDue == ymd(b.nextDue(now())) : e.date.compareTo(b.lastPaid) > 0))
         .fold(0.0, (a, e) => a + e.amount));
   }
 
@@ -884,7 +929,8 @@ class AppState extends ChangeNotifier {
     final total = billTotal ?? (b.partTotal > 0 ? b.partTotal : amount);
     final paidBefore = billPaidSoFar(b);
     final e = Expense(id: existing?.id, date: existing?.date ?? t, category: category ?? b.category, amount: amount, method: existing?.method ?? method,
-        note: existing?.note ?? _billNote(b), billId: b.id);
+        note: existing?.note ?? _billNote(b), billId: b.id,
+        billDue: ymd(b.nextDue(now())), billTotal: total);
     if (paidBefore + amount >= total - 0.005) {
       b.lastPaid = t; // fully paid: next time
       if (dueNow != null) b.paidDue = ymd(dueNow);
@@ -1316,9 +1362,8 @@ class AppState extends ChangeNotifier {
     for (final e in expenses) {
       if (before.contains(e.id) || e.billId == null) continue;
       final b = bills.where((x) => x.id == e.billId).firstOrNull;
-      if (b != null && b.partTotal <= 0 && e.date.compareTo(b.lastPaid) > 0) {
-        b.lastPaid = e.date;
-        b.paidDue = '';
+      if (b != null) {
+        _reconcilePayment(b, e, expenses);
         await _db.saveBill(b);
         bills = await _db.bills();
       }
@@ -1717,7 +1762,7 @@ class AppState extends ChangeNotifier {
         if (due.isAfter(today)) break;
         await _db.saveExpense(Expense(
             date: ymd(due), category: b.category, amount: b.amount, note: _billNote(b),
-            method: b.method, billId: b.id));
+            method: b.method, billId: b.id, billDue: ymd(due), billTotal: b.amount));
         b
           ..lastPaid = ymd(due)
           ..paidDue = ymd(due)
@@ -2279,12 +2324,14 @@ class AppState extends ChangeNotifier {
   // ---- Recording ----
 
   Future<void> setDay(Vendor v, DateTime day, DayStatus status,
-      {double? qty, String note = ''}) async {
+      {double? qty, String note = '', bool? unpaid}) async {
+    final before = entryFor(v, day);
     await _db.setDay(DayEntry(
       vendorId: v.id!,
       date: ymd(day),
       status: status,
       qty: qty ?? (status == DayStatus.came ? v.defaultQty : 0),
+      unpaid: unpaid ?? before?.unpaid ?? false,
       note: note,
     ));
     await _refreshMonth(ym(day));

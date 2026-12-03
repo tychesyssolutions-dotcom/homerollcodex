@@ -45,10 +45,10 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     String l(String k) => tr(s.lang, k);
     final today = s.now();
     final start = DateTime.parse(v.startDate);
-    final last = await showDatePicker(
+    final last = await safeDatePicker(
       context: context,
       helpText: l('lastDayTitle'),
-      initialDate: DateTime(today.year, today.month, today.day),
+      initialDate: start.isAfter(today) ? start : DateTime(today.year, today.month, today.day),
       firstDate: start,
       lastDate: DateTime(today.year, today.month + 1, today.day),
       locale: Locale(s.lang),
@@ -65,7 +65,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     final today = s.now();
     final end = DateTime.parse(v.endDate);
     final first = end.add(const Duration(days: 1));
-    final from = await showDatePicker(
+    final from = await safeDatePicker(
       context: context,
       helpText: l('restartTitle'),
       initialDate: first.isAfter(today) ? first : DateTime(today.year, today.month, today.day),
@@ -288,7 +288,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
               // Straight to a calendar: pick the day, done.
               onTap: () async {
                 final t = s.now();
-                final picked = await showDatePicker(
+                final picked = await safeDatePicker(
                   context: context,
                   helpText: l('sinceWhen'),
                   initialDate: DateTime.parse(v.startDate),
@@ -517,26 +517,26 @@ class _Summary extends StatelessWidget {
     String l(String k) => tr(s.lang, k);
     final rows = <Widget>[];
 
-    switch (vendor.kind) {
+    switch (bill.vendor.kind) {
       case VendorKind.delivery:
         rows.add(SummaryRow(l('daysWorked'), qtyText(bill.daysWorked)));
         rows.add(SummaryRow(l('total'), '${qtyText(bill.units)} ${vendor.unitText(s.lang)}'));
         rows.add(SummaryRow(
-            l('rate'), '${rupees(priceOn(vendor, s.now()))} / ${vendor.unitText(s.lang)}'));
+            l('rate'), '${rupees(priceOn(bill.vendor, bill.period.end))} / ${vendor.unitText(s.lang)}'));
         break;
       case VendorKind.staff:
-        rows.add(SummaryRow(l('salary'), rupees(vendor.salary)));
+        rows.add(SummaryRow(l('salary'), rupees(priceOn(bill.vendor, bill.period.end))));
         rows.add(SummaryRow(
-            l('leaves'), '${qtyText(bill.absences)} (${vendor.paidLeaves} ${l('paidLeave')})'));
+            l('leaves'), '${qtyText(bill.absences)} (${bill.vendor.paidLeaves} ${l('paidLeave')})'));
         if (bill.deduction > 0) {
           rows.add(SummaryRow(l('deduction'), '− ${rupees(bill.deduction)}'));
         }
         break;
       case VendorKind.fixed:
-        rows.add(SummaryRow(l('monthlyAmount'), rupees(vendor.rate)));
+        rows.add(SummaryRow(l('monthlyAmount'), rupees(priceOn(bill.vendor, bill.period.end))));
         break;
       case VendorKind.dhobi:
-        rows.add(SummaryRow(l('rate'), '${rupees(vendor.rate)} / pc'));
+        rows.add(SummaryRow(l('rate'), '${rupees(priceOn(bill.vendor, bill.period.end))} / pc'));
         break;
     }
     rows.add(SummaryRow(l('earned'), rupees(bill.gross)));

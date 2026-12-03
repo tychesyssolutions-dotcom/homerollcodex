@@ -28,7 +28,8 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
   void initState() {
     super.initState();
     final s = context.read<AppState>();
-    final v = s.vendors.firstWhere((x) => x.id == widget.vendorId);
+    final v = s.vendors.where((x) => x.id == widget.vendorId).firstOrNull;
+    if (v == null) return;
     final p = widget.proposed ?? priceOn(v, s.now());
     _amount.text = p > 0 ? qtyText(p) : '';
   }
@@ -160,7 +161,7 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
                           : l('priceFromPick'),
                       style: const TextStyle(fontSize: 16)),
                   onSelected: (_) async {
-                    final picked = await showDatePicker(
+                    final picked = await safeDatePicker(
                       context: context,
                       initialDate: _from ?? todayD,
                       firstDate: start,

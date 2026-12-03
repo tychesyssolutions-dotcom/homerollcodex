@@ -343,7 +343,8 @@ class _BillScreenState extends State<BillScreen> {
     final text = Uri.encodeComponent(message);
     final uri = Uri.parse(
         number == null ? 'https://wa.me/?text=$text' : 'https://wa.me/$number?text=$text');
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    var ok = false;
+    try { ok = await launchUrl(uri, mode: LaunchMode.externalApplication); } catch (_) {}
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(lang, 'noWhatsApp'))));
     }

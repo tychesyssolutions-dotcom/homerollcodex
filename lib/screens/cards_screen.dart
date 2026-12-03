@@ -70,7 +70,7 @@ String cardLine(AppState s, RecurringBill b, CardNow c) {
   String l(String k) => tr(s.lang, k);
   switch (c.state) {
     case CardState.waiting:
-      return b.lastPaid.isNotEmpty &&
+      return b.stmtTotal > 0 && b.lastPaid.isNotEmpty &&
               !DateTime.parse(b.lastPaid).isBefore(c.stmt.subtract(const Duration(days: 40)))
           ? _f(l('cardPaidFull'), {'d': _d(s.lang, DateTime.parse(b.lastPaid))})
           : _f(l('cardWaiting'), {'d': _d(s.lang, c.stmt)});

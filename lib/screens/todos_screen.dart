@@ -278,7 +278,7 @@ class _TodoSheetState extends State<_TodoSheet> {
                 chip(l('thisSunday'), isSunday, () => setState(() => _t.date = ymd(sunday))),
               chip(otherDate ? '📅 ${shortDate(s.lang, picked)}' : '📅 ${l('pickDate')}', otherDate,
                   () async {
-                final d = await showDatePicker(
+                final d = await safeDatePicker(
                     context: context,
                     initialDate: picked ?? today,
                     firstDate: today.subtract(const Duration(days: 365)),

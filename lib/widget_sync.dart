@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'billing.dart';
 import 'db.dart';
+import 'grocery.dart';
+import 'app_state.dart';
 import 'models.dart';
 import 'reminder.dart';
 import 'strings.dart';
@@ -80,6 +82,7 @@ WidgetModel buildWidgetModel({
   required List<Payment> payments,
   required DateTime today,
   required String lang,
+  List<GroceryList> groceries = const [],
   bool wholeRupees = false,
   bool hideAmounts = false,
 }) {
@@ -102,6 +105,8 @@ WidgetModel buildWidgetModel({
             wholeRupees: wholeRupees);
     if (owed > 0) due += owed;
   }
+
+  due += groceryUnpaid(groceries);
 
   final buttons = <WidgetButton>[];
   for (final v in active) {
@@ -141,7 +146,7 @@ Future<void> refreshHomeWidget(AppDb db,
   final entries = await db.allEntries();
   final payments = await db.allPayments();
   final model = buildWidgetModel(
-      vendors: vendors, entries: entries, payments: payments,
+      vendors: vendors, entries: entries, payments: payments, groceries: await db.groceryLists(),
       today: today, lang: lang, wholeRupees: wholeRupees,
       hideAmounts: hideAmounts);
 
@@ -176,7 +181,7 @@ Future<void> widgetCallback(Uri? uri) async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload(); // pick up settings the app changed
-  final lang = prefs.getString('lang') ?? 'te';
+  final lang = prefs.getString('lang') ?? 'en';
   final db = await AppDb.open();
   final today = DateTime.now();
 
@@ -209,6 +214,10 @@ Future<void> widgetCallback(Uri? uri) async {
           lang: lang,
         );
       }
+      final state = AppState(db, prefs);
+      state.now = () => today;
+      await state.reloadFromDb();
+      await state.syncAlerts();
       break;
   }
   await refreshHomeWidget(db,

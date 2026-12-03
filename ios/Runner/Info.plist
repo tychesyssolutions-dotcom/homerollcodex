@@ -2,12 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>NSMicrophoneUsageDescription</key><string>Use your voice to enter household records.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Turn your spoken household entries into text for review.</string>
+    <key>NSCameraUsageDescription</key><string>Photograph bills, documents, and clothes when you choose.</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>Select bill and document photos when you choose.</string>
+    <key>NSFaceIDUsageDescription</key><string>Unlock your household records with Face ID.</string>
+
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Ghar Hisab</string>
+	<string>Homeroll</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +21,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>ghar_hisab</string>
+	<string>Homeroll</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

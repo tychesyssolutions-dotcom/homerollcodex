@@ -125,6 +125,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
     final v = _list[_i];
     try {
       await Voice.stopListening();
+      await Voice.stopSpeaking();
       await s.setDay(v, s.now(), came ? DayStatus.came : DayStatus.skipped,
           qty: came && v.kind == VendorKind.delivery ? v.defaultQty : null);
     } finally {

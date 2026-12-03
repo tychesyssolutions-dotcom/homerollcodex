@@ -28,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 21,
+      version: 22,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -147,6 +147,15 @@ class AppDb {
             if (!cols.any((c) => c['name'] == name)) {
               await db.execute('ALTER TABLE bills ADD COLUMN $name $type');
             }
+          }
+        }
+        if (oldVersion < 22) {
+          final cols = await db.rawQuery('PRAGMA table_info(expenses)');
+          if (!cols.any((c) => c['name'] == 'bill_due')) {
+            await db.execute("ALTER TABLE expenses ADD COLUMN bill_due TEXT NOT NULL DEFAULT ''");
+          }
+          if (!cols.any((c) => c['name'] == 'bill_total')) {
+            await db.execute('ALTER TABLE expenses ADD COLUMN bill_total REAL NOT NULL DEFAULT 0');
           }
         }
         if (oldVersion < 21) {
@@ -430,6 +439,8 @@ class AppDb {
         amount REAL NOT NULL,
         note TEXT NOT NULL DEFAULT '',
         method TEXT NOT NULL DEFAULT 'cash',
+        bill_due TEXT NOT NULL DEFAULT '',
+        bill_total REAL NOT NULL DEFAULT 0,
         bill_id INTEGER,
         repeat_id INTEGER
       )''');
@@ -900,13 +911,21 @@ class AppDb {
   /// Moves the rows matched by [parts] (table, where, args) into the bin as
   /// one item. Returns the bin item's id.
   Future<int> trashRows(String kind, String label,
-      List<(String, String, List<Object?>)> parts, {DateTime? at}) async {
+      List<(String, String, List<Object?>)> parts, {DateTime? at, RecurringBill? updatedBill, Expense? expenseSnapshot}) async {
     late int id;
     await _db.transaction((txn) async {
+      if (expenseSnapshot != null) {
+        await txn.update('expenses', _out('expenses', expenseSnapshot.toMap()),
+            where: 'id = ?', whereArgs: [expenseSnapshot.id]);
+      }
       final snap = <String, List<Map<String, Object?>>>{};
       for (final (t, where, args) in parts) {
         snap[t] = [...?snap[t], ...await txn.query(t, where: where, whereArgs: args)];
         await txn.delete(t, where: where, whereArgs: args);
+      }
+      if (updatedBill != null) {
+        await txn.update('bills', _out('bills', updatedBill.toMap()),
+            where: 'id = ?', whereArgs: [updatedBill.id]);
       }
       id = await txn.insert('trash', {
         'kind': kind,

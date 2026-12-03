@@ -564,7 +564,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
         ..showSnackBar(SnackBar(content: Text(tr(s.lang, 'needPersonName'))));
       return;
     }
-    final old = widget.vendor;
+    final old = widget.vendor == null ? null : s.vendors.where((v) => v.id == widget.vendor!.id).firstOrNull;
     if (old != null && old.billStartDay != _billStartDay) {
       final count = await s.paymentCount(old);
       if (count > 0) {
@@ -589,6 +589,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
       }
     }
     double d(TextEditingController c) => parseNum(c.text.trim()) ?? 0;
+    if (widget.vendor != null && old == null) return;
     final base = old ?? Vendor(name: '', kind: _kind, startDate: ymd(_start));
     final newPrice = _kind == VendorKind.staff ? d(_salary) : d(_rate);
     // The price typed here is the STARTING price (new helper, first price,
@@ -664,7 +665,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
           _work = key;
           // A new helper takes the usual pay type for that work.
           final d = _workKind[key];
-          if (d != null && widget.vendor == null) {
+          if (d != null) {
             _kind = d.$1;
             _unit.text = d.$2;
           }
@@ -708,7 +709,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
   /// helper, one that never had a price, or a new pay type. Otherwise it is
   /// changed with the step-by-step "change rate" screen.
   bool _priceEditable(AppState s) {
-    final old = widget.vendor;
+    final old = widget.vendor == null ? null : s.vendors.where((v) => v.id == widget.vendor!.id).firstOrNull;
     if (old == null || old.kind != _kind) return true;
     return priceOn(old, s.now()) == 0 && old.rateChanges.isEmpty;
   }
@@ -716,7 +717,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
   /// "Current rate ₹40 · Change" for helpers that already have a price.
   Widget _priceRow(AppState s) {
     String l(String k) => tr(s.lang, k);
-    final v = widget.vendor!;
+    final v = s.vendors.where((v) => v.id == widget.vendor!.id).firstOrNull ?? widget.vendor!;
     final price = priceOn(v, s.now());
     final what = v.kind == VendorKind.staff
         ? l('salary')
@@ -741,7 +742,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
 
   Future<void> _pickStart(AppState s) async {
     final today = s.now();
-    final picked = await showDatePicker(
+    final picked = await safeDatePicker(
       context: context,
       helpText: tr(s.lang, 'sinceWhen'),
       initialDate: _start.isAfter(today) ? today : _start,

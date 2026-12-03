@@ -18,6 +18,7 @@ class LockScreen extends StatefulWidget {
 
 class _LockScreenState extends State<LockScreen> {
   bool _asking = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -31,7 +32,7 @@ class _LockScreenState extends State<LockScreen> {
     final s = context.read<AppState>();
     final ok = await AppLock.unlock(tr(s.lang, 'unlockReason'));
     if (!mounted) return;
-    setState(() => _asking = false);
+    setState(() { _asking = false; _failed = !ok; });
     if (ok) widget.onUnlocked();
   }
 
@@ -61,6 +62,7 @@ class _LockScreenState extends State<LockScreen> {
                 Text(l('locked'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                if (_failed) Text(l('unlockHelp'), textAlign: TextAlign.center),
                 const SizedBox(height: 28),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size(220, 56)),

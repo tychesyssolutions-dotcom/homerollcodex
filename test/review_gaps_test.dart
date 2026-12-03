@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghar_hisab/app_state.dart';
 import 'package:ghar_hisab/db.dart';
+import 'package:ghar_hisab/expenses.dart';
 import 'package:ghar_hisab/grocery.dart';
 import 'package:ghar_hisab/models.dart';
+import 'package:ghar_hisab/screens/checkin_screen.dart';
+import 'package:ghar_hisab/screens/expenses_screen.dart';
 import 'package:ghar_hisab/screens/vendor_form_screen.dart';
+import 'package:ghar_hisab/screens/voice_add_helper_screen.dart';
 import 'package:ghar_hisab/screens/widgets.dart';
 import 'package:ghar_hisab/screens/grocery_screen.dart';
 import 'package:ghar_hisab/screens/reports_screen.dart';
@@ -127,6 +131,41 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
     expect(s.groceries, isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('check-in with no helpers due does not prompt for mic consent', (t) async {
+    await mount(t, (_) => const CheckInScreen());
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('Nothing to ask today'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('voice add helper validates step 3 amount before continuing', (t) async {
+    await mount(t, (_) => const VoiceAddHelperScreen());
+    await t.enterText(find.byType(TextField), 'Lakshmi');
+    await t.pump();
+    await t.tap(find.text('Next'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Daily delivery'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '999999999');
+    await t.pump();
+    expect(find.text("That's too big. Check for an extra 0."), findsOneWidget);
+    final nextBtn = t.widget<FilledButton>(find.widgetWithText(FilledButton, "I'll tell later"));
+    expect(nextBtn.onPressed, isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('editing a bill-linked expense locks the category selector', (t) async {
+    final edit = Expense(id: 1, date: '2026-12-03', category: 'electricity', amount: 1200, billId: 9);
+    await mount(t, (_) => AddExpenseScreen(edit: edit));
+    final dropdown = t.widget<DropdownButtonFormField<String>>(find.byType(DropdownButtonFormField<String>));
+    expect(dropdown.onChanged, isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });

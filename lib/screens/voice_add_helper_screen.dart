@@ -27,6 +27,7 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
   final _price = TextEditingController();
   VendorKind? _kind;
   bool _listening = false;
+  bool _saving = false;
   String _hint = '';
 
   @override
@@ -38,6 +39,7 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
   @override
   void dispose() {
     Voice.stopListening();
+    Voice.stopSpeaking();
     _name.dispose();
     _price.dispose();
     super.dispose();
@@ -72,6 +74,7 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
       return;
     }
     if (!await ensureMicConsent(context, s)) return;
+    if (!mounted) return;
     setState(() {
       _listening = true;
       _hint = '';
@@ -109,30 +112,36 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
   }
 
   Future<void> _save(AppState s) async {
-    final now = s.now();
-    final price = parseAmount(_price.text.trim()) ?? 0;
-    final kind = _kind!;
-    // "పాలు" said as the name is the work, not a person.
-    final preset = presetKeyForName(_name.text.trim());
-    await s.addVendor(Vendor(
-      name: _name.text.trim(),
-      presetKey: preset,
-      kind: kind,
-      rate: kind == VendorKind.staff ? 0 : price,
-      salary: kind == VendorKind.staff ? price : 0,
-      defaultQty: 1,
-      unit: kind == VendorKind.dhobi
-          ? 'pc'
-          : (preset == 'milk'
-              ? 'L'
-              : preset == 'water'
-                  ? 'can'
-                  : ''),
-      startDate: ymd(DateTime(now.year, now.month, 1)),
-    ));
-    String l(String k) => tr(s.lang, k);
-    await s.say(l('vaSaved').replaceAll('{name}', _name.text.trim()));
-    if (mounted) Navigator.pop(context);
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final now = s.now();
+      final price = parseAmount(_price.text.trim()) ?? 0;
+      final kind = _kind!;
+      // "పాలు" said as the name is the work, not a person.
+      final preset = presetKeyForName(_name.text.trim());
+      await s.addVendor(Vendor(
+        name: _name.text.trim(),
+        presetKey: preset,
+        kind: kind,
+        rate: kind == VendorKind.staff ? 0 : price,
+        salary: kind == VendorKind.staff ? price : 0,
+        defaultQty: 1,
+        unit: kind == VendorKind.dhobi
+            ? 'pc'
+            : (preset == 'milk'
+                ? 'L'
+                : preset == 'water'
+                    ? 'can'
+                    : ''),
+        startDate: ymd(DateTime(now.year, now.month, 1)),
+      ));
+      String l(String k) => tr(s.lang, k);
+      await s.say(l('vaSaved').replaceAll('{name}', _name.text.trim()));
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -196,19 +205,20 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
           micRow,
         ];
       case 3:
+        final err = amountError(s.lang, _price.text);
         body = [
           TextField(
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style:
                 const TextStyle(fontFamily: amountFont, fontSize: 34, fontWeight: FontWeight.w700),
-            decoration: const InputDecoration(prefixText: '₹ '),
+            decoration: InputDecoration(prefixText: '₹ ', errorText: err),
             onChanged: (_) => setState(() {}),
           ),
           micRow,
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-            onPressed: () => _go(4),
+            onPressed: err != null ? null : () => _go(4),
             child: Text((parseAmount(_price.text.trim()) ?? 0) > 0 ? l('next') : l('vaLater'),
                 style: const TextStyle(fontSize: 20)),
           ),
@@ -244,7 +254,7 @@ class _VoiceAddHelperScreenState extends State<VoiceAddHelperScreen> {
                 backgroundColor: AppColors.success,
                 foregroundColor: AppColors.onStrong,
                 minimumSize: const Size.fromHeight(64)),
-            onPressed: () => _save(s),
+            onPressed: _saving ? null : () => _save(s),
             child: Text(l('yesSave'), style: const TextStyle(fontSize: 20)),
           ),
           const SizedBox(height: 10),

@@ -765,7 +765,7 @@ class _PayCardSheetState extends State<_PayCardSheet> {
             ListTile(leading: const Icon(Icons.calendar_today_outlined),
               title: Text(l('payOn')), subtitle: Text(shortDate(s.lang, _paidOn ?? s.now())),
               onTap: () async {
-                final date = await showDatePicker(context: context, initialDate: _paidOn ?? s.now(),
+                final date = await safeDatePicker(context: context, initialDate: _paidOn ?? s.now(),
                     firstDate: DateTime.tryParse(b.stmtDate) ?? s.now(), lastDate: s.now());
                 if (date != null && mounted) setState(() => _paidOn = date);
               }),

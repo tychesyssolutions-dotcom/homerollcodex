@@ -184,7 +184,7 @@ class _PayScreenState extends State<PayScreen> {
             ListTile(leading: const Icon(Icons.calendar_today_outlined),
               title: Text(l('payOn')), subtitle: Text(shortDate(s.lang, _paidOn ?? s.now())),
               onTap: () async {
-                final date = await showDatePicker(context: context, initialDate: _paidOn ?? s.now(),
+                final date = await safeDatePicker(context: context, initialDate: _paidOn ?? s.now(),
                     firstDate: DateTime(1990), lastDate: s.now());
                 if (date != null && mounted) setState(() => _paidOn = date);
               }),

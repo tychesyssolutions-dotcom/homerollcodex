@@ -73,8 +73,11 @@ class _CheckInScreenState extends State<CheckInScreen> {
   }
 
   Future<void> _start() async {
+    if (_list.isEmpty) return _ask();
     final s = context.read<AppState>();
-    _useMic = s.voiceIn && await ensureMicConsent(context, s);
+    final useMic = s.voiceIn && await ensureMicConsent(context, s);
+    if (!mounted) return;
+    if (useMic != _useMic) setState(() => _useMic = useMic);
     await _ask();
   }
 
@@ -148,6 +151,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
     _prompt++;
     try {
       await Voice.stopListening();
+      await Voice.stopSpeaking();
     } finally {
       _advancing = false;
     }

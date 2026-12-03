@@ -92,6 +92,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
       return;
     }
     if (!await ensureMicConsent(context, s)) return;
+    if (!mounted) return;
     setState(() {
       _step = 'listening';
       _heard = '';
@@ -379,6 +380,12 @@ class MicInField extends StatefulWidget {
 
 class _MicInFieldState extends State<MicInField> {
   bool _on = false;
+
+  @override
+  void dispose() {
+    if (_on) Voice.stopListening();
+    super.dispose();
+  }
 
   Future<void> _tap() async {
     final s = context.read<AppState>();

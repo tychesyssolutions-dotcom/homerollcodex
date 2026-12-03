@@ -948,7 +948,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               items: [for (final category in expenseCats)
                 DropdownMenuItem(value: category.key,
                     child: Row(children: [Text(category.emoji), const SizedBox(width: 10), Text(category.name(s.lang))]))],
-              onChanged: _saving ? null : (value) { if (value != null) _chooseCategory(value); },
+              onChanged: _saving || widget.edit?.billId != null
+                  ? null
+                  : (value) { if (value != null) _chooseCategory(value); },
             ),
             KeyedSubtree(key: _billHintKey, child: _billHint(s)),
             const SizedBox(height: 18),

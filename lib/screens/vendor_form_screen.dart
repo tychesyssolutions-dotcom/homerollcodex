@@ -348,10 +348,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                      weekdayNames[s.lang]![i]
-                                          .characters
-                                          .take(s.lang == 'en' ? 3 : 2)
-                                          .toString(),
+                                      s.lang == 'en'
+                                          ? weekdayNames[s.lang]![i].characters.take(3).toString()
+                                          : weekdayNames[s.lang]![i],
                                       style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           color: _days[i] ? Colors.white : AppColors.ink)),

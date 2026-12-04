@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../expenses.dart';
 import '../grocery.dart';
 import '../models.dart';
 import '../strings.dart';
@@ -11,7 +12,8 @@ import '../theme.dart';
 import 'home_vault_screen.dart';
 import 'todos_screen.dart' show editTodo;
 import 'days_flow_screen.dart';
-import 'expenses_screen.dart' show AddBillScreen, AddExpenseScreen, PaymentsScreen, openAddExpense;
+import 'expenses_screen.dart'
+    show AddBillScreen, AddExpenseScreen, PaymentsScreen, openAddExpense, payBillFlow;
 import 'grocery_screen.dart' show GroceryPickScreen;
 import 'pay_screen.dart';
 import 'vendor_form_screen.dart';
@@ -63,6 +65,14 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
   }
 
   if (paymentsOnly) {
+    final dueBills = s.billsDue
+        .where((b) => !b.isCard && !b.isCardEmi && !s.loanDone(b))
+        .take(2)
+        .toList();
+    final dueCards = s.cards
+        .where((c) => s.cardNow(c).state == CardState.due)
+        .take(2)
+        .toList();
     final destination = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
@@ -76,6 +86,28 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
             children: [
               Text(l('paidPurpose'),
                   style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+              if (dueBills.isNotEmpty || dueCards.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final b in dueBills)
+                      ActionChip(
+                        avatar: Text(expenseCat(b.category).emoji),
+                        label: Text(
+                            '${b.fullTitle(s.lang)} · ${rupees(b.partTotal > 0 ? s.billLeft(b) : b.amount)}'),
+                        onPressed: () => Navigator.pop(ctx, ('bill', b)),
+                      ),
+                    for (final c in dueCards)
+                      ActionChip(
+                        avatar: const Text('💳'),
+                        label: Text('${c.cardTitle} · ${rupees(s.cardNow(c).left)}'),
+                        onPressed: () => Navigator.pop(ctx, ('card', c)),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               GridView.count(
                 crossAxisCount: 2,
@@ -149,6 +181,12 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
     if (!context.mounted || destination == null) return;
     if (destination == 'helper') {
       await paid();
+    } else if (destination is (String, RecurringBill)) {
+      if (destination.$1 == 'bill') {
+        await payBillFlow(context, destination.$2);
+      } else {
+        await payCardFlow(context, destination.$2);
+      }
     } else if (destination is Widget) {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => destination));
     }

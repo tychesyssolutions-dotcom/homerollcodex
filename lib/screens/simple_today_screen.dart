@@ -20,7 +20,7 @@ import 'voice_screen.dart';
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
 import 'quick_setup_screen.dart';
-import 'vendor_form_screen.dart';
+import 'settings_screen.dart' show SettingsScreen;
 import 'widgets.dart';
 
 /// Today, Simple version: one total, and one big card per helper with ONE
@@ -55,6 +55,12 @@ class SimpleTodayScreen extends StatelessWidget {
                   icon: const Icon(Icons.calendar_month_outlined),
                   onPressed: () => Navigator.push(
                       context, MaterialPageRoute(builder: (_) => const CalendarScreen())),
+                ),
+                IconButton(
+                  tooltip: l('settings'),
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
                 ),
               ],
             ),

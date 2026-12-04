@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'days_flow_screen.dart';
+import 'today_screen.dart' show KindIcon;
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
 import 'settings_screen.dart' show SettingsScreen;
@@ -79,12 +80,7 @@ class VendorsScreen extends StatelessWidget {
                 return Card(
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    leading: CircleAvatar(
-                      backgroundColor: AppColors.primarySoft,
-                      foregroundColor: AppColors.primary,
-                      child: Text(workPicture(v.presetKey, v.kind),
-                          style: const TextStyle(fontSize: 22)),
-                    ),
+                    leading: KindIcon(v.kind, preset: v.presetKey, color: helperColor(v.id)),
                     title: Text(v.fullName(s.lang),
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(stopped
@@ -92,7 +88,8 @@ class VendorsScreen extends StatelessWidget {
                             .replaceAll('{d}', shortDate(s.lang, DateTime.parse(v.endDate)))
                         : l('kind_${v.kind.name}')),
                     trailing: Text(rupees(owed < 0 ? 0 : owed),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(
+                            fontFamily: amountFont, fontSize: 16, fontWeight: FontWeight.w700)),
                     onTap: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!))),
                   ),

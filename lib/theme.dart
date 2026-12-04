@@ -55,15 +55,20 @@ class LightColors {
 
 /// Colour and icon for each kind of helper (calendar dots, card icons).
 ({Color color, Color soft, IconData icon}) kindStyle(VendorKind k) {
+  Color tint(Color c, Color lightSoft) =>
+      AppColors.dark ? c.withValues(alpha: 0.20) : lightSoft;
   switch (k) {
     case VendorKind.delivery:
-      return (color: const Color(0xFF2F6DB5), soft: const Color(0xFFE6EEF8), icon: Icons.local_drink_outlined);
+      const c = Color(0xFF2F6DB5);
+      return (color: c, soft: tint(c, const Color(0xFFE6EEF8)), icon: Icons.local_drink_outlined);
     case VendorKind.staff:
       return (color: AppColors.primary, soft: AppColors.primarySoft, icon: Icons.person_outline);
     case VendorKind.fixed:
-      return (color: const Color(0xFF1F6F74), soft: const Color(0xFFE2F2F2), icon: Icons.newspaper_outlined);
+      const c = Color(0xFF1F6F74);
+      return (color: c, soft: tint(c, const Color(0xFFE2F2F2)), icon: Icons.newspaper_outlined);
     case VendorKind.dhobi:
-      return (color: const Color(0xFF7E3FA0), soft: const Color(0xFFF1E8F6), icon: Icons.iron_outlined);
+      const c = Color(0xFF7E3FA0);
+      return (color: c, soft: tint(c, const Color(0xFFF1E8F6)), icon: Icons.iron_outlined);
   }
 }
 

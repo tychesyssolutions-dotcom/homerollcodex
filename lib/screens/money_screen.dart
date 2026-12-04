@@ -106,56 +106,69 @@ class _MoneyScreenState extends State<MoneyScreen> {
                     ]),
                   )),
           ])),
+        const SizedBox(height: 10),
         if (_section == 0 && s.totalDueNow() > 0)
-          Card(
-            child: ListTile(
-              leading: const Text('👥', style: TextStyle(fontSize: 24)),
-              title: Text(l('helperGroceryDues')),
-              subtitle: Text(l('tapToViewOrPay')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showDues(context, s),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Card(
+              child: ListTile(
+                leading: const Text('👥', style: TextStyle(fontSize: 24)),
+                title: Text(l('helperGroceryDues')),
+                subtitle: Text(l('tapToViewOrPay')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showDues(context, s),
+              ),
             ),
           ),
         if (_section == 0)
           for (final b in household)
-            Card(
-                child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ListTile(
-                              leading: Text(expenseCat(b.category).emoji),
-                              title: Text(b.fullTitle(s.lang)),
-                              subtitle: Text(shortDate(s.lang, b.nextDue(month))),
-                              trailing: Text(rupees(
-                                  b.partTotal > 0 ? s.billLeft(b) : b.amount))),
-                          FilledButton(
-                              onPressed: () => payBillFlow(context, b),
-                              child: Text(l('recordPayment'))),
-                        ]))),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Card(
+                  child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ListTile(
+                                leading: Text(expenseCat(b.category).emoji),
+                                title: Text(b.fullTitle(s.lang)),
+                                subtitle: Text(shortDate(s.lang, b.nextDue(month))),
+                                trailing: Text(
+                                    rupees(b.partTotal > 0 ? s.billLeft(b) : b.amount),
+                                    style: const TextStyle(
+                                        fontFamily: amountFont,
+                                        fontWeight: FontWeight.w700))),
+                            FilledButton(
+                                onPressed: () => payBillFlow(context, b),
+                                child: Text(l('recordPayment'))),
+                          ]))),
+            ),
         if (_section == 0)
           for (final c in due)
-            Card(
-                child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Text('💳', style: TextStyle(fontSize: 24)),
-                              title: Text(c.cardTitle),
-                              subtitle: Text(shortDate(s.lang, s.cardNow(c).due)),
-                              trailing: Text(rupees(s.cardNow(c).left),
-                                  style: const TextStyle(
-                                      fontFamily: amountFont,
-                                      fontWeight: FontWeight.w700))),
-                          FilledButton(
-                              onPressed: () => payCardFlow(context, c),
-                              child: Text(l('recordPayment'))),
-                        ]))),
-        const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Card(
+                  child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Text('💳', style: TextStyle(fontSize: 24)),
+                                title: Text(c.cardTitle),
+                                subtitle: Text(shortDate(s.lang, s.cardNow(c).due)),
+                                trailing: Text(rupees(s.cardNow(c).left),
+                                    style: const TextStyle(
+                                        fontFamily: amountFont,
+                                        fontWeight: FontWeight.w700))),
+                            FilledButton(
+                                onPressed: () => payCardFlow(context, c),
+                                child: Text(l('recordPayment'))),
+                          ]))),
+            ),
+        const SizedBox(height: 2),
         LayoutBuilder(builder: (context, box) {
           final columns = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 260 ? 1 : 2;
           return Wrap(spacing: 8, runSpacing: 8, children: [
@@ -190,14 +203,17 @@ class _MoneyScreenState extends State<MoneyScreen> {
           ],
           if (_section == 2) ('📈', 'wiYearTitle', const YearAheadScreen()),
         ])
-          Card(
-              child: ListTile(
-                  leading: SizedBox(
-                      width: 32,
-                      child: Center(child: Text(item.$1, style: const TextStyle(fontSize: 24)))),
-                  title: Text(l(item.$2)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => open(item.$3))),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Card(
+                child: ListTile(
+                    leading: SizedBox(
+                        width: 32,
+                        child: Center(child: Text(item.$1, style: const TextStyle(fontSize: 24)))),
+                    title: Text(l(item.$2)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => open(item.$3))),
+          ),
       ]),
     );
   }

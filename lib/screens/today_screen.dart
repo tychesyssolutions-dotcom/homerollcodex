@@ -155,7 +155,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.warnSoft,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE3B77D)),
+                    border: Border.all(
+                        color: AppColors.dark ? AppColors.border : const Color(0xFFE3B77D)),
                   ),
                   child: Row(
                     children: [
@@ -260,7 +261,7 @@ class _DueCard extends StatelessWidget {
                                   style: TextStyle(
                                       color: AppColors.gold,
                                       fontSize: 11.5,
-                                      letterSpacing: 1.1,
+                                      letterSpacing: s.lang == 'en' ? 1.1 : 0,
                                       fontWeight: FontWeight.w700)),
                             ),
                           ],
@@ -306,7 +307,7 @@ class _DueCard extends StatelessWidget {
                             style: TextStyle(
                                 color: AppColors.gold,
                                 fontSize: 11.5,
-                                letterSpacing: 1.1,
+                                letterSpacing: s.lang == 'en' ? 1.1 : 0,
                                 fontWeight: FontWeight.w700)),
                         const SizedBox(height: 4),
                         FittedBox(
@@ -374,7 +375,7 @@ class BackupNudge extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.warnSoft,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE3B77D)),
+        border: Border.all(color: AppColors.dark ? AppColors.border : const Color(0xFFE3B77D)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -550,7 +551,7 @@ class _VendorCard extends StatelessWidget {
                   // page first). Big enough to tap, quiet to look at.
                   SizedBox(
                     width: 48,
-                    height: 40,
+                    height: 48,
                     child: IconButton(
                       tooltip: l('editHelperTip'),
                       padding: EdgeInsets.zero,
@@ -618,7 +619,7 @@ class _VendorCard extends StatelessWidget {
 
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         onTap: () => Navigator.push(
             context, MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: vendor.id!))),
         child: Padding(
@@ -834,7 +835,7 @@ class _VendorCard extends StatelessWidget {
                     PopupMenuItem(value: DayStatus.paidLeave, child: Text(l('paidLeave'))),
                     PopupMenuItem(value: DayStatus.holiday, child: Text(l('holiday'))),
                   ],
-                  child: const SizedBox(width: 40, height: 50, child: Icon(Icons.more_vert)),
+                  child: const SizedBox(width: 48, height: 50, child: Icon(Icons.more_vert)),
                 ),
               ],
             ),

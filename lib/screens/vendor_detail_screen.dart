@@ -544,6 +544,16 @@ class _Summary extends StatelessWidget {
       rows.add(Dismissible(
         key: ValueKey('pay${p.id}'),
         direction: DismissDirection.endToStart,
+        confirmDismiss: (_) => showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(l('delete')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('delete'))),
+            ],
+          ),
+        ),
         background: Container(
             color: AppColors.warnSoft,
             alignment: Alignment.centerRight,

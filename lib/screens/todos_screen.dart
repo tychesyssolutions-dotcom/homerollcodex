@@ -160,9 +160,19 @@ class TodosScreen extends StatelessWidget {
           if (s.todos.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 40),
-              child: Text('✓\n\n${l('todosEmpty')}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, color: AppColors.muted)),
+              child: Column(
+                children: [
+                  Text('✓\n\n${l('todosEmpty')}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => editTodo(context, null),
+                    icon: const Icon(Icons.add),
+                    label: Text(l('add')),
+                  ),
+                ],
+              ),
             ),
           for (final (title, list) in groups)
             if (list.isNotEmpty) ...[

@@ -37,12 +37,14 @@ class VendorsScreen extends StatelessWidget {
         title:
             Text(l('vendors'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () =>
-            Navigator.push(context, MaterialPageRoute(builder: (_) => const VendorFormScreen())),
-        icon: const Icon(Icons.add),
-        label: Text(l('add')),
-      ),
+      floatingActionButton: s.vendors.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const VendorFormScreen())),
+              icon: const Icon(Icons.add),
+              label: Text(l('add')),
+            ),
       body: s.vendors.isEmpty
           ? Center(
               child: Padding(

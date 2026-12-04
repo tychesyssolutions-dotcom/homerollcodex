@@ -193,6 +193,12 @@ Future<void> showDues(BuildContext context, AppState s) async {
             title: Text(tr(s.lang, g.isVeg ? 'vegList' : 'groceries')),
             subtitle: Text(shortDate(s.lang, DateTime.parse(g.spendDate))),
             trailing: Text(rupees(g.amount)), onTap: () => Navigator.pop(ctx, GroceryListScreen(list: g))),
+      if (s.totalDueNow() <= 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Text(tr(s.lang, 'nothingDueNow'),
+              style: TextStyle(color: AppColors.muted, fontSize: 15)),
+        ),
     ])));
   if (context.mounted && route != null) {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => route));
@@ -248,7 +254,7 @@ class _DueCard extends StatelessWidget {
                             Icon(Icons.receipt_long_outlined, color: AppColors.gold, size: 15),
                             const SizedBox(width: 4),
                             Flexible(
-                              child: Text('DUE TO PAY',
+                              child: Text(l('dueToPay'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -273,7 +279,7 @@ class _DueCard extends StatelessWidget {
                                   fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(height: 2),
-                        Text('Breakdown ›',
+                        Text(l('breakdownLink'),
                             style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.78),
                                 fontSize: 11.5,
@@ -316,7 +322,7 @@ class _DueCard extends StatelessWidget {
                                   fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(height: 2),
-                        Text('Reports ›',
+                        Text(l('reportsLink'),
                             style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.78),
                                 fontSize: 11.5,

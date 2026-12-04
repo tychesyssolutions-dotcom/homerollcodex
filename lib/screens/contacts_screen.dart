@@ -182,9 +182,20 @@ class _ContactsScreenState extends State<ContactsScreen> {
           if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 24),
-              child: Text(l('contactsEmpty'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, color: AppColors.muted)),
+              child: Column(
+                children: [
+                  Text(l('contactsEmpty'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () =>
+                        editContact(context, null, group: _group == 'all' ? 'repairs' : _group),
+                    icon: const Icon(Icons.add),
+                    label: Text(l('contactAdd')),
+                  ),
+                ],
+              ),
             )
           else
             Container(

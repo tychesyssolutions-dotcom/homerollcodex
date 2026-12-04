@@ -162,6 +162,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final monthName = '${monthNames[s.lang]![_month.month - 1]} ${_month.year}';
 
     return Scaffold(
+      appBar: AppBar(
+        title: Text(l('reports'),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -171,9 +175,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(l('reports'),
-                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 10),
                   Row(
                     children: [
                       // Try a raise, more milk, a new cook... on a copy of the numbers.

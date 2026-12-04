@@ -145,15 +145,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ];
 
     return Scaffold(
+      appBar: AppBar(
+        title: Text(l('calendar'),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(l('calendar'),
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-            ),
             Row(
               children: [
                 IconButton(

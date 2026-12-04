@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'calendar_screen.dart';
 import 'checkin_screen.dart' show CheckInButton;
 import 'dhobi_photos.dart' show DhobiButtons;
 import 'attention_cards.dart' show NeedsAttentionCard;
@@ -48,6 +49,12 @@ class SimpleTodayScreen extends StatelessWidget {
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                 ),
                 const ModeToggle(),
+                IconButton(
+                  tooltip: l('calendar'),
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  onPressed: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => const CalendarScreen())),
+                ),
               ],
             ),
             Text(
@@ -346,7 +353,7 @@ class _SimpleCard extends StatelessWidget {
                     ),
                   ),
                   // Today's price at the top right, same place as the Full version.
-                  if (!noPrice && (v.kind == VendorKind.delivery || v.kind == VendorKind.staff))
+                  if (!noPrice && s.hasStarted(v) && (v.kind == VendorKind.delivery || v.kind == VendorKind.staff))
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [

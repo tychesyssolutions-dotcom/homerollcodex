@@ -89,9 +89,19 @@ class BudgetsScreen extends StatelessWidget {
           if (budgets.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 24),
-              child: Text('🎯\n\n${l('budgetsEmpty')}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, color: AppColors.muted)),
+              child: Column(
+                children: [
+                  Text('🎯\n\n${l('budgetsEmpty')}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 15, color: AppColors.muted)),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => editBudget(context, null),
+                    icon: const Icon(Icons.add),
+                    label: Text(l('add')),
+                  ),
+                ],
+              ),
             )
           else
             Container(

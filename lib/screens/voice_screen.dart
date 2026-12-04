@@ -246,7 +246,14 @@ class _VoiceScreenState extends State<VoiceScreen> {
         await s.clearDay(v, day);
       }
     }
-    if (mounted) Navigator.pop(context);
+    if (mounted) {
+      setState(() {
+        _step = 'idle';
+        _heard = '';
+        _intent = null;
+        _payment = null;
+      });
+    }
   }
 
   @override

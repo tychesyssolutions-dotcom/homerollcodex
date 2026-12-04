@@ -190,8 +190,15 @@ class _CheckInScreenState extends State<CheckInScreen> {
     Widget body;
     if (_list.isEmpty) {
       body = Center(
-        child: Text(l('ciNothing'),
-            textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.5)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l('ciNothing'),
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.5)),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.pop(context), child: Text(l('done'))),
+          ],
+        ),
       );
     } else if (_i >= _list.length) {
       final came = _answers.where((a) => a.came).length;

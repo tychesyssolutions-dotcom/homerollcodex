@@ -57,7 +57,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'UNPAID BILLS + HELPERS DUE',
+                  l('unpaidBillsHelpersDue'),
                   style: TextStyle(
                       color: AppColors.gold,
                       fontSize: 12,
@@ -74,9 +74,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
                       fontWeight: FontWeight.w800),
                 ),
                 Text(
-                  s.totalDueNow() == 0
-                      ? 'All caught up'
-                      : '${household.length + due.length} due item(s)',
+                  s.totalDueNow() == 0 ? l('allCaughtUp') : l('tapToViewOrPay'),
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
@@ -115,17 +113,8 @@ class _MoneyScreenState extends State<MoneyScreen> {
             child: ListTile(
               leading: const Text('👥', style: TextStyle(fontSize: 24)),
               title: Text(l('helperGroceryDues')),
-              subtitle: const Text('Tap to view or pay'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(rupees(s.totalDueNow()),
-                      style: const TextStyle(
-                          fontFamily: amountFont, fontWeight: FontWeight.w700, fontSize: 16)),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
+              subtitle: Text(l('tapToViewOrPay')),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () => showDues(context, s),
             ),
           ),

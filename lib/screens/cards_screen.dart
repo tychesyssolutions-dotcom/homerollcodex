@@ -221,9 +221,20 @@ class CardsScreen extends StatelessWidget {
           if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 40),
-              child: Text('💳\n\n${l('cardsNone')}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: AppColors.muted)),
+              child: Column(
+                children: [
+                  Text('💳\n\n${l('cardsNone')}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16, color: AppColors.muted)),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const AddCardScreen())),
+                    icon: const Icon(Icons.add),
+                    label: Text(l('cardAdd')),
+                  ),
+                ],
+              ),
             )
           else ...[
             HeroCard(
@@ -859,9 +870,20 @@ class LoansScreen extends StatelessWidget {
           if (loans.isEmpty && onCards.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 40),
-              child: Text('🏦\n\n${l('loansNone')}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: AppColors.muted)),
+              child: Column(
+                children: [
+                  Text('🏦\n\n${l('loansNone')}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16, color: AppColors.muted)),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const AddLoanScreen())),
+                    icon: const Icon(Icons.add),
+                    label: Text(l('loanAdd')),
+                  ),
+                ],
+              ),
             )
           else ...[
             HeroCard(
@@ -1162,9 +1184,16 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
           const SizedBox(height: 14),
           if (cardEmi) ...[
             SectionLabel(l('loanWhichCard')),
-            if (s.cards.isEmpty)
-              Text(l('loanNoCards'), style: TextStyle(color: AppColors.warn))
-            else
+            if (s.cards.isEmpty) ...[
+              Text(l('loanNoCards'), style: TextStyle(color: AppColors.warn)),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                    context, MaterialPageRoute(builder: (_) => const AddCardScreen())),
+                icon: const Icon(Icons.add),
+                label: Text(l('cardAdd')),
+              ),
+            ] else
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final c in s.cards)
                   chip(c.cardTitle, _card == c.id, () => setState(() => _card = c.id)),

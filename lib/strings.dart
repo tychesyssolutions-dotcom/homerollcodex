@@ -1152,6 +1152,19 @@ const Map<String, Map<String, String>> _t = {
   'reminderBody': {'en': "Mark today's entries? Tap to open", 'te': "ఈరోజు లెక్క రాశారా? ఓపెన్ చేయడానికి నొక్కండి", 'hi': "आज का हिसाब लिखा? खोलने के लिए दबाएँ"},
   'notifDenied': {'en': "Notifications are off. Allow them in phone settings.", 'te': "నోటిఫికేషన్లు ఆఫ్‌లో ఉన్నాయి. ఫోన్ సెట్టింగ్స్‌లో ఆన్ చేయండి.", 'hi': "नोटिफ़िकेशन बंद हैं। फ़ोन की सेटिंग में चालू करें।"},
   'privacyNote': {'en': "Your accounts stay on this phone. We have no server and can't see them. If you use 'Speak to tell', only your spoken words go to the phone's speech service.", 'te': "మీ లెక్కలు ఈ ఫోన్‌లోనే ఉంటాయి. మాకు సర్వర్ లేదు, మేం చూడలేం. 'మాట్లాడి చెప్పండి' వాడితే, మీ మాటలు మాత్రమే ఫోన్ స్పీచ్ సర్వీస్‌కి వెళ్తాయి.", 'hi': "आपका हिसाब सिर्फ़ इसी फ़ोन में रहता है। हमारा कोई सर्वर नहीं, हम इसे नहीं देख सकते। 'बोलकर बताएँ' इस्तेमाल करने पर सिर्फ़ आपकी बात फ़ोन की स्पीच सर्विस को जाती है।"},
+  'dueToPay': {'en': "DUE TO PAY", 'te': "ఇవ్వాల్సిన బాకీ", 'hi': "देने बाकी"},
+  'breakdownLink': {'en': "Breakdown ›", 'te': "వివరాలు ›", 'hi': "हिसाब देखें ›"},
+  'reportsLink': {'en': "Reports ›", 'te': "రిపోర్టులు ›", 'hi': "रिपोर्ट ›"},
+  'unpaidBillsHelpersDue': {'en': "UNPAID BILLS + HELPERS DUE", 'te': "చెల్లించని బిల్లులు + పనివాళ్ళ బాకీ", 'hi': "बाकी बिल + कामवालों का हिसाब"},
+  'allCaughtUp': {'en': "All caught up", 'te': "అన్నీ పూర్తయ్యాయి", 'hi': "सब हिसाब पूरा है"},
+  'tapToViewOrPay': {'en': "Tap to view or pay", 'te': "చూడటానికి లేదా కట్టడానికి నొక్కండి", 'hi': "देखने या भरने के लिए दबाएँ"},
+  'nothingDueNow': {'en': "Nothing due right now", 'te': "ప్రస్తుతం బాకీ ఏమీ లేదు", 'hi': "अभी कुछ बाकी नहीं है"},
+  'payTypeStaffHint': {'en': "Fixed monthly salary, minus extra leaves", 'te': "నెలవారీ జీతం, అదనపు సెలవులు తగ్గించి", 'hi': "तय मासिक तनख़्वाह, ज़्यादा छुट्टियाँ काटकर"},
+  'payTypeDeliveryHint': {'en': "Charged per unit delivered (e.g. per L)", 'te': "వచ్చిన యూనిట్ల లెక్కన (ఉదా: లీటర్)", 'hi': "रोज़ की मात्रा के हिसाब से (जैसे: लीटर)"},
+  'payTypeVisitHint': {'en': "Charged per visit", 'te': "ఒక్కో విజిట్‌కు", 'hi': "हर बार आने के हिसाब से"},
+  'payTypeFixedHint': {'en': "Same fixed amount every month", 'te': "ప్రతి నెలా ఒకే మొత్తం", 'hi': "हर महीने एक ही तय रकम"},
+  'payTypeDhobiHint': {'en': "Charged per piece of clothing", 'te': "ఒక్కో బట్టకు లెక్కన", 'hi': "हर कपड़े के हिसाब से"},
+  'paidLeavesHint': {'en': "Days off allowed per month without salary cut", 'te': "జీతం కోత లేకుండా నెలలో సెలవులు", 'hi': "महीने में बिना तनख़्वाह कटे छुट्टियाँ"},
 };
 
 const weekdayNames = {

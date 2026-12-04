@@ -28,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 23,
+      version: 24,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -176,6 +176,12 @@ class AppDb {
                 "ALTER TABLE appliances ADD COLUMN part_warranties TEXT NOT NULL DEFAULT ''");
           }
         }
+        if (oldVersion < 24) {
+          final cols = await db.rawQuery('PRAGMA table_info(entries)');
+          if (!cols.any((c) => c['name'] == 'item_prices')) {
+            await db.execute("ALTER TABLE entries ADD COLUMN item_prices TEXT NOT NULL DEFAULT ''");
+          }
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -212,7 +218,8 @@ class AppDb {
             qty REAL NOT NULL DEFAULT 0,
             note TEXT NOT NULL DEFAULT '',
             unpaid INTEGER NOT NULL DEFAULT 0,
-            items TEXT NOT NULL DEFAULT ''
+            items TEXT NOT NULL DEFAULT '',
+            item_prices TEXT NOT NULL DEFAULT ''
           )''');
         await db.execute(
             'CREATE INDEX idx_entries_vendor_date ON entries(vendor_id, date)');

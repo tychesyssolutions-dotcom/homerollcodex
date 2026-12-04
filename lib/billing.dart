@@ -429,12 +429,12 @@ MonthBill computeBill({
           units += e.qty;
           gross += amount;
           if (e.items.isEmpty) {
-            final price = priceOn(vendor, date);
+            final price = e.itemPrices[''] ?? priceOn(vendor, date);
             priced.add((date, price, e.qty, amount));
             dhobiTypes.update('', (x) => (x.$1 + e.qty, price), ifAbsent: () => (e.qty, price));
           } else {
             for (final t in e.items.entries) {
-              final r = dhobiRate(vendor, t.key, date);
+              final r = e.itemPrices[t.key] ?? dhobiRate(vendor, t.key, date);
               dhobiTypes.update(t.key, (x) => (x.$1 + t.value, r), ifAbsent: () => (t.value, r));
             }
           }

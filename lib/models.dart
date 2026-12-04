@@ -107,6 +107,7 @@ class Vendor {
             paidLeaves: t.paidLeaves,
             weeklyOff: t.weeklyOff,
             workDays: t.workDays,
+            paysDaily: t.paysDaily ?? paysDaily,
             oldTerms: const []);
       }
     }
@@ -297,15 +298,23 @@ class Vendor {
 /// A helper's usual quantity, paid leaves and working days, as they were
 /// up to [until] (yyyy-MM-dd, inclusive).
 class VendorTerms {
-  const VendorTerms(this.until, this.defaultQty, this.paidLeaves, this.weeklyOff, this.workDays);
+  const VendorTerms(this.until, this.defaultQty, this.paidLeaves, this.weeklyOff, this.workDays,
+      {this.paysDaily});
   final String until;
   final double defaultQty;
   final int paidLeaves;
   final int weeklyOff;
   final int workDays;
+  final bool? paysDaily;
 
-  Map<String, Object> toJson() =>
-      {'until': until, 'qty': defaultQty, 'leaves': paidLeaves, 'off': weeklyOff, 'days': workDays};
+  Map<String, Object> toJson() => {
+        'until': until,
+        'qty': defaultQty,
+        'leaves': paidLeaves,
+        'off': weeklyOff,
+        'days': workDays,
+        if (paysDaily != null) 'daily': paysDaily!,
+      };
 
   static List<VendorTerms> listFrom(Object? v) {
     if (v is! String || v.isEmpty) return const [];
@@ -313,7 +322,8 @@ class VendorTerms {
       return [
         for (final m in jsonDecode(v) as List)
           VendorTerms(m['until'] as String, (m['qty'] as num).toDouble(), m['leaves'] as int,
-              m['off'] as int, m['days'] as int),
+              m['off'] as int, m['days'] as int,
+              paysDaily: m['daily'] as bool?),
       ]..sort((a, b) => a.until.compareTo(b.until));
     } catch (_) {
       return const [];
@@ -365,6 +375,9 @@ class DayEntry {
   /// Empty for entries saved as just a number of pieces.
   final Map<String, double> items;
 
+  /// Snapshot of Dhobi item/piece prices at the time this entry was saved.
+  final Map<String, double> itemPrices;
+
   const DayEntry({
     this.id,
     required this.vendorId,
@@ -374,6 +387,7 @@ class DayEntry {
     this.note = '',
     this.unpaid = false,
     this.items = const {},
+    this.itemPrices = const {},
   });
 
   Map<String, Object?> toMap() => {
@@ -385,6 +399,7 @@ class DayEntry {
         'note': note,
         'unpaid': unpaid ? 1 : 0,
         'items': items.isEmpty ? '' : jsonEncode(items),
+        'item_prices': itemPrices.isEmpty ? '' : jsonEncode(itemPrices),
       };
 
   factory DayEntry.fromMap(Map<String, Object?> m) => DayEntry(
@@ -396,6 +411,7 @@ class DayEntry {
         note: m['note'] as String,
         unpaid: ((m['unpaid'] as int?) ?? 0) == 1,
         items: _numMap(m['items']),
+        itemPrices: _numMap(m['item_prices']),
       );
 }
 
@@ -416,9 +432,11 @@ double dhobiRate(Vendor v, String type, DateTime day) =>
     (type != 'other' ? v.itemRates[type] : null) ?? priceOn(v, day);
 
 /// What one "given" entry costs: by type when the types were entered.
+/// Uses the entry's frozen [DayEntry.itemPrices] snapshot when present.
 double dhobiEntryAmount(Vendor v, DayEntry e, DateTime day) => e.items.isEmpty
-    ? e.qty * priceOn(v, day)
-    : e.items.entries.fold(0.0, (a, x) => a + x.value * dhobiRate(v, x.key, day));
+    ? e.qty * (e.itemPrices[''] ?? priceOn(v, day))
+    : e.items.entries.fold(
+        0.0, (a, x) => a + x.value * (e.itemPrices[x.key] ?? dhobiRate(v, x.key, day)));
 
 /// advance: paid before the bill. settlement: paying the bill.
 /// extra: a one-off amount ADDED to the bill (Diwali bonus, extra curd...).

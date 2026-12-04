@@ -2070,7 +2070,8 @@ class AppState extends ChangeNotifier {
     final same = old.defaultQty == v.defaultQty &&
         old.paidLeaves == v.paidLeaves &&
         old.weeklyOff == v.weeklyOff &&
-        old.workDays == v.workDays;
+        old.workDays == v.workDays &&
+        old.paysDaily == v.paysDaily;
     if (same) return v;
     final pm = currentPeriodMonth(old);
     final start = periodFor(old, pm.year, pm.month).start;
@@ -2082,7 +2083,8 @@ class AppState extends ChangeNotifier {
     }
     return v.copyWith(oldTerms: [
       ...old.oldTerms,
-      VendorTerms(until, old.defaultQty, old.paidLeaves, old.weeklyOff, old.workDays),
+      VendorTerms(until, old.defaultQty, old.paidLeaves, old.weeklyOff, old.workDays,
+          paysDaily: old.paysDaily),
     ]);
   }
 
@@ -2417,6 +2419,11 @@ class AppState extends ChangeNotifier {
   Future<int> addDhobi(Vendor v, DayStatus status, double pieces,
       {String note = '', Map<String, double> items = const {}}) async {
     final today = now();
+    final prices = status == DayStatus.given
+        ? (items.isEmpty
+            ? {'': priceOn(v, today)}
+            : {for (final k in items.keys) k: dhobiRate(v, k, today)})
+        : const <String, double>{};
     final id = await _db.addEntry(DayEntry(
       vendorId: v.id!,
       date: ymd(today),
@@ -2424,6 +2431,7 @@ class AppState extends ChangeNotifier {
       qty: pieces,
       note: note,
       items: items,
+      itemPrices: prices,
     ));
     _dhobiAll[v.id!] = await _db.entriesForVendor(v.id!);
     await _refreshMonth(ym(today));

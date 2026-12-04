@@ -277,5 +277,59 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('dhobi same-day price change does not alter earlier paid bundle', () async {
+      SharedPreferences.setMockInitialValues({'onboarded': true, 'lang': 'en'});
+      final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+          singleInstance: false);
+      final s = AppState(db, await SharedPreferences.getInstance());
+      s.now = () => DateTime(2026, 12, 5, 9);
+      await s.addVendor(const Vendor(
+        name: 'Dhobi',
+        presetKey: 'dhobi',
+        kind: VendorKind.dhobi,
+        rate: 10,
+        itemRates: {'shirt': 10},
+        startDate: '2026-12-01',
+      ));
+      var v = s.vendors.single;
+      await s.addDhobi(v, DayStatus.given, 5, items: {'shirt': 5});
+      await s.recordPaid(v, 50);
+      expect(s.outstandingFor(v), 0);
+
+      // Same day evening: shirt rate increases to ₹15, 2 more shirts given.
+      s.now = () => DateTime(2026, 12, 5, 19);
+      await s.updateVendor(v.copyWith(itemRates: {'shirt': 15}));
+      v = s.vendors.single;
+      await s.addDhobi(v, DayStatus.given, 2, items: {'shirt': 2});
+      expect(s.billFor(v, DateTime(2026, 12)).gross, 80); // 50 + 30, not 75 + 30
+      expect(s.outstandingFor(v), 30);
+    });
+
+    test('toggling paysDaily preserves past month unpaid balance', () async {
+      SharedPreferences.setMockInitialValues({'onboarded': true, 'lang': 'en'});
+      final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+          singleInstance: false);
+      final s = AppState(db, await SharedPreferences.getInstance());
+      s.now = () => DateTime(2026, 12, 2);
+      await s.addVendor(const Vendor(
+        name: 'Milk',
+        presetKey: 'milk',
+        kind: VendorKind.delivery,
+        rate: 60,
+        defaultQty: 1,
+        unit: 'L',
+        paysDaily: false,
+        startDate: '2026-11-01',
+      ));
+      var v = s.vendors.single;
+      await s.ensureMonth(DateTime(2026, 11));
+      expect(s.previousBalanceFor(v, DateTime(2026, 12)), 1800);
+
+      // Switch to paysDaily in December; November's ₹1,800 must remain due.
+      await s.updateVendor(v.copyWith(paysDaily: true));
+      v = s.vendors.single;
+      expect(s.previousBalanceFor(v, DateTime(2026, 12)), 1800);
+    });
   });
 }

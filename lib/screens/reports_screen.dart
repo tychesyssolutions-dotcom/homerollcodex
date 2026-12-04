@@ -492,7 +492,13 @@ class _MonthTable extends StatelessWidget {
                   Text(
                     [
                       if (days != null) days,
-                      '${l('bill')} ${rupees(roundRupees(b.gross + b.extrasTotal))}',
+                      if (v.kind == VendorKind.staff &&
+                          v.salary > 0 &&
+                          month.year == s.now().year &&
+                          month.month == s.now().month)
+                        'Earned ${rupees(roundRupees(b.gross + b.extrasTotal))} (${rupees(v.salary)}/mo)'
+                      else
+                        '${l('bill')} ${rupees(roundRupees(b.gross + b.extrasTotal))}',
                       '${l('paidCol')} ${rupees(roundRupees(paid))}',
                     ].join(' · '),
                     style: TextStyle(fontSize: 13, color: AppColors.muted),

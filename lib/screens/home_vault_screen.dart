@@ -425,6 +425,18 @@ class ApplianceScreen extends StatelessWidget {
                                 fontWeight: FontWeight.w700,
                                 color: w >= 0 ? AppColors.success : AppColors.muted)),
                       ],
+                      if (a.partWarranties.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        for (final pw in a.partWarranties)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              '${pw.part}: ${pw.until.isEmpty ? l('notSet') : shortDate(s.lang, DateTime.parse(pw.until))}'
+                              '${(pw.daysLeft(today) ?? -1) >= 0 ? ' (${pw.daysLeft(today)}d)' : ''}',
+                              style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                            ),
+                          ),
+                      ],
                     ],
                   ),
                 ),
@@ -707,7 +719,10 @@ class _ApplianceFormState extends State<ApplianceForm> {
     super.initState();
     final s = context.read<AppState>();
     final e = widget.edit;
-    _a = e == null ? Appliance(name: '', since: ymd(s.now())) : Appliance.fromMap(e.toMap());
+    _a = e == null
+        ? Appliance(name: '', since: ymd(s.now()), partWarranties: [])
+        : Appliance.fromMap(e.toMap());
+    _a.partWarranties = List.of(_a.partWarranties);
     _name = TextEditingController(text: _a.name);
     _brand = TextEditingController(text: _a.brand);
     _price = TextEditingController(text: _a.price > 0 ? qtyText(_a.price) : '');
@@ -852,7 +867,14 @@ class _ApplianceFormState extends State<ApplianceForm> {
           const SizedBox(height: 4),
           SectionLabel(l('warrantySec')),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final y in [1, 2, 3, 5])
+            ActionChip(
+              label: const Text('6 mo'),
+              onPressed: () => setState(() {
+                final b = boughtOrToday;
+                _a.warrantyUntil = ymd(DateTime(b.year, b.month + 6, b.day - 1));
+              }),
+            ),
+            for (final y in [1, 2, 3, 5, 10])
               ActionChip(
                 label: Text(_f(l('yearsN'), {'n': '$y'})),
                 onPressed: () => setState(() {
@@ -865,6 +887,98 @@ class _ApplianceFormState extends State<ApplianceForm> {
             final d = await _pickDate(context, DateTime.tryParse(_a.warrantyUntil) ?? s.now());
             if (d != null) setState(() => _a.warrantyUntil = ymd(d));
           }, clear: _a.warrantyUntil.isEmpty ? null : () => setState(() => _a.warrantyUntil = '')),
+          if (_a.partWarranties.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (var i = 0; i < _a.partWarranties.length; i++)
+                  InputChip(
+                    label: Text(
+                        '${_a.partWarranties[i].part} · ${shortDate(s.lang, DateTime.parse(_a.partWarranties[i].until))}'),
+                    onDeleted: () => setState(() => _a.partWarranties.removeAt(i)),
+                  ),
+              ],
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () async {
+                final partCtrl = TextEditingController();
+                var months = 12;
+                final added = await showDialog<PartWarranty>(
+                  context: context,
+                  builder: (ctx) => StatefulBuilder(
+                    builder: (ctx, setD) => AlertDialog(
+                      title: const Text('Part / extended warranty'),
+                      content: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final p in ['PCB', 'Compressor', 'Drum / Motor', 'Remote', 'Panel', 'Battery'])
+                                  ActionChip(
+                                    label: Text(p),
+                                    onPressed: () => partCtrl.text = p,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: partCtrl,
+                              decoration: const InputDecoration(labelText: 'Part name'),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final (m, lbl) in [
+                                  (6, '6 mo'),
+                                  (12, '1 yr'),
+                                  (24, '2 yr'),
+                                  (36, '3 yr'),
+                                  (48, '4 yr'),
+                                  (60, '5 yr'),
+                                  (120, '10 yr'),
+                                ])
+                                  ChoiceChip(
+                                    label: Text(lbl),
+                                    selected: months == m,
+                                    onSelected: (_) => setD(() => months = m),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l('cancel'))),
+                        FilledButton(
+                          onPressed: () {
+                            final name = partCtrl.text.trim();
+                            if (name.isEmpty) return;
+                            final b = boughtOrToday;
+                            final until = ymd(DateTime(b.year, b.month + months, b.day - 1));
+                            Navigator.pop(ctx, PartWarranty(part: name, until: until));
+                          },
+                          child: Text(l('add')),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+                partCtrl.dispose();
+                if (added != null && mounted) setState(() => _a.partWarranties.add(added));
+              },
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add part warranty'),
+            ),
+          ),
           SectionLabel(l('serviceSec')),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final m in [0, 3, 6, 12])

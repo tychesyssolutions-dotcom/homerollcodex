@@ -1,6 +1,8 @@
 // "My home": appliances (warranty, service schedule, repairs), important
 // documents, and expenses that repeat every month. Pure Dart, unit tested.
 
+import 'dart:convert';
+
 import 'models.dart' show ymd;
 
 /// Kinds of appliance, with a picture.
@@ -25,6 +27,25 @@ DateTime _addMonths(DateTime d, int months, [int anchor = 0]) {
   return DateTime(m.year, m.month, day > last ? last : day);
 }
 
+class PartWarranty {
+  PartWarranty({required this.part, required this.until});
+  final String part;
+  final String until; // yyyy-MM-dd
+
+  int? daysLeft(DateTime today) {
+    final w = _date(until);
+    if (w == null) return null;
+    return w.difference(DateTime(today.year, today.month, today.day)).inDays;
+  }
+
+  Map<String, Object?> toMap() => {'part': part, 'until': until};
+
+  factory PartWarranty.fromMap(Map<String, Object?> m) => PartWarranty(
+        part: (m['part'] as String?) ?? '',
+        until: (m['until'] as String?) ?? '',
+      );
+}
+
 class Appliance {
   Appliance({
     this.id,
@@ -39,6 +60,7 @@ class Appliance {
     this.lastService = '',
     this.photo = '',
     this.note = '',
+    this.partWarranties = const [],
     required this.since,
   });
   int? id;
@@ -53,6 +75,7 @@ class Appliance {
   String lastService; // yyyy-MM-dd or ''
   String photo; // file path of the bill photo, or ''
   String note;
+  List<PartWarranty> partWarranties;
   String since; // when it was added
 
   String get emoji => applianceKinds[kind] ?? '📦';
@@ -95,8 +118,23 @@ class Appliance {
         'last_service': lastService,
         'photo': photo,
         'note': note,
+        'part_warranties':
+            partWarranties.isEmpty ? '' : jsonEncode([for (final p in partWarranties) p.toMap()]),
         'since': since,
       };
+
+  static List<PartWarranty> _decodeParts(Object? raw) {
+    if (raw is! String || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      return [
+        for (final item in list)
+          if (item is Map) PartWarranty.fromMap(Map<String, Object?>.from(item)),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
 
   factory Appliance.fromMap(Map<String, Object?> m) => Appliance(
         id: m['id'] as int?,
@@ -111,6 +149,7 @@ class Appliance {
         lastService: (m['last_service'] as String?) ?? '',
         photo: (m['photo'] as String?) ?? '',
         note: (m['note'] as String?) ?? '',
+        partWarranties: _decodeParts(m['part_warranties']),
         since: m['since'] as String,
       );
 }

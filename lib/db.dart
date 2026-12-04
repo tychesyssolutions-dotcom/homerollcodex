@@ -28,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 22,
+      version: 23,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -169,6 +169,13 @@ class AppDb {
             await db.execute('ALTER TABLE bills ADD COLUMN loan_closed INTEGER NOT NULL DEFAULT 0');
           }
         }
+        if (oldVersion < 23) {
+          final cols = await db.rawQuery('PRAGMA table_info(appliances)');
+          if (!cols.any((c) => c['name'] == 'part_warranties')) {
+            await db.execute(
+                "ALTER TABLE appliances ADD COLUMN part_warranties TEXT NOT NULL DEFAULT ''");
+          }
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -294,6 +301,7 @@ class AppDb {
         last_service TEXT NOT NULL DEFAULT '',
         photo TEXT NOT NULL DEFAULT '',
         note TEXT NOT NULL DEFAULT '',
+        part_warranties TEXT NOT NULL DEFAULT '',
         since TEXT NOT NULL
       )''');
     await db.execute('''

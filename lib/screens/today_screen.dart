@@ -631,7 +631,7 @@ class _VendorCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => QuickSetupScreen(vendorId: vendor.id!))),
+                      MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: vendor))),
                   icon: const Icon(Icons.currency_rupee),
                   label: Text(vendor.kind == VendorKind.staff
                       ? l('salary')

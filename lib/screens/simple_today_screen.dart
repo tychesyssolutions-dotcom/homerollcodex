@@ -18,6 +18,7 @@ import 'today_screen.dart'
     show showDues, BackupNudge, BudgetBar, KindIcon, ModeToggle, NameNudge, NotNeededButton;
 import 'voice_screen.dart';
 import 'vendor_detail_screen.dart';
+import 'vendor_form_screen.dart';
 import 'quick_setup_screen.dart';
 import 'vendor_form_screen.dart';
 import 'widgets.dart';
@@ -208,9 +209,9 @@ class _SimpleCard extends StatelessWidget {
     if (noPrice) {
       action = FilledButton(
         style: FilledButton.styleFrom(minimumSize: const Size(120, 60)),
-        // Straight to the price, big and alone (not the whole form).
+        // Straight to the full helper edit screen (rate, days, leaves, start date).
         onPressed: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => QuickSetupScreen(vendorId: v.id!))),
+            context, MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: v))),
         child: Text(l('tellRate'), style: const TextStyle(fontSize: 17)),
       );
     }

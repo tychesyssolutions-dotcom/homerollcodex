@@ -50,10 +50,11 @@ List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
       break;
     case VendorKind.dhobi when b.dhobiTypes.keys.any((k) => k.isNotEmpty):
       // One line per type of clothing: "3 Shirt × ₹10".
-      for (final t in [...dhobiItemTypes, '']) {
+      for (final t in [...dhobiItemsFor(v), '']) {
         final x = b.dhobiTypes[t];
         if (x == null || x.$1 <= 0) continue;
-        final name = t.isEmpty ? l('pieces') : '${dhobiItemPics[t]} ${l('item_$t')}';
+        final label = dhobiItemTypes.contains(t) ? l('item_$t') : t;
+        final name = t.isEmpty ? l('pieces') : '${dhobiItemPic(t)} $label';
         add('${qtyText(x.$1)} $name × ${rupees(x.$2)}', rupees(roundRupees(x.$1 * x.$2)));
       }
       break;

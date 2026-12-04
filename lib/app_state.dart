@@ -1550,7 +1550,10 @@ class AppState extends ChangeNotifier {
     }
     for (final v in vendors) {
       if (!paidMonthly(v, today) || priceOn(v, today) <= 0) continue;
-      add(DateTime(month.year, month.month, v.billStartDay),
+      final d = DateTime(month.year, month.month, v.billStartDay);
+      final start = DateTime.tryParse(v.startDate);
+      if (start != null && !d.isAfter(start.add(const Duration(days: 7)))) continue;
+      add(d,
           CalEvent('pay', workPicture(v.presetKey, v.kind), '${v.fullName(lang)} · ${tr(lang, 'payDayLabel')}',
               '', v));
     }

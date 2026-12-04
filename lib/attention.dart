@@ -9,7 +9,12 @@ import 'models.dart';
 DateTime nextPayDay(Vendor v, DateTime after) {
   final t = DateTime(after.year, after.month, after.day);
   final thisMonth = DateTime(t.year, t.month, v.billStartDay);
-  return thisMonth.isBefore(t) ? DateTime(t.year, t.month + 1, v.billStartDay) : thisMonth;
+  var d = thisMonth.isBefore(t) ? DateTime(t.year, t.month + 1, v.billStartDay) : thisMonth;
+  final start = DateTime.tryParse(v.startDate);
+  if (start != null && !d.isAfter(start.add(const Duration(days: 7)))) {
+    d = DateTime(d.year, d.month + 1, v.billStartDay);
+  }
+  return d;
 }
 
 /// Helpers who are paid at the start of each bill (not daily, still coming).

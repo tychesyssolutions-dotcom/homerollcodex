@@ -99,6 +99,11 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
         final r = v.itemRates[e.key];
         if (r != null) e.value.text = qtyText(r);
       }
+      for (final e in v.itemRates.entries) {
+        if (!_itemRate.containsKey(e.key) && e.value > 0) {
+          _itemRate[e.key] = TextEditingController(text: qtyText(e.value));
+        }
+      }
     }
     if (!copying && v != null) {
       for (final l in supportedLangs) {
@@ -178,17 +183,20 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            if (editing && !_changeWork && _work != null)
+            if (!_changeWork && _work != null)
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
                 decoration: AppDecor.card(radius: 18),
                 child: Row(
                   children: [
                     Text(_work!.isEmpty ? '🧾' : workPicture(_work!, _kind),
-                        style: const TextStyle(fontSize: 30)),
+                        style: const TextStyle(fontSize: 28)),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(_work!.isEmpty ? _name.text : tr(s.lang, _work!),
+                      child: Text(
+                          _work!.isEmpty
+                              ? (_name.text.trim().isEmpty ? l('workOther') : _name.text)
+                              : tr(s.lang, _work!),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     ),
                     TextButton(
@@ -201,16 +209,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             else ...[
               Text(l('workQ'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 1.05 /
-                    MediaQuery.textScalerOf(context)
-                        .scale(1)
-                        .clamp(1.0, 2.0), // taller with large text
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final k in [...presetKeys, '']) _workTile(s, k),
                 ],
@@ -322,7 +323,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                       '${l('payType')}: ${l(_isVisit ? 'kind_visit' : 'kind_${_kind.name}')} · ${l('change')}'),
                 ),
               ),
-            if (_kind == VendorKind.staff || _kind == VendorKind.delivery) ...[
+            if (_kind == VendorKind.staff || (_kind == VendorKind.delivery && !_isVisit)) ...[
               const SizedBox(height: 16),
               Text(l('whichDays'),
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
@@ -479,10 +480,20 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     children: [
-                      Text(dhobiItemPics[e.key]!, style: const TextStyle(fontSize: 24)),
+                      Text(dhobiItemPic(e.key), style: const TextStyle(fontSize: 24)),
                       const SizedBox(width: 10),
                       Expanded(
-                          child: Text(l('item_${e.key}'), style: const TextStyle(fontSize: 17))),
+                          child: Text(
+                              dhobiItemTypes.contains(e.key) ? l('item_${e.key}') : e.key,
+                              style: const TextStyle(fontSize: 16))),
+                      if (!dhobiItemTypes.contains(e.key))
+                        IconButton(
+                          tooltip: l('delete'),
+                          icon: Icon(Icons.close, size: 18, color: AppColors.muted),
+                          onPressed: () => setState(() {
+                            _itemRate.remove(e.key)?.dispose();
+                          }),
+                        ),
                       SizedBox(
                         width: 130,
                         child: TextFormField(
@@ -497,6 +508,28 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                     ],
                   ),
                 ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final res = await showDialog<({String name, String rate})>(
+                      context: context,
+                      builder: (_) => _DhobiItemDialog(
+                        cancelLabel: l('cancel'),
+                        addLabel: l('add'),
+                      ),
+                    );
+                    if (res != null && mounted) {
+                      setState(() {
+                        _itemRate[res.name]?.dispose();
+                        _itemRate[res.name] = TextEditingController(text: res.rate);
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add item / service (e.g. Dress, Dry clean)'),
+                ),
+              ),
               const SizedBox(height: 12),
             ],
             Card(
@@ -663,38 +696,25 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     'carwash': (VendorKind.delivery, 'visit'),
   };
 
-  /// A big picture tile for one kind of work.
+  /// Compact chip for one kind of work.
   Widget _workTile(AppState s, String key) {
     final on = _work == key;
-    return Material(
-      color: on ? AppColors.primarySoft : AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: on ? AppColors.primary : AppColors.border, width: on ? 3 : 1),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => setState(() {
-          _work = key;
-          // A new helper takes the usual pay type for that work.
-          final d = _workKind[key];
-          if (d != null) {
-            _kind = d.$1;
-            _unit.text = d.$2;
-          }
-        }),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(key.isEmpty ? '➕' : workPicture(key, _kind), style: const TextStyle(fontSize: 34)),
-            const SizedBox(height: 4),
-            Text(tr(s.lang, key.isEmpty ? 'workOther' : key),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
-          ],
-        ),
-      ),
+    return ChoiceChip(
+      avatar: Text(key.isEmpty ? '➕' : workPicture(key, _kind),
+          style: const TextStyle(fontSize: 18)),
+      label: Text(tr(s.lang, key.isEmpty ? 'workOther' : key),
+          style: TextStyle(fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+      selected: on,
+      onSelected: (_) => setState(() {
+        _work = key;
+        _changeWork = false;
+        // A new helper takes the usual pay type for that work.
+        final d = _workKind[key];
+        if (d != null) {
+          _kind = d.$1;
+          _unit.text = d.$2;
+        }
+      }),
     );
   }
 
@@ -798,5 +818,98 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     if (!mounted) return;
     // Close the form and the detail screen behind it.
     Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+}
+
+class _DhobiItemDialog extends StatefulWidget {
+  const _DhobiItemDialog({required this.cancelLabel, required this.addLabel});
+  final String cancelLabel;
+  final String addLabel;
+
+  @override
+  State<_DhobiItemDialog> createState() => _DhobiItemDialogState();
+}
+
+class _DhobiItemDialogState extends State<_DhobiItemDialog> {
+  final _item = TextEditingController();
+  final _rate = TextEditingController();
+  String _service = 'Iron';
+  String? _error;
+
+  @override
+  void dispose() {
+    _item.dispose();
+    _rate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add Dhobi item'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final p in ['Dress', 'Saree', 'Kurta', 'Blazer', 'Blanket', 'Jeans'])
+                  ActionChip(
+                    label: Text(p),
+                    onPressed: () => setState(() {
+                      _item.text = p;
+                      _error = null;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _item,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              decoration: InputDecoration(labelText: 'Item name', errorText: _error),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final svc in ['Iron', 'Wash & Iron', 'Dry clean'])
+                  ChoiceChip(
+                    label: Text(svc),
+                    selected: _service == svc,
+                    onSelected: (_) => setState(() => _service = svc),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _rate,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Price per piece', prefixText: '₹ '),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(widget.cancelLabel)),
+        FilledButton(
+          onPressed: () {
+            final name = _item.text.trim();
+            if (name.isEmpty) {
+              setState(() => _error = 'Enter an item name');
+              return;
+            }
+            Navigator.pop(context, (name: '$name · $_service', rate: _rate.text.trim()));
+          },
+          child: Text(widget.addLabel),
+        ),
+      ],
+    );
   }
 }

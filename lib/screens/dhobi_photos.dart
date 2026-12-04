@@ -345,7 +345,8 @@ class BundlePhotoStrip extends StatelessWidget {
 /// "Given": how many of each type, with − / +. Returns type → count.
 Future<Map<String, double>?> askGivenItems(BuildContext context, AppState s, Vendor v) {
   String l(String k) => tr(s.lang, k);
-  final counts = {for (final t in dhobiItemTypes) t: 0.0};
+  final items = dhobiItemsFor(v);
+  final counts = {for (final t in items) t: 0.0};
   final today = s.now();
   return showModalBottomSheet<Map<String, double>>(
     context: context,
@@ -363,25 +364,25 @@ Future<Map<String, double>?> askGivenItems(BuildContext context, AppState s, Ven
             children: [
               Text(l('givenWhat'),
                   style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
-              if (dhobiItemTypes.every((t) => dhobiRate(v, t, today) <= 0))
+              if (items.every((t) => dhobiRate(v, t, today) <= 0))
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(l('noRateYet'),
                       style: TextStyle(fontSize: 13, color: AppColors.warn)),
                 ),
               const SizedBox(height: 8),
-              for (final t in dhobiItemTypes)
+              for (final t in items)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      Text(dhobiItemPics[t]!, style: const TextStyle(fontSize: 26)),
+                      Text(dhobiItemPic(t), style: const TextStyle(fontSize: 26)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(l('item_$t'),
+                            Text(dhobiItemTypes.contains(t) ? l('item_$t') : t,
                                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                             Text(rupees(dhobiRate(v, t, today)),
                                 style: TextStyle(fontSize: 13, color: AppColors.muted)),

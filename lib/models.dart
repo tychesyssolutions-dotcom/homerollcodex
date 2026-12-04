@@ -403,6 +403,14 @@ class DayEntry {
 const dhobiItemTypes = ['shirt', 'pant', 'saree', 'bedsheet', 'other'];
 const dhobiItemPics = {'shirt': '👔', 'pant': '👖', 'saree': '🥻', 'bedsheet': '🛏️', 'other': '👕'};
 
+List<String> dhobiItemsFor(Vendor v) => [
+      ...dhobiItemTypes,
+      for (final k in v.itemRates.keys)
+        if (!dhobiItemTypes.contains(k)) k,
+    ];
+
+String dhobiItemPic(String type) => dhobiItemPics[type] ?? '👕';
+
 /// The price of one [type] on [day]: its own price, else the per-piece rate.
 double dhobiRate(Vendor v, String type, DateTime day) =>
     (type != 'other' ? v.itemRates[type] : null) ?? priceOn(v, day);

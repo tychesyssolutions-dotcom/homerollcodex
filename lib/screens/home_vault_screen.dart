@@ -14,6 +14,7 @@ import '../numbers.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../vault.dart';
+import 'bin_screen.dart';
 import 'contacts_screen.dart';
 import 'todos_screen.dart';
 import 'settings_screen.dart' show SettingsScreen;
@@ -150,10 +151,7 @@ class MyHomeScreen extends StatelessWidget {
     ]..sort((a, b) => a.$1.compareTo(b.$1));
 
     return Scaffold(
-      appBar: AppBar(title: Text(l('homeTab')), actions: [
-        IconButton(tooltip: l('settings'), icon: const Icon(Icons.settings_outlined),
-          onPressed: () => go(const SettingsScreen())),
-      ]),
+      appBar: AppBar(title: Text(l('homeTab'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
@@ -184,6 +182,7 @@ class MyHomeScreen extends StatelessWidget {
                       ? _f(l('todosTile'), {'n': '${s.todos.where((x) => !x.done).length}'})
                       : _f(l('todosToday'), {'n': '${s.todosDue.length}'}),
                   () => go(const TodosScreen())),
+              tile('🗑️', l('binTitle'), '', () => go(const BinScreen())),
             ],
           ),
           if (soon.isNotEmpty) ...[
@@ -517,6 +516,11 @@ class ApplianceScreen extends StatelessWidget {
                           Text(rupees(g.cost),
                               style: const TextStyle(
                                   fontFamily: amountFont, fontWeight: FontWeight.w700)),
+                          IconButton(
+                            tooltip: l('delete'),
+                            icon: Icon(Icons.delete_outline, size: 20, color: AppColors.muted),
+                            onPressed: () => _confirmDeleteLog(context, s, g),
+                          ),
                         ],
                       ),
                     ),

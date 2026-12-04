@@ -37,8 +37,6 @@ class _MoneyScreenState extends State<MoneyScreen> {
       ..sort((a,b) => a.nextDue(month).compareTo(b.nextDue(month)));
     return Scaffold(
       appBar: AppBar(title: Text(l('moneyTab')), actions: [
-        IconButton(tooltip: l('settings'), icon: const Icon(Icons.settings_outlined),
-            onPressed: () => open(const SettingsScreen())),
         TextButton.icon(
             onPressed: () => showAddSheet(context, paymentsOnly: true),
             icon: const Icon(Icons.add),
@@ -118,32 +116,45 @@ class _MoneyScreenState extends State<MoneyScreen> {
               onTap: () => showDues(context, s),
             ),
           ),
-        if (_section == 0 && household.isNotEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ListTile(leading: Text(expenseCat(household.first.category).emoji),
-                title: Text(household.first.fullTitle(s.lang)),
-                subtitle: Text(shortDate(s.lang, household.first.nextDue(month))),
-                trailing: Text(rupees(household.first.partTotal > 0 ? s.billLeft(household.first) : household.first.amount))),
-              FilledButton(onPressed: () => payBillFlow(context, household.first), child: Text(l('recordPayment'))),
-            ]))),
-        if (_section == 0 && due.isNotEmpty)
-          Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Text('💳', style: TextStyle(fontSize: 24)),
-                        title: Text(due.first.cardTitle),
-                        subtitle: Text(shortDate(s.lang, s.cardNow(due.first).due)),
-                        trailing: Text(rupees(s.cardNow(due.first).left),
-                            style: const TextStyle(
-                                fontFamily: amountFont, fontWeight: FontWeight.w700))),
-                    FilledButton(
-                        onPressed: () => payCardFlow(context, due.first),
-                        child: Text(l('recordPayment'))),
-                  ]))),
+        if (_section == 0)
+          for (final b in household)
+            Card(
+                child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ListTile(
+                              leading: Text(expenseCat(b.category).emoji),
+                              title: Text(b.fullTitle(s.lang)),
+                              subtitle: Text(shortDate(s.lang, b.nextDue(month))),
+                              trailing: Text(rupees(
+                                  b.partTotal > 0 ? s.billLeft(b) : b.amount))),
+                          FilledButton(
+                              onPressed: () => payBillFlow(context, b),
+                              child: Text(l('recordPayment'))),
+                        ]))),
+        if (_section == 0)
+          for (final c in due)
+            Card(
+                child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Text('💳', style: TextStyle(fontSize: 24)),
+                              title: Text(c.cardTitle),
+                              subtitle: Text(shortDate(s.lang, s.cardNow(c).due)),
+                              trailing: Text(rupees(s.cardNow(c).left),
+                                  style: const TextStyle(
+                                      fontFamily: amountFont,
+                                      fontWeight: FontWeight.w700))),
+                          FilledButton(
+                              onPressed: () => payCardFlow(context, c),
+                              child: Text(l('recordPayment'))),
+                        ]))),
         const SizedBox(height: 8),
         LayoutBuilder(builder: (context, box) {
           final columns = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 260 ? 1 : 2;

@@ -75,12 +75,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-          // 0 language → 1 app style (Simple / Full) → 2 who comes.
-          child: _step == 0
-              ? _language(s)
-              : _step == 1
-                  ? _style(s)
-                  : _pick(s),
+          // 0 language → 1 who comes (default Full mode; can switch anytime).
+          child: _step == 0 ? _language(s) : _pick(s),
         ),
       ),
     );
@@ -181,7 +177,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l('stepOf').replaceAll('{n}', '3'),
+        Text(l('stepOf').replaceAll('{n}', '2'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
         const SizedBox(height: 6),
         Text(l('whoComes'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
@@ -207,7 +203,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ),
-        _nav(s, back: 1, nextLabel: l('startTracking'), next: _saving ? null : () => _finish(s)),
+        _nav(s, back: 0, nextLabel: l('startTracking'), next: _saving ? null : () => _finish(s)),
       ],
     );
   }

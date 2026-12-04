@@ -497,7 +497,7 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
             actions: [
               if (s.groceries.any((x) => x.id != g.id) && !widget.fromList)
                 TextButton.icon(
-                  onPressed: () => Navigator.push(
+                  onPressed: () => Navigator.pushReplacement(
                       context, MaterialPageRoute(builder: (_) => const GroceryHomeScreen())),
                   icon: const Icon(Icons.history),
                   label: Text(l('grOld')),

@@ -27,12 +27,6 @@ class VendorsScreen extends StatelessWidget {
               onPressed: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => const DaysFlowScreen())),
             ),
-          IconButton(
-            tooltip: l('settings'),
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
-          ),
         ],
         title:
             Text(l('vendors'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),

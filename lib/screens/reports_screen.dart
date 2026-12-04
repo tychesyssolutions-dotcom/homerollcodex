@@ -10,6 +10,7 @@ import '../models.dart';
 import '../expenses.dart';
 import '../strings.dart';
 import 'budgets_screen.dart';
+import 'expenses_screen.dart' show PaymentsScreen;
 import 'whatif_screen.dart';
 import '../theme.dart';
 
@@ -205,6 +206,52 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            if (isCurrent)
+              Builder(builder: (context) {
+                final unpaidBills = s.billsDue
+                    .where((b) => !b.isCard && !b.isCardEmi && !s.loanDone(b))
+                    .toList();
+                final unpaidCards =
+                    s.cards.where((c) => s.cardNow(c).state == CardState.due).toList();
+                final billsSum = unpaidBills.fold(
+                        0.0, (a, b) => a + (b.partTotal > 0 ? s.billLeft(b) : b.amount)) +
+                    unpaidCards.fold(0.0, (a, c) => a + s.cardNow(c).left);
+                final yetToPay = billsSum + s.totalDueNow();
+                if (yetToPay <= 0) return const SizedBox.shrink();
+                final billCount = unpaidBills.length + unpaidCards.length;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Card(
+                    color: AppColors.warnSoft,
+                    child: ListTile(
+                      leading: Icon(Icons.schedule_outlined, color: AppColors.warn),
+                      title: Text('Yet to pay this month',
+                          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.warnText)),
+                      subtitle: Text(
+                        billCount > 0
+                            ? '$billCount bill(s) + helpers/groceries · Tap to pay'
+                            : '${l('helperGroceryDues')} · Tap to pay',
+                        style: TextStyle(fontSize: 12.5, color: AppColors.warnText),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(rupees(yetToPay),
+                              style: TextStyle(
+                                  fontFamily: amountFont,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                  color: AppColors.warnText)),
+                          const SizedBox(width: 2),
+                          Icon(Icons.chevron_right, color: AppColors.warnText),
+                        ],
+                      ),
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const PaymentsScreen(initialPart: 1))),
+                    ),
+                  ),
+                );
+              }),
 
             // ---- 6 months, stacked by helper ----
             Card(

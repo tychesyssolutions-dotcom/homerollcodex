@@ -11,6 +11,7 @@ import 'budgets_screen.dart';
 import 'cards_screen.dart';
 import 'expenses_screen.dart';
 import 'reports_screen.dart';
+import 'today_screen.dart' show showDues;
 import 'whatif_more.dart';
 import 'whatif_screen.dart';
 
@@ -50,33 +51,84 @@ class _MoneyScreenState extends State<MoneyScreen> {
                 onSelected: (_) => setState(() => _section = entry.$1)),
         ]),
         const SizedBox(height: 12),
-        HeroCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${monthNames[s.lang]![month.month - 1]} · ${l('costsSoFar')}',
-              style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
-          Text(rupees(s.totalSpend(month)),
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontFamily: amountFont,
-                  fontSize: 36,
-                  fontWeight: FontWeight.w800)),
-          Text(l('includesUnpaid'), style: const TextStyle(color: Colors.white)),
-          for (final row in [
-            (l('splitHelpers'), s.spentOn('helpers', month)),
-            (l('splitGroceries'), s.spentOn('groceries', month)),
-            (l('splitOther'), expenseSpend(s.expenses, month)),
-          ])
-            InkWell(
-                onTap: () => open(const ReportsScreen()),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(children: [
-                    Expanded(child: Text(row.$1, style: const TextStyle(color: Colors.white))),
-                    Text(rupees(row.$2), style: const TextStyle(color: Colors.white)),
-                    const Icon(Icons.chevron_right, size: 18, color: Colors.white),
-                  ]),
-                )),
-        ])),
+        if (_section == 0)
+          HeroCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'UNPAID BILLS + HELPERS DUE',
+                  style: TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  rupees(s.totalDueNow()),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontFamily: amountFont,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  s.totalDueNow() == 0
+                      ? 'All caught up'
+                      : '${household.length + due.length} due item(s)',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        if (_section == 1)
+          HeroCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${monthNames[s.lang]![month.month - 1]} · ${l('costsSoFar')}',
+                style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
+            Text(rupees(s.totalSpend(month)),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontFamily: amountFont,
+                    fontSize: 36,
+                    fontWeight: FontWeight.w800)),
+            Text(l('includesUnpaid'), style: const TextStyle(color: Colors.white)),
+            for (final row in [
+              (l('splitHelpers'), s.spentOn('helpers', month)),
+              (l('splitGroceries'), s.spentOn('groceries', month)),
+              (l('splitOther'), expenseSpend(s.expenses, month)),
+            ])
+              InkWell(
+                  onTap: () => open(const ReportsScreen()),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(children: [
+                      Expanded(child: Text(row.$1, style: const TextStyle(color: Colors.white))),
+                      Text(rupees(row.$2), style: const TextStyle(color: Colors.white)),
+                      const Icon(Icons.chevron_right, size: 18, color: Colors.white),
+                    ]),
+                  )),
+          ])),
+        if (_section == 0 && s.totalDueNow() > 0)
+          Card(
+            child: ListTile(
+              leading: const Text('👥', style: TextStyle(fontSize: 24)),
+              title: Text(l('helperGroceryDues')),
+              subtitle: const Text('Tap to view or pay'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(rupees(s.totalDueNow()),
+                      style: const TextStyle(
+                          fontFamily: amountFont, fontWeight: FontWeight.w700, fontSize: 16)),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              onTap: () => showDues(context, s),
+            ),
+          ),
         if (_section == 0 && household.isNotEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [

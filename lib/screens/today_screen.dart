@@ -15,6 +15,7 @@ import '../strings.dart';
 import '../theme.dart';
 import '../voice.dart';
 import 'quick_setup_screen.dart';
+import 'reports_screen.dart';
 import 'settings_screen.dart' show SettingsScreen, askUserName, runBackup;
 import 'voice_screen.dart';
 import 'vendor_detail_screen.dart';
@@ -224,33 +225,119 @@ class _DueCard extends StatelessWidget {
             .replaceAll('{x}', rupees(diff.abs().roundToDouble()));
       }
     }
+    final monthSpend = s.totalSpend(today);
     return HeroCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextButton.icon(onPressed: () => showDues(context, s), icon: Icon(Icons.receipt_long_outlined, color: AppColors.gold), label: Text(l('helperGroceryDues').toUpperCase(),
-              style: TextStyle(
-                  color: AppColors.gold,
-                  fontSize: 12.5,
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w700))),
-          const SizedBox(height: 4),
-          Text(rupees(due),
-              style: const TextStyle(
-                  fontFamily: amountFont,
-                  color: Colors.white,
-                  fontSize: 44,
-                  height: 1.1,
-                  letterSpacing: -0.8,
-                  fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (compare != null) _chip('${l('estimatedSpend')} · $compare'),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => showDues(context, s),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.receipt_long_outlined, color: AppColors.gold, size: 15),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text('DUE TO PAY',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: AppColors.gold,
+                                      fontSize: 11.5,
+                                      letterSpacing: 1.1,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(rupees(due),
+                              style: const TextStyle(
+                                  fontFamily: amountFont,
+                                  color: Colors.white,
+                                  fontSize: 34,
+                                  height: 1.1,
+                                  letterSpacing: -0.6,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('Breakdown ›',
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.78),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Container(width: 1, height: 64, color: Colors.white.withValues(alpha: 0.22)),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l('spentSoFar').toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: AppColors.gold,
+                                fontSize: 11.5,
+                                letterSpacing: 1.1,
+                                fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(rupees(monthSpend),
+                              style: const TextStyle(
+                                  fontFamily: amountFont,
+                                  color: Colors.white,
+                                  fontSize: 34,
+                                  height: 1.1,
+                                  letterSpacing: -0.6,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('Reports ›',
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.78),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
+          if (compare != null) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _chip('${l('estimatedSpend')} · $compare'),
+              ],
+            ),
+          ],
           const BudgetBar(),
         ],
       ),
@@ -475,7 +562,19 @@ class _VendorCard extends StatelessWidget {
                         TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink)),
               if (s.entryFor(vendor, today) == null && !waiting && !vendor.isOffDay(today) &&
                   (vendor.kind == VendorKind.staff || vendor.kind == VendorKind.delivery))
-                Text(l('assumedDay'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 2),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.warnSoft,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(l('assumedDay'),
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.warnText)),
+                  ),
+                ),
               Text(subtitle, style: TextStyle(fontSize: 13, color: AppColors.muted)),
             ],
           ),

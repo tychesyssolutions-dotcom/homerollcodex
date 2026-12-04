@@ -63,27 +63,95 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
   }
 
   if (paymentsOnly) {
-    final destination = await showModalBottomSheet<Object>(context: context,
-      showDragHandle: true, isScrollControlled: true,
-      builder: (ctx) => SafeArea(child: ListView(shrinkWrap: true, children: [
-        ListTile(title: Text(l('paidPurpose'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-        ListTile(leading: const Text('👥'), title: Text(l('payHelperChoice')),
-          onTap: () => Navigator.pop(ctx, 'helper')),
-        ListTile(leading: const Text('⚡'), title: Text(l('householdBills')),
-          onTap: () => Navigator.pop(ctx, const PaymentsScreen(initialPart: 1))),
-        ListTile(leading: const Text('🧾'), title: Text(l('purchaseChoice')),
-          onTap: () => Navigator.pop(ctx, const AddExpenseScreen())),
-        ListTile(leading: const Text('💳'), title: Text(l('cardLoanChoice')),
-          onTap: () => Navigator.pop(ctx, const CardsScreen())),
-        ListTile(title: Text(l('loansTitle')),
-          onTap: () => Navigator.pop(ctx, const LoansScreen())),
-        ListTile(leading: const Icon(Icons.add), title: Text(l('setupNew')),
-          onTap: () => Navigator.pop(ctx, 'setup')),
-      ])));
+    final destination = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l('paidPurpose'),
+                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 1.9 /
+                    MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+                children: [
+                  for (final (emoji, label, target) in <(String, String, Object)>[
+                    ('👥', l('payHelperChoice'), 'helper'),
+                    ('⚡', l('householdBills'), const PaymentsScreen(initialPart: 1)),
+                    ('🧾', l('purchaseChoice'), const AddExpenseScreen()),
+                    ('💳', l('cardLoanChoice'), const CardsScreen()),
+                  ])
+                    Material(
+                      color: AppColors.card,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: AppColors.line, width: 1.5),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => Navigator.pop(ctx, target),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Row(
+                            children: [
+                              Text(emoji, style: const TextStyle(fontSize: 24)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(label,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 14, fontWeight: FontWeight.w700)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SectionLabel(l('setupNew')),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (emoji, label, target) in <(String, String, Object)>[
+                    ('⚡', l('recurringBill'), const AddBillScreen()),
+                    ('🏦', l('loansTitle'), const LoansScreen()),
+                    ('👥', l('addHelperTile'), const VendorFormScreen()),
+                    ('🛒', l('groceries'),
+                        GroceryPickScreen(list: GroceryList(date: ymd(s.now()), lines: []))),
+                  ])
+                    ActionChip(
+                      avatar: Text(emoji),
+                      label: Text(label),
+                      onPressed: () => Navigator.pop(ctx, target),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     if (!context.mounted || destination == null) return;
-    if (destination == 'setup') { await showAddSheet(context); }
-    else if (destination == 'helper') { await paid(); }
-    else if (destination is Widget) { await Navigator.push(context, MaterialPageRoute(builder: (_) => destination)); }
+    if (destination == 'helper') {
+      await paid();
+    } else if (destination is Widget) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => destination));
+    }
     return;
   }
 

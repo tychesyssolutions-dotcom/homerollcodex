@@ -57,9 +57,7 @@ void main() {
 
     await t.tap(find.text('＋ Record money paid'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Set up something new'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Expense')); // the one Add sheet
+    await t.tap(find.text('A purchase')); // the one Add sheet
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextFormField).first, '500');
     await t.tap(saveAction());

@@ -143,13 +143,8 @@ void main() {
     await t.pump();
     await t.tap(find.text('＋ Record money paid'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Set up something new'));
-    await t.pumpAndSettle();
-    expect(find.text('What do you want to add?'), findsOneWidget);
-    await t.tap(find.text('More options'));
-    await t.pumpAndSettle();
-    for (final x in ['Expense', 'Recurring bill', 'Paid a helper', 'Helper', 'Grocery list',
-      'Vegetable list', 'Several days', 'Speak to tell', 'Appliances']) {
+    for (final x in ['A purchase', 'A helper', 'Household bills', 'A credit card',
+      'Recurring bill', 'EMIs and loans', 'Helper', 'Grocery list']) {
       expect(find.text(x), findsWidgets, reason: x);
     }
     await t.tap(find.text('Recurring bill'));

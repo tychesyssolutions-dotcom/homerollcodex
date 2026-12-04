@@ -36,8 +36,8 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
 
-  /// Simple (true) or Full (false); nothing chosen until the user taps.
-  bool? _style0;
+  /// Simple (true) or Full (false); default Full so users are not blocked.
+  bool? _style0 = false;
 
   /// Bottom bar on steps 2 and 3: "← Back" and a big "Next".
   Widget _nav(AppState s, {required int back, VoidCallback? next, String? nextLabel}) {

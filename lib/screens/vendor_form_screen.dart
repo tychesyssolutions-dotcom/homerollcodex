@@ -302,6 +302,17 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                   ],
                 ],
               ),
+              const SizedBox(height: 8),
+              Text(
+                switch (_kind) {
+                  VendorKind.staff => 'Fixed monthly salary, minus extra leaves',
+                  VendorKind.delivery =>
+                    _isVisit ? 'Charged per visit' : 'Charged per unit delivered (e.g. per L)',
+                  VendorKind.fixed => 'Same fixed amount every month',
+                  VendorKind.dhobi => 'Charged per piece of clothing',
+                },
+                style: TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
             ] else
               Align(
                 alignment: Alignment.centerLeft,
@@ -430,7 +441,11 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
               TextFormField(
                 controller: _leaves,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l('paidLeavesLabel')),
+                decoration: InputDecoration(
+                  labelText: l('paidLeavesLabel'),
+                  helperText: 'Days off allowed per month without salary cut',
+                  helperMaxLines: 2,
+                ),
                 // Paid leaves a month: 0 to 31 (5000 is a slip, e.g. the
                 // salary typed in the wrong box).
                 validator: (v) {

@@ -104,10 +104,8 @@ void main() {
     await t.tap(find.byTooltip('Edit details'));
     await t.pumpAndSettle();
     expect(find.text('Edit helper'), findsWidgets);
-    expect(find.text('Change work'), findsOneWidget);
-    expect(find.text('Maid'), findsNothing); // the grid is folded
-    await t.tap(find.text('Change work'));
-    await t.pumpAndSettle();
-    expect(find.text('Maid'), findsOneWidget);
+    // Work type is locked once a helper is created so historical data stays intact.
+    expect(find.text('Change work'), findsNothing);
+    expect(find.text('Maid'), findsNothing);
   });
 }

@@ -199,10 +199,11 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                               : tr(s.lang, _work!),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _changeWork = true),
-                      child: Text(l('changeWork')),
-                    ),
+                    if (!editing)
+                      TextButton(
+                        onPressed: () => setState(() => _changeWork = true),
+                        child: Text(l('changeWork')),
+                      ),
                   ],
                 ),
               )
@@ -281,14 +282,30 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 runSpacing: 8,
                 children: [
                   for (final k in VendorKind.values) ...[
-                    ChoiceChip(
-                      label: Text(l('kind_${k.name}')),
-                      selected: _kind == k && !_isVisit,
-                      onSelected: (_) => setState(() {
-                        _kind = k;
-                        if (_isVisit) _unit.text = '';
-                      }),
-                    ),
+                    if (k != VendorKind.dhobi &&
+                        (k != VendorKind.delivery ||
+                            _work == null ||
+                            _work == '' ||
+                            const {'milk', 'water', 'flowers'}.contains(_work) ||
+                            (_kind == VendorKind.delivery && !_isVisit)))
+                      ChoiceChip(
+                        label: Text(l('kind_${k.name}')),
+                        selected: _kind == k && !_isVisit,
+                        onSelected: (_) => setState(() {
+                          _kind = k;
+                          if (_isVisit) _unit.text = '';
+                        }),
+                      ),
+                    if (k == VendorKind.dhobi &&
+                        (_work == null || _work == '' || _work == 'dhobi' || _kind == VendorKind.dhobi))
+                      ChoiceChip(
+                        label: Text(l('kind_${k.name}')),
+                        selected: _kind == k && !_isVisit,
+                        onSelected: (_) => setState(() {
+                          _kind = k;
+                          if (_isVisit) _unit.text = '';
+                        }),
+                      ),
                     // Per visit (gardener, car wash): a delivery of one visit.
                     if (k == VendorKind.delivery)
                       ChoiceChip(

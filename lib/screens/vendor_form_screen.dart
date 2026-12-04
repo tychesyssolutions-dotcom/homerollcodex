@@ -547,6 +547,26 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 },
               ),
             ),
+            if ((_kind == VendorKind.staff || _kind == VendorKind.fixed) &&
+                _start.day != _billStartDay)
+              Builder(builder: (_) {
+                final end = DateTime(
+                  _start.year,
+                  _start.day >= _billStartDay ? _start.month + 1 : _start.month,
+                  _billStartDay - 1,
+                );
+                final days = DateTime.utc(end.year, end.month, end.day)
+                        .difference(DateTime.utc(_start.year, _start.month, _start.day))
+                        .inDays +
+                    1;
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                  child: Text(
+                    'First partial bill: ${shortDate(s.lang, _start)} – ${shortDate(s.lang, end)} ($days days), then full months from ${dayNth(s.lang, _billStartDay)}.',
+                    style: TextStyle(fontSize: 13, color: AppColors.muted),
+                  ),
+                );
+              }),
             if (_kind != VendorKind.fixed)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

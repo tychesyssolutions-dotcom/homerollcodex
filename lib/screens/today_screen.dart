@@ -568,6 +568,7 @@ class _VendorCard extends StatelessWidget {
                     style:
                         TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink)),
               if (s.entryFor(vendor, today) == null && !waiting && !vendor.isOffDay(today) &&
+                  !(vendor.isVisit && vendor.workDays == 0 && vendor.weeklyOff == 0) &&
                   (vendor.kind == VendorKind.staff || vendor.kind == VendorKind.delivery))
                 Padding(
                   padding: const EdgeInsets.only(top: 2, bottom: 2),

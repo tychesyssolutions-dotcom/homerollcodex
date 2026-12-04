@@ -260,6 +260,14 @@ List<DayView> buildDays({
         recorded: false,
         weeklyOff: true,
       ));
+    } else if (vendor.isVisit && vendor.workDays == 0 && vendor.weeklyOff == 0) {
+      // On-demand per-visit helpers (e.g. Car wash) only count visits marked "Came".
+      days.add(DayView(
+        date: date,
+        status: DayStatus.skipped,
+        qty: 0,
+        recorded: false,
+      ));
     } else {
       days.add(DayView(
         date: date,

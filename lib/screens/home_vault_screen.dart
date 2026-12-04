@@ -872,7 +872,7 @@ class _ApplianceFormState extends State<ApplianceForm> {
           SectionLabel(l('warrantySec')),
           Wrap(spacing: 8, runSpacing: 8, children: [
             ActionChip(
-              label: const Text('6 mo'),
+              label: Text(l('months6')),
               onPressed: () => setState(() {
                 final b = boughtOrToday;
                 _a.warrantyUntil = ymd(DateTime(b.year, b.month + 6, b.day - 1));
@@ -916,6 +916,7 @@ class _ApplianceFormState extends State<ApplianceForm> {
                   context: context,
                   builder: (_) => _PartWarrantyDialog(
                     boughtOrToday: boughtOrToday,
+                    lang: s.lang,
                     cancelLabel: l('cancel'),
                     addLabel: l('add'),
                   ),
@@ -923,7 +924,7 @@ class _ApplianceFormState extends State<ApplianceForm> {
                 if (added != null && mounted) setState(() => _a.partWarranties.add(added));
               },
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add part warranty'),
+              label: Text(l('addPartWarranty')),
             ),
           ),
           SectionLabel(l('serviceSec')),
@@ -1258,11 +1259,13 @@ class _DocFormState extends State<DocForm> {
 class _PartWarrantyDialog extends StatefulWidget {
   const _PartWarrantyDialog({
     required this.boughtOrToday,
+    required this.lang,
     required this.cancelLabel,
     required this.addLabel,
   });
 
   final DateTime boughtOrToday;
+  final String lang;
   final String cancelLabel;
   final String addLabel;
 
@@ -1283,8 +1286,9 @@ class _PartWarrantyDialogState extends State<_PartWarrantyDialog> {
 
   @override
   Widget build(BuildContext context) {
+    String l(String k) => tr(widget.lang, k);
     return AlertDialog(
-      title: const Text('Part / extended warranty'),
+      title: Text(l('partWarrantyTitle')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1311,7 +1315,7 @@ class _PartWarrantyDialogState extends State<_PartWarrantyDialog> {
                 if (_error != null) setState(() => _error = null);
               },
               decoration: InputDecoration(
-                labelText: 'Part name',
+                labelText: l('partNameLabel'),
                 errorText: _error,
               ),
             ),
@@ -1321,13 +1325,13 @@ class _PartWarrantyDialogState extends State<_PartWarrantyDialog> {
               runSpacing: 6,
               children: [
                 for (final (m, lbl) in [
-                  (6, '6 mo'),
-                  (12, '1 yr'),
-                  (24, '2 yr'),
-                  (36, '3 yr'),
-                  (48, '4 yr'),
-                  (60, '5 yr'),
-                  (120, '10 yr'),
+                  (6, l('months6')),
+                  (12, l('yearsN').replaceAll('{n}', '1')),
+                  (24, l('yearsN').replaceAll('{n}', '2')),
+                  (36, l('yearsN').replaceAll('{n}', '3')),
+                  (48, l('yearsN').replaceAll('{n}', '4')),
+                  (60, l('yearsN').replaceAll('{n}', '5')),
+                  (120, l('yearsN').replaceAll('{n}', '10')),
                 ])
                   ChoiceChip(
                     label: Text(lbl),
@@ -1345,7 +1349,7 @@ class _PartWarrantyDialogState extends State<_PartWarrantyDialog> {
           onPressed: () {
             final name = _partCtrl.text.trim();
             if (name.isEmpty) {
-              setState(() => _error = 'Enter a part name');
+              setState(() => _error = l('partNameRequired'));
               return;
             }
             final b = widget.boughtOrToday;

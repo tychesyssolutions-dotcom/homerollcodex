@@ -225,12 +225,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     color: AppColors.warnSoft,
                     child: ListTile(
                       leading: Icon(Icons.schedule_outlined, color: AppColors.warn),
-                      title: Text('Yet to pay this month',
+                      title: Text(l('yetToPayMonth'),
                           style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.warnText)),
                       subtitle: Text(
                         billCount > 0
-                            ? '$billCount bill(s) + helpers/groceries · Tap to pay'
-                            : '${l('helperGroceryDues')} · Tap to pay',
+                            ? l('yetToPaySub').replaceAll('{n}', '$billCount')
+                            : l('yetToPayHelpersSub'),
                         style: TextStyle(fontSize: 12.5, color: AppColors.warnText),
                       ),
                       trailing: Row(
@@ -543,7 +543,9 @@ class _MonthTable extends StatelessWidget {
                           v.salary > 0 &&
                           month.year == s.now().year &&
                           month.month == s.now().month)
-                        'Earned ${rupees(roundRupees(b.gross + b.extrasTotal))} (${rupees(v.salary)}/mo)'
+                        l('earnedOfMonthly')
+                            .replaceAll('{e}', rupees(roundRupees(b.gross + b.extrasTotal)))
+                            .replaceAll('{m}', rupees(v.salary))
                       else
                         '${l('bill')} ${rupees(roundRupees(b.gross + b.extrasTotal))}',
                       '${l('paidCol')} ${rupees(roundRupees(paid))}',

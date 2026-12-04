@@ -124,11 +124,12 @@ class _GharHisabAppState extends State<GharHisabApp> with WidgetsBindingObserver
           onPopWithResult: (_) {},
           child: page,
         );
-        if (!state.largeText) return page;
+        final scriptBoost = switch (state.lang) { 'te' => 1.08, 'hi' => 1.04, _ => 1.0 };
+        final mult = (state.largeText ? 1.25 : 1.0) * scriptBoost;
+        if (mult == 1.0) return page;
         final mq = MediaQuery.of(context);
         return MediaQuery(
-          data: mq.copyWith(
-              textScaler: TextScaler.linear(mq.textScaler.scale(1) * 1.25)),
+          data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(1) * mult)),
           child: page,
         );
       },

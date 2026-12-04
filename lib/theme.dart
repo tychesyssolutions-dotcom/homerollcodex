@@ -89,7 +89,7 @@ ThemeData buildTheme(String lang, {bool dark = false}) {
   const fallback = ['NotoSans', 'NotoSansTelugu', 'NotoSansDevanagari'];
   // Telugu and Devanagari have marks above and below the letters; extra
   // line height stops them being clipped or crowding the next line.
-  final height = lang == 'en' ? 1.35 : 1.55;
+  final height = lang == 'te' ? 1.6 : (lang == 'hi' ? 1.55 : 1.35);
   TextStyle? fix(TextStyle? t) => t?.copyWith(
       fontFamily: family, fontFamilyFallback: fallback, height: height,
       color: AppColors.ink);

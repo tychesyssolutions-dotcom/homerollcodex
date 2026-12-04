@@ -82,6 +82,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     final m = DateTime(_month.year, _month.month + delta);
     if (m.isAfter(s.currentPeriodMonth(v))) return;
     await s.ensureMonth(m);
+    if (!mounted) return;
     setState(() => _month = m);
   }
 

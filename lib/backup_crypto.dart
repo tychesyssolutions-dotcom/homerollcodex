@@ -46,8 +46,11 @@ Future<String> lockBackup(String text, String password) async {
 /// is wrong (or the file was changed).
 Future<String> unlockBackup(String text, String password) async {
   final m = jsonDecode(text) as Map<String, dynamic>;
-  final key = await _key(password, base64Decode(m['salt'] as String),
-      (m['iterations'] as num?)?.toInt() ?? _iterations);
+  final iters = (m['iterations'] as num?)?.toInt() ?? _iterations;
+  if (iters < 1000 || iters > 500000) {
+    throw const FormatException('Invalid KDF iterations');
+  }
+  final key = await _key(password, base64Decode(m['salt'] as String), iters);
   try {
     final clear = await AesGcm.with256bits().decrypt(
       SecretBox(base64Decode(m['data'] as String),

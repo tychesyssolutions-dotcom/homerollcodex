@@ -255,7 +255,11 @@ BackupData parseBackup(String text) {
   if (repeats != null) {
     unique0('repeats', repeats.map((r) => r.id));
     for (final r in repeats) {
-      if (r.amount <= 0 || r.amount > maxAmount) throw BackupException('bad repeating expense');
+      if (r.amount <= 0 ||
+          r.amount > maxAmount ||
+          (r.lastMonth.isNotEmpty && !_month.hasMatch(r.lastMonth))) {
+        throw BackupException('bad repeating expense');
+      }
     }
   }
   if (contacts != null) {

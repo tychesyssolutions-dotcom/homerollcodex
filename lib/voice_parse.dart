@@ -160,7 +160,14 @@ VoiceIntent parseVoice(String text, List<Vendor> vendors, {DateTime? today}) {
   if (r != null) return VoiceIntent(VoiceAction.remind, reminder: r);
   final t = _norm(text);
   final v = matchVendor(t, vendors);
-  final n = parseNumber(t);
+  var numText = t;
+  if (v != null) {
+    for (final n in [v.name, v.person]) {
+      final norm = _norm(n);
+      if (norm.isNotEmpty) numText = numText.replaceFirst(norm, ' ');
+    }
+  }
+  final n = parseNumber(numText);
   final ago = _has(t, _yesterday) ? 1 : 0;
 
   // Questions first: they only read out, never change anything.
@@ -261,7 +268,7 @@ const _weekdays = {
       cut(w);
     }
   }
-  final tm = RegExp(r'(?:\bat\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|o.?clock|గంటలకు|గంటకి|బజే|बजे)?')
+  final matches = RegExp(r'(?:\bat\s+)?(?<!\d)(\d{1,2})(?!\d)(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|o.?clock|గంటలకు|గంటకి|బజే|बजे)?')
       .allMatches(t)
       .where((m) =>
           m.group(3) != null ||
@@ -270,7 +277,15 @@ const _weekdays = {
           t.substring(0, m.start).trimRight().endsWith('at') ||
           pm || am)
       .where((m) => !RegExp(r'^\s*(st|nd|rd|th|వ|తేదీ|తారీఖు|तारीख)').hasMatch(t.substring(m.end)))
-      .firstOrNull;
+      .toList();
+  final tm = matches
+          .where((m) =>
+              m.group(3) != null ||
+              m.group(2) != null ||
+              m.group(0)!.trimLeft().startsWith('at') ||
+              t.substring(0, m.start).trimRight().endsWith('at'))
+          .firstOrNull ??
+      matches.firstOrNull;
   if (tm != null) {
     var h = int.parse(tm.group(1)!);
     final m = int.tryParse(tm.group(2) ?? '') ?? 0;

@@ -163,7 +163,9 @@ class Reminder {
       iOS: const DarwinNotificationDetails(),
     );
     final done = <int>[];
+    final now = DateTime.now();
     for (final a in alerts) {
+      if (!a.when.isAfter(now)) continue;
       await _plugin.zonedSchedule(
         id: a.id,
         title: a.title,

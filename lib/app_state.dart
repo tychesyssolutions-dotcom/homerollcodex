@@ -877,7 +877,10 @@ class AppState extends ChangeNotifier {
         ? bill.paidDue
         : (bill.lastPaid.isNotEmpty ? bill.coveredDueForDate(bill.lastPaid) : '');
     // Earlier statement corrections must not reopen a later settled statement.
-    if (settled.isNotEmpty && target.compareTo(settled) < 0) return;
+    if (bill.everyDays == 0 && settled.isNotEmpty && target.compareTo(settled) < 0) return;
+    if (bill.everyDays > 0 &&
+        bill.lastPaid.isNotEmpty &&
+        affected.date.compareTo(bill.lastPaid) < 0) return;
     final linked = all.where((e) => e.billId == bill.id).toList();
     bool inCycle(Expense e) => _sameBillCycle(bill, e, target);
     final cycle = linked.where(inCycle).toList();
@@ -1182,7 +1185,17 @@ class AppState extends ChangeNotifier {
       ..stmtTotal = total
       ..minDue = minimum
       ..amount = total;
-    if (total <= 0) b.paidDue = ymd(due);
+    if (total <= 0) {
+      b.paidDue = ymd(due);
+    } else if (b.paidDue == ymd(due)) {
+      final paidSoFar = roundRupees(expenses
+          .where((e) => e.billId == b.id && _sameBillCycle(b, e, ymd(due)))
+          .fold(0.0, (a, e) => a + e.amount));
+      if (paidSoFar < total - 0.005) {
+        b.paidDue = '';
+        b.partTotal = paidSoFar > 0 ? total : 0;
+      }
+    }
     await _db.saveBill(b);
     bills = await _db.bills();
     notifyListeners();

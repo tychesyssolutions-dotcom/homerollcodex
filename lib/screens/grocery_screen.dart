@@ -984,7 +984,10 @@ class _BillSectionState extends State<_BillSection> {
           title: Text(l('grPaid'), style: const TextStyle(fontSize: 17)),
           subtitle: Text(l('grPaidSub')),
           value: g.paid,
-          onChanged: (on) => setState(() => g.paid = on),
+          onChanged: (on) async {
+            setState(() => g.paid = on);
+            if (g.id != null) await context.read<AppState>().saveGroceryList(g);
+          },
         ),
         const SizedBox(height: 8),
         FilledButton(

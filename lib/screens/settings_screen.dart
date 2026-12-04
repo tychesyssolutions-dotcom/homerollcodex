@@ -519,6 +519,11 @@ class _BackupCardState extends State<_BackupCard> {
         text = await unlockBackup(text, pw);
       } on WrongPasswordException {
         wrong = true;
+      } catch (_) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l('invalidBackup'))));
+        return;
       }
     }
     BackupData data;

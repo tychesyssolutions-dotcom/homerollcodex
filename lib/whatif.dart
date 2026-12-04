@@ -52,7 +52,7 @@ class WiResult {
 
 /// Days a helper comes in an average month (30 days, minus days off).
 double daysPerMonth(Vendor v) {
-  if (v.workDays == 0) return 30;
+  if (v.workDays == 0) return v.weeklyOff > 0 ? 30 * 6 / 7 : 30;
   var n = 0;
   for (var i = 0; i < 7; i++) {
     if (v.workDays & (1 << i) != 0) n++;
@@ -75,20 +75,35 @@ double usualMonthly(Vendor v, DateTime today) {
 WiResult whatIf(WiMonth base, List<WiChange> changes, List<Vendor> vendors, DateTime today) {
   var helpers = base.helpers, groceries = base.groceries, expenses = base.expenses;
   var once = 0.0;
+  final curPrice = <int, double>{};
+  final curQty = <int, double>{};
+  final removed = <int>{};
+  double priceFor(Vendor v) => curPrice[v.id] ?? priceOn(v, today);
+  double qtyFor(Vendor v) => curQty[v.id] ?? v.defaultQty;
+  double monthlyFor(Vendor v) {
+    final p = priceFor(v);
+    return switch (v.kind) {
+      VendorKind.staff || VendorKind.fixed => p,
+      VendorKind.delivery => p * qtyFor(v) * daysPerMonth(v),
+      VendorKind.dhobi => 0,
+    };
+  }
   for (final c in changes) {
     final v = vendors.where((x) => x.id == c.vendorId).firstOrNull;
     switch (c.kind) {
       case WiKind.salary:
-        if (v == null) break;
-        final old = priceOn(v, today);
+        if (v == null || removed.contains(v.id)) break;
+        final old = priceFor(v);
         helpers += switch (v.kind) {
-          VendorKind.delivery => (c.value - old) * v.defaultQty * daysPerMonth(v),
+          VendorKind.delivery => (c.value - old) * qtyFor(v) * daysPerMonth(v),
           VendorKind.dhobi => 0,
           _ => c.value - old,
         };
+        if (v.id != null) curPrice[v.id!] = c.value;
       case WiKind.qty:
-        if (v == null || v.kind != VendorKind.delivery) break;
-        helpers += (c.value - v.defaultQty) * priceOn(v, today) * daysPerMonth(v);
+        if (v == null || v.kind != VendorKind.delivery || removed.contains(v.id)) break;
+        helpers += (c.value - qtyFor(v)) * priceFor(v) * daysPerMonth(v);
+        if (v.id != null) curQty[v.id!] = c.value;
       case WiKind.hire:
         helpers += c.value;
       case WiKind.monthly:
@@ -100,8 +115,9 @@ WiResult whatIf(WiMonth base, List<WiChange> changes, List<Vendor> vendors, Date
       case WiKind.bill:
         expenses += c.value - c.was;
       case WiKind.letGo:
-        if (v == null) break;
-        helpers -= usualMonthly(v, today);
+        if (v == null || removed.contains(v.id)) break;
+        helpers -= monthlyFor(v);
+        if (v.id != null) removed.add(v.id!);
     }
   }
   return WiResult(

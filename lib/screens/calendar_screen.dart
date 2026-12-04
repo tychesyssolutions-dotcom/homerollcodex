@@ -62,6 +62,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // Up to a year ahead: bills, services, renewals and to-dos are planned.
     if (m.isAfter(DateTime(now.year + 1, now.month))) return;
     await s.ensureMonth(m);
+    if (!mounted) return;
     final isCurrent = m.year == now.year && m.month == now.month;
     final ahead = m.isAfter(DateTime(now.year, now.month));
     setState(() {

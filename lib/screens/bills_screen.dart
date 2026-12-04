@@ -32,6 +32,7 @@ class _BillsScreenState extends State<BillsScreen> {
     final now = s.now();
     if (m.isAfter(DateTime(now.year, now.month))) return;
     await s.ensureMonth(m);
+    if (!mounted) return;
     setState(() => _month = m);
   }
 

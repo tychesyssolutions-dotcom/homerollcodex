@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghar_hisab/app_state.dart';
 import 'package:ghar_hisab/backup.dart';
+import 'package:ghar_hisab/backup_crypto.dart';
 import 'package:ghar_hisab/bill_scan.dart';
 import 'package:ghar_hisab/db.dart';
 import 'package:ghar_hisab/expenses.dart';
+import 'package:ghar_hisab/models.dart';
 import 'package:ghar_hisab/numbers.dart';
 import 'package:ghar_hisab/screens/home_vault_screen.dart';
 import 'package:ghar_hisab/screens/widgets.dart';
 import 'package:ghar_hisab/theme.dart';
 import 'package:ghar_hisab/vault.dart';
 import 'package:ghar_hisab/voice_parse.dart';
+import 'package:ghar_hisab/whatif.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -205,6 +208,74 @@ void main() {
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
       expect(find.text('Part / extended warranty'), findsNothing);
+    });
+  });
+
+  group('bounty regression tests', () {
+    test('interval bill paid late reopens when payment expense is deleted', () async {
+      SharedPreferences.setMockInitialValues({'onboarded': true, 'lang': 'en'});
+      final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+          singleInstance: false);
+      final s = AppState(db, await SharedPreferences.getInstance());
+      s.now = () => DateTime(2026, 4, 3);
+      await s.saveBill(
+          RecurringBill(category: 'gas', amount: 900, everyDays: 45, since: '2026-02-15'));
+      final exp = await s.payBill(s.bills.single, 900);
+      expect(s.bills.single.lastPaid, '2026-04-03');
+      await s.deleteExpense(exp);
+      expect(s.bills.single.lastPaid, '');
+    });
+
+    test('card setStatement upward edit reopens settled card as due', () async {
+      SharedPreferences.setMockInitialValues({'onboarded': true, 'lang': 'en'});
+      final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+          singleInstance: false);
+      final s = AppState(db, await SharedPreferences.getInstance());
+      s.now = () => DateTime(2026, 4, 20);
+      await s.saveBill(
+          RecurringBill(category: 'card', bank: 'HDFC', stmtDay: 15, dueDay: 5, since: '2026-04-01'));
+      await s.setStatement(s.bills.single, 10000, 500);
+      await s.payCard(s.bills.single, 10000);
+      expect(s.cardNow(s.bills.single).state, CardState.waiting);
+      s.now = () => DateTime(2026, 4, 25);
+      await s.setStatement(s.bills.single, 12000, 600);
+      final now = s.cardNow(s.bills.single);
+      expect(now.state, CardState.due);
+      expect(now.left, 2000);
+    });
+
+    test('whatIf composes sequential changes & daysPerMonth respects weeklyOff', () {
+      final milk = Vendor(id: 1, name: 'Milk', kind: VendorKind.delivery, rate: 60, defaultQty: 1, weeklyOff: 7, startDate: '2026-01-01');
+      expect(daysPerMonth(milk), closeTo(30 * 6 / 7, 0.01));
+      final base = WiMonth(helpers: usualMonthly(milk, DateTime(2026, 12, 4)), groceries: 0, expenses: 0);
+      final res = whatIf(
+        base,
+        [
+          const WiChange(WiKind.salary, 70, label: 'raise', vendorId: 1),
+          const WiChange(WiKind.letGo, 0, label: 'drop', vendorId: 1),
+        ],
+        [milk],
+        DateTime(2026, 12, 4),
+      );
+      expect(res.after.helpers, 0);
+    });
+
+    test('voice_parse ignores digits in helper name & prefers explicit reminder time', () {
+      final v = Vendor(id: 1, name: 'Milk 2', kind: VendorKind.delivery, rate: 60, defaultQty: 1, startDate: '2026-01-01');
+      final paid = parseVoice('Paid Milk 2 500', [v]);
+      expect(paid.action, VoiceAction.paid);
+      expect(paid.number, 500);
+      final came = parseVoice('Milk 2 came', [v]);
+      expect(came.action, VoiceAction.mark);
+      final rem = parseReminder('Remind me to pay 500 at 6 in the evening', DateTime(2026, 12, 4));
+      expect(rem?.minutes, 18 * 60);
+    });
+
+    test('unlockBackup rejects out-of-bounds iterations', () async {
+      await expectLater(
+        unlockBackup('{"locked":1,"iterations":10,"salt":"AA==","nonce":"AA==","mac":"AA==","data":"AA=="}', 'pw'),
+        throwsFormatException,
+      );
     });
   });
 }

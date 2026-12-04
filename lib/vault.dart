@@ -126,10 +126,12 @@ class Appliance {
   static List<PartWarranty> _decodeParts(Object? raw) {
     if (raw is! String || raw.isEmpty) return [];
     try {
-      final list = jsonDecode(raw) as List<dynamic>;
+      final list = jsonDecode(raw);
+      if (list is! List) return [];
       return [
         for (final item in list)
-          if (item is Map) PartWarranty.fromMap(Map<String, Object?>.from(item)),
+          if (item is Map && ((item['part'] as String?) ?? '').trim().isNotEmpty)
+            PartWarranty.fromMap(Map<String, Object?>.from(item)),
       ];
     } catch (_) {
       return [];

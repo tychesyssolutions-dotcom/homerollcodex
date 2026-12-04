@@ -8,9 +8,12 @@ import 'package:ghar_hisab/bill_scan.dart';
 import 'package:ghar_hisab/db.dart';
 import 'package:ghar_hisab/expenses.dart';
 import 'package:ghar_hisab/numbers.dart';
+import 'package:ghar_hisab/screens/home_vault_screen.dart';
 import 'package:ghar_hisab/screens/widgets.dart';
 import 'package:ghar_hisab/theme.dart';
+import 'package:ghar_hisab/vault.dart';
 import 'package:ghar_hisab/voice_parse.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -153,5 +156,55 @@ void main() {
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(find.textContaining('too big'), findsOneWidget);
+  });
+
+  group('appliance part warranties negative & crash', () {
+    test('corrupt part_warranties JSON never crashes', () {
+      for (final raw in ['not json', '{}', '[123]', '[{"part":"","until":"2030-01-01"}]']) {
+        final a = Appliance.fromMap({'name': 'AC', 'since': '2026-12-01', 'part_warranties': raw});
+        expect(a.partWarranties, isEmpty, reason: raw);
+      }
+      final badDate = PartWarranty(part: 'PCB', until: 'bad-date');
+      expect(badDate.daysLeft(DateTime(2026, 12, 4)), isNull);
+    });
+
+    testWidgets('ApplianceForm handles malformed part date & refuses empty part name', (t) async {
+      late AppState s;
+      await t.runAsync(() async {
+        SharedPreferences.setMockInitialValues({'onboarded': true, 'lang': 'en'});
+        final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+            singleInstance: false);
+        s = AppState(db, await SharedPreferences.getInstance());
+        s.now = () => DateTime(2026, 12, 4);
+      });
+      final a = Appliance(
+        name: 'AC',
+        kind: 'ac',
+        since: '2026-12-01',
+        partWarranties: [PartWarranty(part: 'PCB', until: 'not-a-date')],
+      );
+      await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(theme: buildTheme('en'), home: ApplianceForm(edit: a)),
+      ));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(
+        find.textContaining('PCB'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining('PCB'), findsOneWidget);
+
+      await t.ensureVisible(find.text('Add part warranty'));
+      await t.tap(find.text('Add part warranty'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add').last);
+      await t.pumpAndSettle();
+      expect(find.text('Enter a part name'), findsOneWidget);
+
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(find.text('Part / extended warranty'), findsNothing);
+    });
   });
 }

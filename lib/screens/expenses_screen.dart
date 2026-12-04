@@ -727,12 +727,19 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             ]),
           ),
           OutlinedButton(
-            onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => _cat == 'card'
-                        ? const AddCardScreen()
-                        : AddBillScreen(category: _cat, amount: parseNum(_amount.text.trim())))),
+            onPressed: () async {
+              final before = s.bills.length;
+              await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => _cat == 'card'
+                          ? const AddCardScreen()
+                          : AddBillScreen(category: _cat, amount: parseNum(_amount.text.trim()))));
+              if (!mounted) return;
+              // A new bill/card was just created — return cleanly instead of
+              // asking "Is this one of your bills?" on the expense form.
+              if (s.bills.length > before) Navigator.pop(context);
+            },
             child: Text(l('expMakeBill')),
           ),
         ]),

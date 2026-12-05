@@ -25,7 +25,7 @@ class DaysFlowScreen extends StatefulWidget {
 }
 
 /// What happened on the chosen days.
-enum _What { absent, paidLeave, came, awayAll, awayDeliveries }
+enum _What { absent, halfDay, unpaidLeave, paidLeave, holiday, came, awayAll, awayDeliveries }
 
 class _DaysFlowScreenState extends State<DaysFlowScreen> {
   String _step = 'pick'; // pick → who → what → confirm → done
@@ -41,6 +41,12 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
   bool _everyone = false;
   _What? _what;
   BulkUndo? _undo;
+
+  /// "Still to pay" before and after saving, to say what changed.
+  double _moneyChange = 0;
+
+  /// Days can be planned this far ahead (a holiday next week).
+  static const _aheadDays = 60;
 
   @override
   void initState() {
@@ -99,6 +105,9 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
     final key = switch (_what!) {
       _What.absent => 'daysAbsent',
       _What.paidLeave => 'daysPaidLeave',
+      _What.halfDay => 'daysHalfDay',
+      _What.unpaidLeave => 'daysUnpaidLeave',
+      _What.holiday => 'daysHoliday',
       _What.came => 'daysCame',
       _What.awayAll => 'daysAwayAll',
       _What.awayDeliveries => 'daysAwayDeliveries',
@@ -112,7 +121,10 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
 
   Future<void> _save(AppState s) async {
     final days = _sorted;
-    final today = s.now();
+    // Planned days ahead are saved too; money only counts them once they come.
+    final now = s.now();
+    final today = days.last.isAfter(now) ? days.last : now;
+    final before = s.allDueNow();
     final plan = <DayEntry>[];
     String? earlierStart;
     if (_everyone) {
@@ -141,6 +153,9 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
           status: switch (_what!) {
             _What.absent => DayStatus.skipped,
             _What.paidLeave => DayStatus.paidLeave,
+            _What.halfDay => DayStatus.halfDay,
+            _What.unpaidLeave => DayStatus.unpaidLeave,
+            _What.holiday => DayStatus.holiday,
             _ => DayStatus.came,
           },
           today: today,
@@ -148,6 +163,7 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
       }
     }
     final undo = await s.markDays(plan, earlierStart: earlierStart);
+    _moneyChange = s.allDueNow() - before;
     if (mounted)
       setState(() {
         _undo = undo;
@@ -212,9 +228,13 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
             (_What.awayAll, l('daysOptAwayAll'), null, null),
             (_What.awayDeliveries, l('daysOptAwayDeliveries'), null, null),
           ] else if (v?.kind == VendorKind.staff) ...[
-            (_What.absent, l('absent'), AppColors.softRed, AppColors.warn),
-            (_What.paidLeave, l('daysOptPaidLeave'), null, null),
+            // The same choices, and words, as Today and the Calendar.
             (_What.came, l('came'), AppColors.successSoft, AppColors.success),
+            (_What.absent, l('absent'), AppColors.softRed, AppColors.warn),
+            (_What.halfDay, l('halfDay'), null, null),
+            (_What.unpaidLeave, l('unpaidLeave'), null, null),
+            (_What.paidLeave, l('paidLeave'), null, null),
+            (_What.holiday, l('holiday'), null, null),
           ] else ...[
             (_What.absent, l('skip'), AppColors.softRed, AppColors.warn),
             (_What.came, l('came'), AppColors.successSoft, AppColors.success),
@@ -233,6 +253,8 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
                       }),
                   bg: bg,
                   fg: fg),
+            if (!_everyone && v?.kind == VendorKind.staff)
+              Text(l('unpaidLeaveHelp'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
           ],
         );
       case 'confirm':
@@ -283,6 +305,22 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
             if (!none)
               Text(_sentence(s),
                   textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, height: 1.6)),
+            // What it did to the money and the free leaves.
+            if (!none && _moneyChange.abs() >= 0.5) ...[
+              const SizedBox(height: 8),
+              Text(
+                  l(_moneyChange > 0 ? 'totalUp' : 'totalDown')
+                      .replaceAll('{x}', rupees(_moneyChange.abs())),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.primary)),
+            ],
+            if (!none && v != null && v.kind == VendorKind.staff && v.paidLeaves > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                  '${l('leaves')}: ${l('leavesUsedFree').replaceAll('{n}', qtyText(s.billFor(v, DateTime(s.now().year, s.now().month)).absences)).replaceAll('{m}', '${v.paidLeaves}')}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, color: AppColors.muted)),
+            ],
             const SizedBox(height: 24),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(220, 60)),
@@ -317,10 +355,10 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
   Widget _picker(AppState s) {
     String l(String k) => tr(s.lang, k);
     final today = s.now();
-    final todayD = DateTime(today.year, today.month, today.day);
     final first = DateTime(_month.year, _month.month, 1);
     final last = DateTime(_month.year, _month.month + 1, 0).day;
-    final isCurrent = _month.year == today.year && _month.month == today.month;
+    final lastDay = DateTime(today.year, today.month, today.day + _aheadDays);
+    final isCurrent = _month.year == lastDay.year && _month.month == lastDay.month;
     final hint = _a != null
         ? l('daysStep2')
         : _picked.isEmpty
@@ -422,7 +460,7 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
                     for (var d = 1; d <= last; d++)
                       Builder(builder: (_) {
                         final date = DateTime(_month.year, _month.month, d);
-                        final future = date.isAfter(todayD);
+                        final future = date.isAfter(lastDay);
                         final on = _picked.contains(date);
                         final anchor = date == _a;
                         return Material(

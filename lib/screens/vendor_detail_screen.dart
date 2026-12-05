@@ -404,8 +404,10 @@ class _DayCell extends StatelessWidget {
           }
           break;
         case DayStatus.skipped:
-          bg = AppColors.warn;
-          fg = Colors.white;
+          // Absent: light red (a free leave may cover it); strong red with
+          // ₹✗ is reserved for days that are always cut.
+          bg = AppColors.softRed;
+          fg = AppColors.warn;
           break;
         case DayStatus.unpaidLeave:
           bg = AppColors.warn;

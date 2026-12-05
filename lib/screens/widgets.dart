@@ -112,7 +112,9 @@ class SummaryRow extends StatelessWidget {
                       fontSize: 15, fontWeight: highlight ? FontWeight.w700 : FontWeight.normal)),
             ),
             const SizedBox(width: 8),
-            Flexible(
+            // Right-aligned, and wraps rather than overflowing when long.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
               child: Text(value,
                   textAlign: TextAlign.right,
                   style: TextStyle(fontSize: highlight ? 19 : 15, fontWeight: FontWeight.w700)),
@@ -201,6 +203,8 @@ class AmountBox extends StatelessWidget {
           children: [
             Text(question, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
+            // "₹15,000" under the box once it is in thousands, so a missing
+            // or extra zero is easy to see.
             TextFormField(
               controller: controller,
               autofocus: autofocus,
@@ -238,6 +242,15 @@ class AmountBox extends StatelessWidget {
                         : n > maxAmount
                             ? 'tooBig'
                             : null;
+                if (err == null && n != null && n >= 1000 && n <= maxAmount) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(rupees(n),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  );
+                }
                 if (err == null || validator != null) return const SizedBox.shrink();
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),

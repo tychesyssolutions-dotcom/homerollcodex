@@ -115,7 +115,13 @@ class _PayScreenState extends State<PayScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l('payFull'), style: TextStyle(fontSize: 18, color: AppColors.success)),
+                    // Mid-month a salary is only part earned: say so, or ₹774
+                    // looks like the whole month's pay.
+                    Text(
+                        pm == null && v.kind == VendorKind.staff
+                            ? l('payEarnedSoFar').replaceAll('{d}', shortDate(s.lang, s.now()))
+                            : l('payFull'),
+                        style: TextStyle(fontSize: 18, color: AppColors.success)),
                     Text(rupees(owed),
                         style: TextStyle(
                             fontFamily: amountFont,

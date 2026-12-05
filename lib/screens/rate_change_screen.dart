@@ -238,7 +238,7 @@ class RateHistory extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l('rateHistory'),
+            Text(l(v.kind == VendorKind.staff ? 'salaryHistory' : 'rateHistory'),
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             for (final r in rows)
               Padding(

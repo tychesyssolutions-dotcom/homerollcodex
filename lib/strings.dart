@@ -634,7 +634,7 @@ const Map<String, Map<String, String>> _t = {
   'salary': {'en': "Monthly salary (₹)", 'te': "నెల జీతం (₹)", 'hi': "महीने की तनख्वाह (₹)"},
   'paidLeavesLabel': {'en': "Paid leaves per month", 'te': "జీతం కట్ కాని సెలవులు (నెలకు)", 'hi': "बिना पैसे कटे छुट्टियाँ (महीने में)"},
   'weeklyOffLabel': {'en': "Weekly off", 'te': "వారం సెలవు ఏ రోజు?", 'hi': "हफ़्ते की छुट्टी किस दिन?"},
-  'phone': {'en': "WhatsApp number (optional)", 'te': "వాట్సాప్ నంబర్ (ఉంటే)", 'hi': "व्हाट्सऐप नंबर (हो तो)"},
+  'phone': {'en': "Phone or WhatsApp (optional)", 'te': "ఫోన్ / వాట్సాప్ నంబర్ (ఉంటే)", 'hi': "फ़ोन / व्हाट्सऐप नंबर (हो तो)"},
   'required': {'en': "Required", 'te': "ఇది తప్పకుండా కావాలి", 'hi': "ये ज़रूरी है"},
   'invalidNumber': {'en': "Enter a number", 'te': "నంబర్ మాత్రమే రాయండి", 'hi': "सिर्फ नंबर लिखें"},
   'deleteConfirm': {'en': "Delete this helper and all their records? You can bring them back from Deleted items within 30 days.", 'te': "వీరిని, వీరి లెక్కలన్నిటినీ డిలీట్ చేయాలా? 30 రోజుల్లోపు 'తీసేసినవి' నుంచి మళ్ళీ తెచ్చుకోవచ్చు.", 'hi': "इन्हें और इनका सारा हिसाब हटा दें? 30 दिन के अंदर 'हटाए गए' से वापस ला सकते हैं।"},
@@ -713,7 +713,7 @@ const Map<String, Map<String, String>> _t = {
   'restoreFailed': {'en': "Restore failed. Your old data is safe.", 'te': "కాలేదు. మీ పాత లెక్కలు అలాగే ఉన్నాయి.", 'hi': "नहीं हो पाया। आपका पुराना हिसाब वैसा ही है।"},
   'billDayFirst': {'en': "1st of the month", 'te': "1వ తారీఖు (నెల మొదట్లో)", 'hi': "1 तारीख (महीने की शुरुआत)"},
   'billDayOther': {'en': "Or tap another date:", 'te': "లేదా వేరే తారీఖు నొక్కండి:", 'hi': "या कोई और तारीख दबाएँ:"},
-  'askRate': {'en': "What is the rate for one?", 'te': "ఒక్కదానికి ఎంత?", 'hi': "एक का कितना?"},
+  'askRate': {'en': "How much do you pay each time?", 'te': "ప్రతిసారీ ఎంత ఇస్తారు?", 'hi': "हर बार कितना देते हैं?"},
   'askSalary': {'en': "How much is the monthly salary?", 'te': "నెల జీతం ఎంత?", 'hi': "महीने की तनख्वाह कितनी है?"},
   'askMonthly': {'en': "How much per month?", 'te': "నెలకు ఎంత ఇస్తారు?", 'hi': "महीने में कितना देते हैं?"},
   'askPiece': {'en': "How much for one piece?", 'te': "ఒక్క బట్టకి ఎంత?", 'hi': "एक कपड़े का कितना?"},
@@ -1285,6 +1285,14 @@ const Map<String, Map<String, String>> _t = {
   'leavesUsedFree': {'en': "{n} used · {m} free a month", 'te': "{n} వాడారు · నెలకు {m} ఉచితం", 'hi': "{n} ली · महीने में {m} मुफ़्त"},
   'setSalaryBtn': {'en': "Set salary", 'te': "జీతం పెట్టండి", 'hi': "वेतन डालें"},
   'salaryNotSet': {'en': "Salary not set yet", 'te': "జీతం ఇంకా పెట్టలేదు", 'hi': "वेतन अभी नहीं डाला"},
+  'daysHalfDay': {'en': "{when}, {name} came for half a day.", 'te': "{when} {name} సగం రోజు వచ్చారు.", 'hi': "{when} {name} आधे दिन आए।"},
+  'daysUnpaidLeave': {'en': "{when}, {name} on unpaid leave.", 'te': "{when} {name} కి జీతం లేని సెలవు.", 'hi': "{when} {name} की बिना वेतन छुट्टी।"},
+  'daysHoliday': {'en': "{when}, holiday for {name}.", 'te': "{when} {name} కి సెలవు రోజు.", 'hi': "{when} {name} की छुट्टी का दिन।"},
+  'toGiveLabel': {'en': "to give", 'te': "ఇవ్వాలి", 'hi': "देना है"},
+  'helperAdded': {'en': "✓ {name} added", 'te': "✓ {name} చేర్చాం", 'hi': "✓ {name} जोड़ दिए"},
+  'helperSaved': {'en': "✓ {name} saved", 'te': "✓ {name} సేవ్ అయింది", 'hi': "✓ {name} सेव हो गया"},
+  'payEarnedSoFar': {'en': "Gave what is earned so far (till {d})", 'te': "ఇప్పటివరకు అయినది ఇచ్చాను ({d} వరకు)", 'hi': "अब तक का दे दिया ({d} तक)"},
+  'salaryHistory': {'en': "Salary history", 'te': "జీతం చరిత్ర", 'hi': "वेतन का इतिहास"},
 };
 
 const weekdayNames = {

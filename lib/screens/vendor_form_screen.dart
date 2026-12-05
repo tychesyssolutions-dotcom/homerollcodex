@@ -93,7 +93,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     final today = s.now();
     _start = widget.vendor != null
         ? DateTime.parse(widget.vendor!.startDate)
-        : DateTime(today.year, today.month, 1);
+        // New (or copied) helper: from today, so nothing is owed for days
+        // before they were added. "Change" picks an earlier day.
+        : DateTime(today.year, today.month, today.day);
     String num(double? x) => x == null || x == 0 ? '' : qtyText(x);
     // Today's price (after any price changes), not the starting price.
     final price = v == null ? null : priceOn(v, s.now());
@@ -300,9 +302,11 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                             (_kind == VendorKind.delivery && !_isVisit)))
                       ChoiceChip(
                         label: Text(l('kind_${k.name}')),
-                        selected: _kind == k && !_isVisit,
+                        // Nothing chosen until the work (or a pay type) is picked.
+                        selected: _work != null && _kind == k && !_isVisit,
                         onSelected: (_) => setState(() {
                           _kind = k;
+                          _work ??= '';
                           if (_isVisit) _unit.text = '';
                         }),
                       ),
@@ -619,7 +623,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                   ),
                 );
               }),
-            if (_kind != VendorKind.fixed)
+            // Only for per-unit pay (milk, flowers, dhobi): a salary is never
+            // "paid on delivery".
+            if (_kind == VendorKind.delivery || _kind == VendorKind.dhobi)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l('paysDailyLabel')),
@@ -793,14 +799,19 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
       phone: _phone.text.trim(),
       upiId: _upi.text.trim(),
       billStartDay: _billStartDay,
-      paysDaily: _kind != VendorKind.fixed && _paysDaily,
+      paysDaily: (_kind == VendorKind.delivery || _kind == VendorKind.dhobi) && _paysDaily,
     );
     if (old == null) {
       await s.addVendor(v);
     } else {
       await s.updateVendor(v);
     }
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger.showSnackBar(SnackBar(
+        content: Text(tr(s.lang, old == null ? 'helperAdded' : 'helperSaved')
+            .replaceAll('{name}', v.displayName(s.lang)))));
   }
 
   static const _workKind = {

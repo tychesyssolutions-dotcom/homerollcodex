@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../models.dart' show VendorKind;
 import '../strings.dart';
 import '../theme.dart';
 import 'days_flow_screen.dart';
@@ -22,9 +23,10 @@ class VendorsScreen extends StatelessWidget {
       appBar: AppBar(
         actions: [
           if (s.vendors.isNotEmpty)
-            IconButton(
-              tooltip: l('awayFromHome'),
-              icon: const Icon(Icons.luggage_outlined),
+            // Labelled: a suitcase alone does not say "mark several days".
+            TextButton.icon(
+              icon: const Icon(Icons.date_range_outlined),
+              label: Text(l('severalDays')),
               onPressed: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => const DaysFlowScreen())),
             ),
@@ -87,9 +89,19 @@ class VendorsScreen extends StatelessWidget {
                         ? l('stoppedOn')
                             .replaceAll('{d}', shortDate(s.lang, DateTime.parse(v.endDate)))
                         : l('kind_${v.kind.name}')),
-                    trailing: Text(
+                    // Shrinks with large text rather than overflowing the row.
+                    trailing: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 130),
+                      child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                    Text(
                         vendorNeedsRate(v)
-                            ? l('noPriceYet')
+                            ? l(v.kind == VendorKind.staff ? 'salaryNotSet' : 'noRateYet')
                             : owed < -0.5
                                 ? l('aheadX').replaceAll('{x}', rupees((-owed).roundToDouble()))
                                 : owed > 0.5
@@ -100,6 +112,12 @@ class VendorsScreen extends StatelessWidget {
                             fontSize: vendorNeedsRate(v) ? 14 : 16,
                             fontWeight: FontWeight.w700,
                             color: owed > 0.5 && !vendorNeedsRate(v) ? AppColors.ink : AppColors.muted)),
+                    if (!vendorNeedsRate(v) && owed > 0.5)
+                      Text(l('toGiveLabel'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                      ],
+                    ),
+                    ),
+                    ),
                     onTap: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!))),
                   ),

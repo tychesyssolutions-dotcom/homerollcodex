@@ -15,7 +15,7 @@ import '../strings.dart';
 import '../theme.dart';
 import 'day_editor.dart';
 import 'days_flow_screen.dart';
-import 'today_screen.dart' show KindIcon;
+import 'today_screen.dart' show KindIcon, vendorNeedsRate;
 import 'vendor_detail_screen.dart';
 
 /// One calendar for all helpers: each day shows what it cost and a dot for
@@ -211,6 +211,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       spacing: 14,
                       runSpacing: 4,
                       children: [
+                        Text(l('calKey'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12, color: AppColors.muted)),
                         for (final k in {for (final v in s.vendors) v.kind})
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -467,7 +470,10 @@ class _DayPanel extends StatelessWidget {
   Widget _event(BuildContext context, AppState s, CalEvent e) {
     String l(String k) => tr(s.lang, k);
     final (String? label, VoidCallback? tap) = switch (e.ref) {
-      final RecurringBill b when e.kind == 'bill' => (l('expPaid'), () => payBillFlow(context, b)),
+      final RecurringBill b when e.kind == 'bill' => (
+          l(b.partTotal > 0 && s.billLeft(b) < b.partTotal ? 'partPayRest' : 'expPaid'),
+          () => payBillFlow(context, b)
+        ),
       final Vendor v when e.kind == 'pay' => (
           l('attnPayBtn'),
           () =>
@@ -605,9 +611,12 @@ class _DayPanel extends StatelessWidget {
                 ],
               ),
             ),
-            Text(rupees(context.read<AppState>().money(it.amount)),
-                style: const TextStyle(
-                    fontFamily: amountFont, fontSize: 15, fontWeight: FontWeight.w600)),
+            if (vendorNeedsRate(v))
+              Text(l(v.kind == VendorKind.staff ? 'salaryNotSet' : 'noRateYet'), style: TextStyle(fontSize: 13, color: AppColors.warnText))
+            else
+              Text(rupees(context.read<AppState>().money(it.amount)),
+                  style: const TextStyle(
+                      fontFamily: amountFont, fontSize: 15, fontWeight: FontWeight.w600)),
             Icon(editable ? Icons.edit_outlined : Icons.chevron_right,
                 color: AppColors.muted, size: 20),
           ],

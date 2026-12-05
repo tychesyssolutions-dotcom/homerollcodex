@@ -26,7 +26,17 @@ bool paidMonthly(Vendor v, DateTime today) =>
 
 /// Something coming up in the next days.
 class Upcoming {
-  Upcoming({required this.date, required this.emoji, required this.title, this.amount = 0, this.approx = false});
+  Upcoming(
+      {required this.date,
+      required this.emoji,
+      required this.title,
+      this.amount = 0,
+      this.approx = false,
+      this.ref});
+
+  /// What it is about (a bill, helper, appliance, to-do or document), so a
+  /// tap can open it.
+  final Object? ref;
   final DateTime date;
   final String emoji;
   final String title;
@@ -62,13 +72,14 @@ List<Upcoming> upcomingEvents({
         emoji: expenseCat(b.category).emoji,
         title: b.fullTitle(lang),
         amount: b.partTotal > 0 ? left : b.amount,
-        approx: b.partTotal <= 0));
+        approx: b.partTotal <= 0,
+        ref: b));
   }
   for (final v in vendors) {
     if (!paidMonthly(v, t)) continue;
     final d = nextPayDay(v, t);
     if (d.isAfter(last) || DateTime.parse(v.startDate).isAfter(d)) continue;
-    out.add(Upcoming(date: d, emoji: '', title: title(v), amount: estimate(v)));
+    out.add(Upcoming(date: d, emoji: '', title: title(v), amount: estimate(v), ref: v));
   }
   out.sort((a, b) => a.date.compareTo(b.date));
   return out;

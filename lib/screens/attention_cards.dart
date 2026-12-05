@@ -14,8 +14,9 @@ import 'cards_screen.dart' show loanEmoji, noteStatementFlow, payCardFlow;
 import 'expenses_screen.dart' show PaymentsScreen, paidAllFlow, payBillFlow;
 import 'budgets_screen.dart' show BudgetsScreen;
 import 'grocery_screen.dart' show GroceryHomeScreen;
-import 'todos_screen.dart' show completeTodoFlow, todoLine;
-import '../vault.dart' show ymKey;
+import 'todos_screen.dart' show completeTodoFlow, editTodo, todoLine;
+import '../attention.dart' show Upcoming;
+import '../vault.dart' show Appliance, HomeDoc, Todo, ymKey;
 import 'home_vault_screen.dart' show ApplianceScreen, DocForm, logServiceFlow;
 import 'pay_screen.dart';
 import 'vendor_detail_screen.dart';
@@ -616,6 +617,36 @@ class NeedsAttentionScreen extends StatelessWidget {
   }
 }
 
+/// Opens what an upcoming item is about.
+void openUpcoming(BuildContext context, Upcoming u) {
+  final r = u.ref;
+  Widget? page;
+  if (r is RecurringBill) {
+    if (r.isCard || r.isCardEmi) {
+      payCardFlow(context, r);
+    } else {
+      payBillFlow(context, r);
+    }
+    return;
+  }
+  if (r is Vendor) page = VendorDetailScreen(vendorId: r.id!);
+  if (r is Appliance) page = ApplianceScreen(id: r.id!);
+  if (r is HomeDoc) page = DocForm(edit: r);
+  if (r is Todo) {
+    editTodo(context, r);
+    return;
+  }
+  if (page != null) Navigator.push(context, MaterialPageRoute(builder: (_) => page!));
+}
+
+/// "Today", "Tomorrow", "In 3 days": the line under an item with no amount.
+String upcomingWhen(String lang, DateTime d, DateTime now) {
+  final n = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  if (n <= 0) return tr(lang, 'today');
+  if (n == 1) return tr(lang, 'tomorrowCap');
+  return tr(lang, 'inNDays').replaceAll('{n}', '$n');
+}
+
 /// Bills and pay days in the next 7 days: one swipeable row of small date
 /// cards (one line however busy the week); › opens them as a list.
 class UpcomingCard extends StatelessWidget {
@@ -663,7 +694,12 @@ class UpcomingCard extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, i) {
                 final u = items[i];
-                return Container(
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: u.ref == null ? null : () => openUpcoming(context, u),
+                  child: Ink(
                   width: 128,
                   padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
                   decoration: AppDecor.card(radius: 16),
@@ -677,18 +713,21 @@ class UpcomingCard extends StatelessWidget {
                               color: AppColors.primary)),
                       const SizedBox(height: 2),
                       Text(u.emoji.isEmpty ? u.title : '${u.emoji} ${u.title}',
-                          maxLines: 1,
+                          maxLines: u.amount > 0 || u.emoji.isEmpty ? 1 : 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                      Text(
-                          [
-                            if (u.emoji.isEmpty) l('payDayLabel'),
-                            if (u.amount > 0) u.approx ? '~${rupees(u.amount)}' : rupees(u.amount),
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                      if (u.amount > 0 || u.emoji.isEmpty)
+                        Text(
+                            [
+                              if (u.emoji.isEmpty) l('payDayLabel'),
+                              if (u.amount > 0) u.approx ? '~${rupees(u.amount)}' : rupees(u.amount),
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
                     ],
+                  ),
+                  ),
                   ),
                 );
               },
@@ -727,7 +766,9 @@ class UpcomingScreen extends StatelessWidget {
             child: Column(
               children: [
                 for (final u in items)
-                  Padding(
+                  InkWell(
+                    onTap: u.ref == null ? null : () => openUpcoming(context, u),
+                    child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
@@ -763,14 +804,18 @@ class UpcomingScreen extends StatelessWidget {
                                   [
                                     if (u.emoji.isEmpty) l('payDayLabel'),
                                     if (u.amount > 0)
-                                      u.approx ? '~${rupees(u.amount)}' : rupees(u.amount),
+                                      u.approx ? '~${rupees(u.amount)}' : rupees(u.amount)
+                                    else
+                                      upcomingWhen(s.lang, u.date, s.now()),
                                   ].join(' · '),
                                   style: TextStyle(fontSize: 13, color: AppColors.muted)),
                             ],
                           ),
                         ),
+                        if (u.ref != null) Icon(Icons.chevron_right, color: AppColors.muted),
                       ],
                     ),
+                  ),
                   ),
               ],
             ),

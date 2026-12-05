@@ -312,15 +312,42 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
 /// The button on Today that starts the check-in (only when there is
 /// someone to ask about).
-class CheckInButton extends StatelessWidget {
+class CheckInButton extends StatefulWidget {
   const CheckInButton({super.key});
+
+  @override
+  State<CheckInButton> createState() => _CheckInButtonState();
+}
+
+class _CheckInButtonState extends State<CheckInButton> {
+  /// Was on screen: once everyone is marked it stays as a short "done" note,
+  /// so the page does not jump up under the finger.
+  bool _shown = false;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final n = checkInList(s).length;
-    if (n == 0) return const SizedBox.shrink();
     String l(String k) => tr(s.lang, k);
+    if (n == 0) {
+      if (!_shown) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+              color: AppColors.successSoft, borderRadius: BorderRadius.circular(18)),
+          child: Row(children: [
+            Icon(Icons.check_circle, color: AppColors.success),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text(l('ciDoneToday'),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.success))),
+          ]),
+        ),
+      );
+    }
+    _shown = true;
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: BigChoice(

@@ -34,7 +34,7 @@ List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
       }
       final leaveCut = roundRupees(b.deduction - b.unpaidLeaveCut);
       if (leaveCut > 0) {
-        add('${l('leaves')}: ${qtyText(b.absences)} (${v.paidLeaves} ${l('paidLeave')})',
+        add('${l('leaves')}: ${l('leavesUsedFree').replaceAll('{n}', qtyText(b.absences)).replaceAll('{m}', '${v.paidLeaves}')}',
             '− ${rupees(leaveCut)}', -1);
       } else if (b.absences > 0) {
         add('${l('leaves')}: ${qtyText(b.absences)}', rupees(0));

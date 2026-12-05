@@ -310,7 +310,7 @@ class _PayBillSheetState extends State<_PayBillSheet> {
                 if ((inParts || _part) && r != null) ...[
                   const SizedBox(height: 10),
                   Row(children: [
-                    Expanded(child: Text(l('partLeft'), style: const TextStyle(fontSize: 16))),
+                    Expanded(child: Text(l(left > 0.005 ? 'partLeft' : 'fullyPaidNow'), style: const TextStyle(fontSize: 16))),
                     Text(left > 0.005 ? rupees(roundRupees(left)) : '✓',
                         style: TextStyle(
                             fontFamily: amountFont,
@@ -418,9 +418,14 @@ class BigExpenseButton extends StatelessWidget {
               backgroundColor: AppColors.success,
               foregroundColor: AppColors.onStrong,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
-          onPressed: () => openAddExpense(context),
-          child: Text('＋  ${tr(s.lang, 'expWrite')}',
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+          // Same words and choices as Full mode: pay a helper, a bill or
+          // write any other expense.
+          onPressed: () => showAddSheet(context, paymentsOnly: true),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('＋  ${tr(s.lang, 'recordMoney')}',
+                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+          ),
         ),
         const SizedBox(height: 10),
         OutlinedButton(

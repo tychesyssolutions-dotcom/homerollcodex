@@ -14,7 +14,10 @@ import 'voice_screen.dart' show MicInField;
 import '../numbers.dart';
 
 class VendorFormScreen extends StatefulWidget {
-  const VendorFormScreen({super.key, this.vendor, this.copyFrom});
+  const VendorFormScreen({super.key, this.vendor, this.copyFrom, this.toPrice = false});
+
+  /// Opened from "Set salary" / "Add rate": scroll to the amount and focus it.
+  final bool toPrice;
 
   /// The helper being edited, or null to add a new one.
   final Vendor? vendor;
@@ -430,6 +433,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                               ? l('askRate')
                               : l('askRatePer').replaceAll('{u}', _unit.text.trim()),
                       controller: _rate,
+                      autofocus: widget.toPrice,
                       hint: n > 1000
                           ? l('bigAmountWarn').replaceAll('{x}', rupees(n))
                           : l('amountLater'),
@@ -475,6 +479,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                     return AmountBox(
                       question: l('askSalary'),
                       controller: _salary,
+                      autofocus: widget.toPrice,
                       hint: n > 30000
                           ? l('bigAmountWarn').replaceAll('{x}', rupees(n))
                           : l('amountLater'),

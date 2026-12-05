@@ -529,7 +529,7 @@ class _Summary extends StatelessWidget {
       case VendorKind.staff:
         rows.add(SummaryRow(l('salary'), rupees(priceOn(bill.vendor, bill.period.end))));
         rows.add(SummaryRow(
-            l('leaves'), '${qtyText(bill.absences)} (${bill.vendor.paidLeaves} ${l('paidLeave')})'));
+            l('leaves'), l('leavesUsedFree').replaceAll('{n}', qtyText(bill.absences)).replaceAll('{m}', '${bill.vendor.paidLeaves}')));
         if (bill.deduction > 0) {
           rows.add(SummaryRow(l('deduction'), '− ${rupees(bill.deduction)}'));
         }

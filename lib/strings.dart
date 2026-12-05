@@ -718,8 +718,8 @@ const Map<String, Map<String, String>> _t = {
   'askMonthly': {'en': "How much per month?", 'te': "నెలకు ఎంత ఇస్తారు?", 'hi': "महीने में कितना देते हैं?"},
   'askPiece': {'en': "How much for one piece?", 'te': "ఒక్క బట్టకి ఎంత?", 'hi': "एक कपड़े का कितना?"},
   'amountLater': {'en': "Don't know yet? You can add it later.", 'te': "ఇంకా తెలియదా? తర్వాత రాయొచ్చు.", 'hi': "अभी नहीं पता? बाद में लिख सकते हैं।"},
-  'billStartDay': {'en': "Pay month starts on", 'te': "లెక్క నెల ఏ తారీఖు నుంచి?", 'hi': "पैसे का महीना किस तारीख से?"},
-  'billCalendarMonth': {'en': "Pay month is each calendar month (1st to last day)", 'te': "ప్రతి నెల 1 నుంచి నెలాఖరు వరకు", 'hi': "हर महीने 1 से आखिरी तारीख तक"},
+  'billStartDay': {'en': "Pay month", 'te': "లెక్క నెల", 'hi': "पैसे का महीना"},
+  'billCalendarMonth': {'en': "1st to last day of each month", 'te': "ప్రతి నెల 1 నుంచి నెలాఖరు వరకు", 'hi': "हर महीने 1 से आखिरी तारीख तक"},
   'billRunsFrom': {'en': "Pay month runs from the {a} of one month to the {b} of the next", 'te': "ఈ నెల {a}వ తారీఖు నుంచి వచ్చే నెల {b}వ తారీఖు వరకు", 'hi': "इस महीने की {a} तारीख से अगले महीने की {b} तारीख तक"},
   'startDayChangeTitle': {'en': "Change the bill start day?", 'te': "బిల్లు తారీఖు మార్చాలా?", 'hi': "बिल की तारीख बदलें?"},
   'startDayChangeBody': {'en': "This helper has {n} advances or payments saved. Changing the start day from {old} to {new} moves them into the new bill periods, so past bills and amounts due will change.", 'te': "వీరికి ఇప్పటికే {n} అడ్వాన్సులు/పేమెంట్లు ఉన్నాయి. తారీఖు {old} నుంచి {new} కి మారిస్తే, పాత బిల్లులు, ఇవ్వాల్సిన డబ్బులు కూడా మారిపోతాయి.", 'hi': "इनके {n} एडवांस/पेमेंट पहले से हैं। तारीख {old} से {new} करने पर पुराने बिल और बाकी पैसे भी बदल जाएँगे।"},
@@ -1276,6 +1276,15 @@ const Map<String, Map<String, String>> _t = {
   'binKind_payment': {'en': "Payment to a helper", 'te': "పనివాళ్ళకు చెల్లింపు", 'hi': "कामवाले को भुगतान"},
   'pickKind': {'en': "Pick what it is", 'te': "ఏది అని ఎంచుకోండి", 'hi': "क्या है, चुनें"},
   'contactsHelperHint': {'en': "Your helpers show here once you add their phone number on their page in Helpers.", 'te': "పనివాళ్ళ పేజీలో ఫోన్ నంబర్ వేస్తే వాళ్ళు ఇక్కడ కనిపిస్తారు.", 'hi': "कामवालों के पेज पर फ़ोन नंबर डालें, तो वे यहाँ दिखेंगे।"},
+  'todayPay': {'en': "today's pay", 'te': "ఈ రోజు జీతం", 'hi': "आज का पैसा"},
+  'ciDoneToday': {'en': "Check-in done for today", 'te': "ఈ రోజు చెక్-ఇన్ అయింది", 'hi': "आज की हाज़िरी हो गई"},
+  'inNDays': {'en': "In {n} days", 'te': "{n} రోజుల్లో", 'hi': "{n} दिन में"},
+  'calLeftOf': {'en': "{x} left of {t}", 'te': "{t} లో {x} మిగిలింది", 'hi': "{t} में से {x} बाकी"},
+  'calKey': {'en': "Pictures on dates are bills, card dues, renewals and to-dos. Tap a day to see them.", 'te': "తేదీలపై బొమ్మలు బిల్లులు, కార్డ్ బాకీలు, రెన్యువల్స్, పనులు. చూడటానికి రోజుపై నొక్కండి.", 'hi': "तारीखों पर चित्र बिल, कार्ड बकाया, रिन्यूअल और काम हैं। देखने के लिए दिन दबाएँ।"},
+  'fullyPaidNow': {'en': "Fully paid", 'te': "పూర్తిగా కట్టారు", 'hi': "पूरा भर दिया"},
+  'leavesUsedFree': {'en': "{n} used · {m} free a month", 'te': "{n} వాడారు · నెలకు {m} ఉచితం", 'hi': "{n} ली · महीने में {m} मुफ़्त"},
+  'setSalaryBtn': {'en': "Set salary", 'te': "జీతం పెట్టండి", 'hi': "वेतन डालें"},
+  'salaryNotSet': {'en': "Salary not set yet", 'te': "జీతం ఇంకా పెట్టలేదు", 'hi': "वेतन अभी नहीं डाला"},
 };
 
 const weekdayNames = {

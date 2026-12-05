@@ -111,8 +111,12 @@ class SummaryRow extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 15, fontWeight: highlight ? FontWeight.w700 : FontWeight.normal)),
             ),
-            Text(value,
-                style: TextStyle(fontSize: highlight ? 19 : 15, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(value,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: highlight ? 19 : 15, fontWeight: FontWeight.w700)),
+            ),
           ],
         ),
       );
@@ -177,11 +181,13 @@ class AmountBox extends StatelessWidget {
     required this.controller,
     this.hint,
     this.validator,
+    this.autofocus = false,
   });
   final String question;
   final TextEditingController controller;
   final String? hint;
   final FormFieldValidator<String>? validator;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -197,6 +203,7 @@ class AmountBox extends StatelessWidget {
             const SizedBox(height: 10),
             TextFormField(
               controller: controller,
+              autofocus: autofocus,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.center,
               style: const TextStyle(

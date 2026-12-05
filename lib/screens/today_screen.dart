@@ -546,7 +546,7 @@ class _SetupGroup extends StatelessWidget {
               InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: vendors[i]))),
+                    MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: vendors[i], toPrice: true))),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 56),
                   child: Padding(
@@ -691,7 +691,7 @@ class _VendorCard extends StatelessWidget {
                 Text(rupees(s.todayAmount(vendor)),
                     style: const TextStyle(
                         fontFamily: amountFont, fontSize: 20, fontWeight: FontWeight.w700)),
-                Text(l('today'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                Text(l('todayPay'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ],
             ),
           ),
@@ -725,7 +725,7 @@ class _VendorCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: vendor))),
+                      MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: vendor, toPrice: true))),
                   icon: const Icon(Icons.currency_rupee),
                   label: Text(vendor.kind == VendorKind.staff
                       ? l('salary')
@@ -762,7 +762,17 @@ class _VendorCard extends StatelessWidget {
           : l(diff > 0 ? 'totalUp' : 'totalDown').replaceAll('{x}', rupees(diff.abs()));
       s.sayDay(vendor, status);
       if (!context.mounted) return;
-      showSaved(context, s.lang, text: change.isEmpty ? null : '✓ $change', onUndo: () {
+      final what = l(switch (status) {
+        DayStatus.came => 'came',
+        DayStatus.skipped => 'absent',
+        DayStatus.halfDay => 'halfDay',
+        DayStatus.paidLeave => 'paidLeave',
+        DayStatus.unpaidLeave => 'unpaidLeave',
+        DayStatus.holiday => 'holiday',
+        _ => 'saved',
+      });
+      final head = '✓ ${vendor.displayName(s.lang)} · $what';
+      showSaved(context, s.lang, text: change.isEmpty ? head : '$head · $change', onUndo: () {
         if (before == null) {
           s.clearDay(vendor, today);
         } else {
@@ -927,6 +937,13 @@ class _VendorCard extends StatelessWidget {
                     PopupMenuItem(value: DayStatus.unpaidLeave, child: Text(l('unpaidLeave'))),
                     PopupMenuItem(value: DayStatus.paidLeave, child: Text(l('paidLeave'))),
                     PopupMenuItem(value: DayStatus.holiday, child: Text(l('holiday'))),
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                        enabled: false,
+                        child: SizedBox(
+                            width: 220,
+                            child: Text(l('unpaidLeaveHelp'),
+                                style: TextStyle(fontSize: 12.5, color: AppColors.muted)))),
                   ],
                   child: const SizedBox(width: 48, height: 50, child: Icon(Icons.more_vert)),
                 ),

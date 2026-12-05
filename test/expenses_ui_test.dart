@@ -95,7 +95,7 @@ void main() {
     final s = await state(t, simple: true);
     await t.pumpWidget(app(s));
     await t.pump();
-    expect(find.text('＋  Write an expense'), findsOneWidget);
+    expect(find.text('＋  Record money paid'), findsOneWidget);
     expect(find.text('Paid it'), findsOneWidget);
   });
 }

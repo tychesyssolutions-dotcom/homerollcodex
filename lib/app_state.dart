@@ -1339,22 +1339,29 @@ class AppState extends ChangeNotifier {
                 date: c.due,
                 emoji: '💳',
                 title: b.cardTitle,
-                amount: c.state == CardState.due ? c.left : 0),
+                amount: c.state == CardState.due ? c.left : 0,
+                ref: b),
         for (final (a, d) in servicesDue())
           if (!d.isBefore(DateTime(now().year, now().month, now().day)))
-            Upcoming(date: d, emoji: a.emoji, title: '${a.name} · ${tr(lang, 'serviceWord')}', amount: 0),
+            Upcoming(
+                date: d,
+                emoji: a.emoji,
+                title: '${a.name} · ${tr(lang, 'serviceWord')}',
+                amount: 0,
+                ref: a),
         for (final x in todos)
           if (!x.done && x.day != null)
             if (x.day!.difference(DateTime(now().year, now().month, now().day)).inDays case final n
                 when n >= 0 && n <= 7)
-              Upcoming(date: x.day!, emoji: '✓', title: x.title, amount: 0),
+              Upcoming(date: x.day!, emoji: '✓', title: x.title, amount: 0, ref: x),
         for (final d in documents)
           if (d.renewDaysLeft(now()) case final n? when n >= 0 && n <= 7)
             Upcoming(
                 date: DateTime.parse(d.renewDate),
                 emoji: d.emoji,
                 title: '${d.title} · ${tr(lang, 'renewWord')}',
-                amount: 0),
+                amount: 0,
+                ref: d),
       ]..sort((a, b) => a.date.compareTo(b.date));
 
   List<Upcoming> get _upcomingMoney => upcomingEvents(
@@ -1569,7 +1576,14 @@ class AppState extends ChangeNotifier {
         final emoji = expenseCat(b.category).emoji;
         final usual = b.amount > 0 ? '~${rupees(b.amount)}' : '';
         if (d.isBefore(next)) return CalEvent('billPaid', emoji, b.fullTitle(lang), '✓ ${tr(lang, 'paidWord')}', b);
-        if (d == next && !b.writesItself) return CalEvent('bill', emoji, b.fullTitle(lang), usual, b);
+        if (d == next && !b.writesItself) {
+          // Paid in part: say what is left, as Needs attention does.
+          final left = b.partTotal > 0 ? billLeft(b) : 0.0;
+          final sub = b.partTotal > 0 && left < b.partTotal
+              ? tr(lang, 'calLeftOf').replaceAll('{x}', rupees(left)).replaceAll('{t}', rupees(b.partTotal))
+              : usual;
+          return CalEvent('bill', emoji, b.fullTitle(lang), sub, b);
+        }
         return CalEvent('billLater', emoji, b.fullTitle(lang), usual, b);
       }
 

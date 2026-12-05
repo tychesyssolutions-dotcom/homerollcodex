@@ -518,7 +518,7 @@ void main() {
       await s.setStatement(s.cards.single, 18450, 920);
     }, simple: true);
     expect(find.text('HDFC Card ••1234'), findsOneWidget);
-    expect(find.text('₹18,450'), findsOneWidget);
+    expect(find.text('₹18,450'), findsWidgets); // the card, and Still to pay
     await tap(t, find.text('Paid it all'));
     expect(s.cardNow(s.cards.single).state, CardState.waiting);
     expect(find.text('HDFC Card ••1234'), findsNothing);

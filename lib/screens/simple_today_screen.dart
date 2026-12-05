@@ -34,7 +34,8 @@ class SimpleTodayScreen extends StatelessWidget {
     String l(String k) => tr(s.lang, k);
     final today = s.now();
     final vendors = s.activeVendors;
-    final total = s.totalDueNow();
+    // The same "Still to pay" as Full mode (helpers, groceries, bills, cards).
+    final total = s.allDueNow();
 
     return Scaffold(
       body: SafeArea(
@@ -74,15 +75,15 @@ class SimpleTodayScreen extends StatelessWidget {
                       style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
                 ),
                 if (s.voiceOut)
-                  IconButton.filledTonal(
-                    tooltip: l('readAloud'),
-                    iconSize: 30,
-                    style: IconButton.styleFrom(minimumSize: const Size(60, 60)),
+                  // Labelled, so it is clear what the round button does.
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
                     onPressed: () => Voice.toggle(_summary(s), s.lang),
                     icon: ValueListenableBuilder<bool>(
                         valueListenable: Voice.speaking,
                         builder: (_, on, __) =>
-                            Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
+                            Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined, size: 26)),
+                    label: Text(l('readAloud'), style: const TextStyle(fontSize: 16)),
                   ),
               ],
             ),
@@ -97,7 +98,7 @@ class SimpleTodayScreen extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: TextButton(onPressed: () => showDues(context, s), child: Text(l('helperGroceryDues'),
+                        child: TextButton(onPressed: () => showDues(context, s), child: Text(l('allDueTitle'),
                             style: TextStyle(fontSize: 18, color: AppColors.gold))),
                       ),
                       // Big amounts with large text on a small phone: shrink,
@@ -203,7 +204,7 @@ class _SimpleCard extends StatelessWidget {
     final sub = waiting
         ? l('startsOn').replaceAll('{d}', shortDate(s.lang, DateTime.parse(v.startDate)))
         : noPrice
-        ? l('noRateYet')
+        ? l(v.kind == VendorKind.staff ? 'salaryNotSet' : 'noRateYet')
         : owed > 0
             ? l('payLeft').replaceAll('{x}', rupees(owed))
             : owed < 0
@@ -217,8 +218,8 @@ class _SimpleCard extends StatelessWidget {
         style: FilledButton.styleFrom(minimumSize: const Size(120, 60)),
         // Straight to the full helper edit screen (rate, days, leaves, start date).
         onPressed: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: v))),
-        child: Text(l('tellRate'), style: const TextStyle(fontSize: 17)),
+            context, MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: v, toPrice: true))),
+        child: Text(l(v.kind == VendorKind.staff ? 'setSalaryBtn' : 'tellRate'), style: const TextStyle(fontSize: 17)),
       );
     }
     // Two clear buttons: came / didn't come. The chosen one is filled.

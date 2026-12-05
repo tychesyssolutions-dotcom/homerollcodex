@@ -139,6 +139,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       child: Text(l('today'),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     ),
+                    if (vendors.any((v) => !vendorNeedsRate(v)))
                     Flexible(
                       child: Text(l('markToday'),
                           textAlign: TextAlign.end,

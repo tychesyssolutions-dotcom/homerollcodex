@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small notification icon: one colour (Android shows it white/tinted). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M18,54 L54,22 L90,54 M29,49 V88 H79 V49 M40,68 L51,79 L71,57"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="10"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

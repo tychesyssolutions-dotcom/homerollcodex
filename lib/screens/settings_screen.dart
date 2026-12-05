@@ -140,7 +140,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          SectionLabel(l('dailyReminder')),
+          SectionLabel(l('remindersHeader')),
           Card(
             child: Column(
               children: [
@@ -162,6 +162,16 @@ class SettingsScreen extends StatelessWidget {
                   title: Text(l('payAlertsSet')),
                   value: s.payAlerts,
                   onChanged: (on) => s.setPayAlerts(on),
+                ),
+                ListTile(
+                  title: Text(l('alertTimeSet')),
+                  trailing: Text(TimeOfDay(hour: s.alertHour, minute: 0).format(context),
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  onTap: () async {
+                    final t = await showTimePicker(
+                        context: context, initialTime: TimeOfDay(hour: s.alertHour, minute: 0));
+                    if (t != null) await s.setAlertHour(t.hour);
+                  },
                 ),
                 SwitchListTile(
                   title: Text(l('homeAlertsSet')),
@@ -200,7 +210,12 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.bug_report_outlined),
                     title: Text(l('testReminder')),
-                    onTap: () => Reminder.showNow(s.lang),
+                    onTap: () {
+                      Reminder.showNow(s.lang);
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(SnackBar(content: Text(l('testReminderSent'))));
+                    },
                   ),
               ],
             ),
@@ -209,9 +224,10 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              leading: Icon(Icons.luggage_outlined, color: AppColors.primary),
-              title: Text(l('awayFromHome'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(l('awaySub')),
+              // Same name and picture as on the Helpers tab.
+              leading: Icon(Icons.date_range_outlined, color: AppColors.primary),
+              title: Text(l('severalDays'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(l('severalDaysSub')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => const DaysFlowScreen())),
@@ -234,7 +250,12 @@ class SettingsScreen extends StatelessWidget {
                 }
                 // Unlock once to turn it on (proves it works) or off (so
                 // someone else can't just switch it off).
-                if (!await AppLock.unlock(l('unlockReason'))) return;
+                if (!await AppLock.unlock(l('unlockReason'))) {
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(l(on ? 'lockNotOn' : 'lockStillOn'))));
+                  return;
+                }
                 await s.setLockEnabled(on);
               },
             ),
@@ -245,7 +266,8 @@ class SettingsScreen extends StatelessWidget {
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               leading: Icon(Icons.account_balance_wallet_outlined, color: AppColors.primary),
               title: Text(l('budget'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(s.monthlyBudget > 0 ? rupees(s.monthlyBudget) : l('budgetSub')),
+              subtitle: Text(
+                  '${s.monthlyBudget > 0 ? rupees(s.monthlyBudget) : l('budgetSub')}\n${l('budgetVsCategories')}'),
               onTap: () async {
                 final r = await askNumber(context,
                     lang: s.lang,
@@ -285,7 +307,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SectionLabel(l('backup')),
-          const _BackupCard(),
+          const BackupCard(),
           const SizedBox(height: 16),
           // Rarely needed settings, out of the way.
           Card(
@@ -415,13 +437,16 @@ Future<String?> askBackupPassword(BuildContext context, AppState s) {
             Text(l('lockBackupWarn'), style: TextStyle(fontSize: 13, color: AppColors.warn)),
           ],
         ),
+        // One tidy column: the main choice first, then the others.
+        actionsOverflowDirection: VerticalDirection.down,
+        actionsOverflowButtonSpacing: 4,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l('cancel'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(l('noPassword'))),
           FilledButton(
             onPressed: c.text.trim().length < 4 ? null : () => Navigator.pop(ctx, c.text.trim()),
             child: Text(l('lockAndShare')),
           ),
+          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(l('noPassword'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l('cancel'))),
         ],
       ),
     ),
@@ -464,14 +489,54 @@ Future<String?> askUnlockPassword(BuildContext context, AppState s, {bool wrong 
 
 /// Backup now (share sheet) and restore (file picker). No internet, no
 /// sign-in: the user chooses where the file goes.
-class _BackupCard extends StatefulWidget {
-  const _BackupCard();
-
-  @override
-  State<_BackupCard> createState() => _BackupCardState();
+/// Turns the app lock on the safe way: only when the phone has a screen
+/// lock, and after one unlock. Says why when it can't.
+Future<void> turnOnAppLock(BuildContext context, AppState s) async {
+  String l(String k) => tr(s.lang, k);
+  final messenger = ScaffoldMessenger.of(context);
+  if (!await AppLock.available()) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l('noPhoneLock'))));
+    return;
+  }
+  if (!await AppLock.unlock(l('unlockReason'))) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l('lockNotOn'))));
+    return;
+  }
+  await s.setLockEnabled(true);
 }
 
-class _BackupCardState extends State<_BackupCard> {
+/// "Restore from backup" on its own page (from the first screen of setup).
+class RestoreScreen extends StatelessWidget {
+  const RestoreScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: Text(tr(s.lang, 'restoreBackup'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: const [BackupCard(restoreOnly: true)],
+      ),
+    );
+  }
+}
+
+class BackupCard extends StatefulWidget {
+  const BackupCard({super.key, this.restoreOnly = false});
+
+  /// Setup on a new phone: only the restore choices.
+  final bool restoreOnly;
+
+  @override
+  State<BackupCard> createState() => _BackupCardState();
+}
+
+class _BackupCardState extends State<BackupCard> {
   bool _busy = false;
 
   String _autoDate(String lang, File f) {
@@ -562,6 +627,8 @@ class _BackupCardState extends State<_BackupCard> {
     setState(() => _busy = true);
     try {
       await s.restore(data);
+      // From setup: the app now opens with the restored data.
+      if (widget.restoreOnly && mounted) Navigator.of(context).popUntil((r) => r.isFirst);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(tr(s.lang, 'restoreDone'))));
@@ -585,20 +652,32 @@ class _BackupCardState extends State<_BackupCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(last == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined,
-                    color: last == null ? AppColors.warn : AppColors.success),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    last == null
-                        ? l('neverBackedUp')
-                        : l('lastBackup').replaceAll('{d}', _dateText(s.lang, last)),
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
+            if (!widget.restoreOnly) ...[
+            // No saved copy yet, but a weekly one on this phone: say so, and
+            // that it is lost with the phone.
+            FutureBuilder<List<File>>(
+              future: s.autoBackups(),
+              builder: (context, snap) {
+                final files = snap.data ?? const <File>[];
+                final autoOnly = last == null && files.isNotEmpty;
+                return Row(
+                  children: [
+                    Icon(last == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined,
+                        color: last == null ? AppColors.warn : AppColors.success),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        last != null
+                            ? l('lastBackup').replaceAll('{d}', _dateText(s.lang, last))
+                            : autoOnly
+                                ? l('autoOnlyBackup').replaceAll('{d}', _autoDate(s.lang, files.first))
+                                : l('neverBackedUp'),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 6),
             Text(l('backupHint'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
@@ -609,6 +688,10 @@ class _BackupCardState extends State<_BackupCard> {
               label: Text(l('backupNow')),
             ),
             const SizedBox(height: 10),
+            ] else ...[
+              Text(l('restoreSetupHint'), style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              const SizedBox(height: 12),
+            ],
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _restore(s),
               icon: const Icon(Icons.restore),

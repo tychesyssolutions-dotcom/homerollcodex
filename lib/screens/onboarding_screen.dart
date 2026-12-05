@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../numbers.dart';
 import '../strings.dart';
 import '../theme.dart';
+import 'settings_screen.dart' show RestoreScreen;
 import 'splash_screen.dart' show HomerollIcon;
 import 'widgets.dart';
 
@@ -24,6 +26,8 @@ const _presets = [
   _Preset('dhobi', VendorKind.dhobi, 'pc'),
   _Preset('driver', VendorKind.staff),
   _Preset('flowers', VendorKind.delivery),
+  _Preset('gardener', VendorKind.delivery, 'visit'),
+  _Preset('carwash', VendorKind.delivery, 'visit'),
 ];
 
 class OnboardingScreen extends StatefulWidget {
@@ -67,6 +71,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   // Nothing ticked: "tap all that apply" means tapping adds, never removes.
   final Set<String> _picked = {};
+
+  /// What each picked helper is paid (step 3); empty = add later.
+  final Map<String, TextEditingController> _rates = {};
+
+  @override
+  void dispose() {
+    for (final c in _rates.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
   bool _saving = false;
 
   /// Count helpers from the 1st of this month (true) or from today (false).
@@ -81,7 +96,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           // 0 language → 1 who comes (default Full mode; can switch anytime).
-          child: _step == 0 ? _language(s) : _pick(s),
+          child: _step == 0
+              ? _language(s)
+              : _step == 1
+                  ? _pick(s)
+                  : _ratesStep(s),
         ),
       ),
     );
@@ -110,6 +129,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 10),
         ],
         const Spacer(),
+        // A new phone or a reinstall: bring everything back instead of
+        // setting up again.
+        TextButton.icon(
+          onPressed: () =>
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const RestoreScreen())),
+          icon: const Icon(Icons.restore),
+          label: Text(l('haveBackup')),
+        ),
         Text(l('noLogin'),
             textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.muted)),
         const SizedBox(height: 10),
@@ -182,7 +209,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l('stepOf').replaceAll('{n}', '2'),
+        Text(l('stepOfN').replaceAll('{n}', '2').replaceAll('{m}', _picked.isEmpty ? '2' : '3'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
         const SizedBox(height: 6),
         Text(l('whoComes'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
@@ -202,7 +229,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               for (final p in _presets)
                 _PickTile(
-                  label: l(p.key),
+                  label: '${workPicture(p.key, p.kind)}  ${l(p.key)}',
                   selected: _picked.contains(p.key),
                   onTap: () => setState(() {
                     _picked.contains(p.key) ? _picked.remove(p.key) : _picked.add(p.key);
@@ -231,7 +258,58 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ]),
           const SizedBox(height: 12),
         ],
-        _nav(s, back: 0, nextLabel: l('startTracking'), next: _saving ? null : () => _finish(s)),
+        // Something picked: ask what they are paid next, so Today is ready
+        // to use at once (not a list of "set price" jobs).
+        _picked.isEmpty
+            ? _nav(s, back: 0, nextLabel: l('startTracking'), next: _saving ? null : () => _finish(s))
+            : _nav(s, back: 0, next: () => setState(() => _step = 2)),
+      ],
+    );
+  }
+
+  Widget _ratesStep(AppState s) {
+    String l(String k) => tr(s.lang, k);
+    final picked = [for (final p in _presets) if (_picked.contains(p.key)) p];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l('stepOfN').replaceAll('{n}', '3').replaceAll('{m}', '3'),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
+        const SizedBox(height: 6),
+        Text(l('whatPay'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(l('whatPaySub'), style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 14),
+        Expanded(
+          child: ListView(
+            children: [
+              for (final p in picked)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextField(
+                    controller: _rates.putIfAbsent(p.key, () => TextEditingController()),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                    decoration: InputDecoration(
+                      labelText: '${workPicture(p.key, p.kind)}  ${l(p.key)}',
+                      helperText: l(switch (p.kind) {
+                        VendorKind.staff => 'payMonthly',
+                        VendorKind.fixed => 'payMonthlyFixed',
+                        VendorKind.dhobi => 'payPerPiece',
+                        VendorKind.delivery => p.unit == 'visit'
+                            ? 'payPerVisit'
+                            : p.unit.isEmpty
+                                ? 'payPerDay'
+                                : 'payPerUnit_${p.unit}',
+                      }),
+                      prefixText: '₹ ',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        _nav(s, back: 1, nextLabel: l('startTracking'), next: _saving ? null : () => _finish(s)),
       ],
     );
   }
@@ -242,6 +320,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // or from today (nothing owed for days before the app was installed).
     final now = s.now();
     final today = ymd(_fromFirst ? DateTime(now.year, now.month, 1) : DateTime(now.year, now.month, now.day));
+    double rate(String k) => parseNum(_rates[k]?.text.trim() ?? '') ?? 0;
     final vendors = [
       for (final p in _presets)
         if (_picked.contains(p.key))
@@ -250,6 +329,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             presetKey: p.key, // the name follows the app language
             kind: p.kind,
             unit: p.unit,
+            rate: p.kind == VendorKind.staff ? 0 : rate(p.key),
+            salary: p.kind == VendorKind.staff ? rate(p.key) : 0,
             defaultQty: 1,
             startDate: today,
             // Most maids and cooks get a few days off without a pay cut.

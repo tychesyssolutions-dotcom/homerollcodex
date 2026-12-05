@@ -236,7 +236,8 @@ void main() {
   testWidgets('festival bonus date picker opens safely in December when unset', (t) async {
     await mount(t, (_) => const SettingsScreen());
     final tile = find.text('Festival bonus day');
-    await t.ensureVisible(tile);
+    // Settings is a long, lazily built list: scroll until the tile exists.
+    await t.scrollUntilVisible(tile, 300, scrollable: find.byType(Scrollable).first);
     await t.tap(tile);
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);

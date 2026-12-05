@@ -16,7 +16,7 @@ import '../vault.dart';
 import 'bin_screen.dart';
 import 'contacts_screen.dart';
 import 'todos_screen.dart';
-import 'settings_screen.dart' show SettingsScreen;
+import 'settings_screen.dart' show turnOnAppLock;
 import 'grocery_screen.dart' show GroceryHomeScreen;
 import 'dhobi_photos.dart' show askPhotoSource;
 import 'widgets.dart';
@@ -1056,7 +1056,7 @@ class DocumentsScreen extends StatelessWidget {
                   style: TextStyle(fontSize: 13.5, color: AppColors.success)),
               if (!s.lockEnabled)
                 TextButton(
-                    onPressed: () => s.setLockEnabled(true), child: Text(l('docsTurnOnLock'))),
+                    onPressed: () => turnOnAppLock(context, s), child: Text(l('docsTurnOnLock'))),
             ]),
           ),
           const SizedBox(height: 12),

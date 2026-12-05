@@ -295,6 +295,14 @@ class AppState extends ChangeNotifier {
   bool get alertsBlocked => _prefs.getBool('alertsBlocked') ?? false;
   bool get billAlerts => _prefs.getBool('billAlerts') ?? true;
   bool get payAlerts => _prefs.getBool('payAlerts') ?? true;
+  /// The hour bill, card, pay-day and My home reminders go off (9 AM by default).
+  int get alertHour => _prefs.getInt('alertHour') ?? 9;
+  Future<void> setAlertHour(int h) async {
+    await _prefs.setInt('alertHour', h);
+    notifyListeners();
+    await syncAlerts();
+  }
+
   bool get homeAlerts => _prefs.getBool('homeAlerts') ?? true;
 
   Future<void> setHomeAlerts(bool on) async {
@@ -329,7 +337,7 @@ class AppState extends ChangeNotifier {
         // Nothing to do; cards have their own reminders below.
         if (b.id == null || b.writesItself || b.isCard || b.isCardEmi || loanDone(b)) continue;
         final due = b.nextDue(t);
-        final at = billAlertTime(due, t);
+        final at = billAlertTime(due, t, hour: alertHour);
         if (at == null) continue;
         groups.putIfAbsent('${b.category} ${ymd(due)}', () => []).add((b, due, at));
       }
@@ -375,7 +383,7 @@ class AppState extends ChangeNotifier {
           final st = c.state == CardState.waiting ? c.stmt : null;
           final at = st == null
               ? null
-              : DateTime(st.year, st.month, st.day, 9);
+              : DateTime(st.year, st.month, st.day, alertHour);
           if (at != null && at.isAfter(t)) {
             out.add(Alert(cardAlertId(b.id!, 0), at,
                 l('alertCardOut').replaceAll('{name}', b.cardTitle), l('alertCardOutBody')));
@@ -388,7 +396,7 @@ class AppState extends ChangeNotifier {
           (1, 1, 'alertCardTomorrow'),
           (3, 0, 'alertCardToday'),
         ]) {
-          final at = DateTime(c.due.year, c.due.month, c.due.day - days, 9);
+          final at = DateTime(c.due.year, c.due.month, c.due.day - days, alertHour);
           if (!at.isAfter(t)) continue;
           out.add(Alert(
             cardAlertId(b.id!, k),
@@ -407,7 +415,7 @@ class AppState extends ChangeNotifier {
         if (priceOn(v, t) <= 0) continue;
         out.add(Alert(
           payAlertId(v.id!),
-          payAlertTime(v, t),
+          payAlertTime(v, t, hour: alertHour),
           l('alertPayTitle')
               .replaceAll('{e}', workPicture(v.presetKey, v.kind))
               .replaceAll('{name}', v.fullName(lang)),
@@ -427,19 +435,19 @@ class AppState extends ChangeNotifier {
       // 9 AM on [d]; when that has passed but [end] has not, the next 9 AM
       // (added late, inside the warning window: remind now, not never).
       DateTime? at9(DateTime d, {DateTime? end}) {
-        final x = DateTime(d.year, d.month, d.day, 9);
+        final x = DateTime(d.year, d.month, d.day, alertHour);
         if (x.isAfter(t)) return x;
         if (end == null || DateTime(end.year, end.month, end.day).isBefore(DateTime(t.year, t.month, t.day))) {
           return null;
         }
-        final today9 = DateTime(t.year, t.month, t.day, 9);
+        final today9 = DateTime(t.year, t.month, t.day, alertHour);
         return today9.isAfter(t) ? today9 : today9.add(const Duration(days: 1));
       }
       for (final a in appliances) {
         if (a.id == null) continue;
         final due = a.nextService();
         if (due != null) {
-          final at = billAlertTime(due, t);
+          final at = billAlertTime(due, t, hour: alertHour);
           if (at != null) {
             out.add(Alert(9000 + a.id! % 3000, at,
                 l('alertService').replaceAll('{e}', a.emoji).replaceAll('{name}', a.name),

@@ -9,7 +9,13 @@ import '../models.dart';
 import '../expenses.dart';
 import '../strings.dart';
 import 'budgets_screen.dart';
-import 'expenses_screen.dart' show PaymentsScreen;
+import 'cards_screen.dart' show payCardFlow;
+import 'expenses_screen.dart' show PaymentsScreen, payBillFlow;
+import 'grocery_screen.dart' show openGroceries;
+import 'money_screen.dart' show dueWords;
+import 'today_screen.dart' show showDues, vendorNeedsRate;
+import 'vendor_detail_screen.dart' show VendorDetailScreen;
+import 'vendor_form_screen.dart' show VendorFormScreen;
 import 'whatif_screen.dart';
 import '../theme.dart';
 
@@ -205,8 +211,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            if (isCurrent)
-              Builder(builder: (context) {
+            // Always shown (it is about today, whatever month is open), so
+            // the page doesn't jump when the month changes.
+            Builder(builder: (context) {
                 final billCount = s.unpaidHouseholdBills.length + s.unpaidCards.length;
                 final yetToPay = s.allDueNow();
                 if (yetToPay <= 0) return const SizedBox.shrink();
@@ -237,8 +244,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           Icon(Icons.chevron_right, color: AppColors.warnText),
                         ],
                       ),
-                      onTap: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => const PaymentsScreen(initialPart: 1))),
+                      onTap: () => showDues(context, s),
                     ),
                   ),
                 );
@@ -296,6 +302,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                         ),
+                      ),
+                    // What the colours mean.
+                    if (maxSpend > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Wrap(spacing: 12, runSpacing: 6, children: [
+                          for (final p in {for (final st in stacks) for (final p in st) p.key: p}.values)
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(color: p.color, borderRadius: BorderRadius.circular(3))),
+                              const SizedBox(width: 5),
+                              Text(p.label, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                            ]),
+                        ]),
                       ),
                     if (maxSpend > 0 && finished.isEmpty)
                       Padding(
@@ -366,7 +388,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     else if (parts.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Text(l('noData'),
+                        child: Text(
+                            _firstUse(s) != null && _month.isBefore(DateTime(_firstUse(s)!.year, _firstUse(s)!.month))
+                                ? l('beforeStart').replaceAll('{d}', shortDate(s.lang, _firstUse(s)!))
+                                : l('noData'),
                             textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                       )
                     else ...[
@@ -396,7 +421,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                       const SizedBox(height: 16),
                       for (final p in parts)
-                        Padding(
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _openPart(context, s, p),
+                          child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 5),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -440,7 +468,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(4),
                                   child: LinearProgressIndicator(
-                                    value: p.amount / parts.first.amount,
+                                    // Its share of the month, same as the % beside it.
+                                    value: p.amount / monthTotal,
                                     minHeight: 6,
                                     color: p.color,
                                     backgroundColor: p.color.withValues(alpha: 0.12),
@@ -465,6 +494,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ],
                           ),
                         ),
+                        ),
+                    ],
+                    // Money that actually left your hands this month, and what
+                    // is not in the total yet (bills and cards count when paid).
+                    if (s.isMonthLoaded(_month)) ...[
+                      Divider(height: 24, color: AppColors.divider),
+                      Row(children: [
+                        Expanded(child: Text(l('paidOutMonth'), style: const TextStyle(fontSize: 14))),
+                        Text(rupees(s.paidOutIn(_month).roundToDouble()),
+                            style: const TextStyle(
+                                fontFamily: amountFont, fontSize: 16, fontWeight: FontWeight.w700)),
+                      ]),
+                      if (isCurrent && s.billsDueNow() > 0.5)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                              l('notInTotalYet').replaceAll('{x}', rupees(s.billsDueNow().roundToDouble())),
+                              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                        ),
                     ],
                   ],
                 ),
@@ -472,9 +520,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             const SizedBox(height: 12),
 
-            // ---- The month as a table: days, bill, paid, left ----
-            if (s.isMonthLoaded(_month) && parts.any((p) => p.vendor != null))
-              _MonthTable(month: _month, parts: parts),
+            // ---- The month as a table: helpers, bills and cards ----
+            if (s.isMonthLoaded(_month))
+              _MonthTable(month: _month, parts: parts, current: isCurrent),
           ],
         ),
       ),
@@ -483,9 +531,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
 }
 
 class _MonthTable extends StatelessWidget {
-  const _MonthTable({required this.month, required this.parts});
+  const _MonthTable({required this.month, required this.parts, this.current = false});
   final DateTime month;
   final List<_Part> parts;
+  final bool current;
 
   @override
   Widget build(BuildContext context) {
@@ -515,7 +564,10 @@ class _MonthTable extends StatelessWidget {
       };
       final settled = left <= 0.5;
       if (rows.isNotEmpty) rows.add(Divider(height: 1, color: AppColors.divider));
-      rows.add(Padding(
+      rows.add(InkWell(
+        onTap: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!))),
+        child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -570,8 +622,60 @@ class _MonthTable extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ));
     }
+    // This month: bills and cards still open, and helpers with no price yet.
+    Widget simple(String pic, String name, String sub, String right, String rightSub, Color c,
+            VoidCallback onTap) =>
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              const SizedBox(width: 14),
+              Text(pic, style: const TextStyle(fontSize: 24)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  Text(sub, style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                ]),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(right,
+                    style: TextStyle(fontFamily: amountFont, fontSize: 17, fontWeight: FontWeight.w700, color: c)),
+                Text(rightSub, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ]),
+            ]),
+          ),
+        );
+    if (current) {
+      for (final b in s.unpaidHouseholdBills) {
+        if (rows.isNotEmpty) rows.add(Divider(height: 1, color: AppColors.divider));
+        final left = b.partTotal > 0 ? s.billLeft(b) : b.amount;
+        rows.add(simple(
+            expenseCat(b.category).emoji,
+            b.fullTitle(s.lang),
+            '${l('bill')[0].toUpperCase()}${l('bill').substring(1)} ${rupees(b.partTotal > 0 ? b.partTotal : b.amount)} · ${l('paidCol')} ${rupees(s.billPaidSoFar(b))}',
+            rupees(left.roundToDouble()),
+            l('leftCol'),
+            AppColors.warn,
+            () => payBillFlow(context, b)));
+      }
+      for (final c in s.unpaidCards) {
+        if (rows.isNotEmpty) rows.add(Divider(height: 1, color: AppColors.divider));
+        rows.add(simple('💳', c.cardTitle, dueWords(s, s.cardNow(c).due, payBy: true),
+            rupees(s.cardNow(c).left.roundToDouble()), l('leftCol'), AppColors.warn, () => payCardFlow(context, c)));
+      }
+      for (final v in s.vendors.where((v) => vendorNeedsRate(v) && v.worksOn(s.now()))) {
+        if (rows.isNotEmpty) rows.add(Divider(height: 1, color: AppColors.divider));
+        rows.add(simple(workPicture(v.presetKey, v.kind), v.fullName(s.lang), l('setupSalarySub'), '—',
+            l('noPriceYet'), AppColors.muted,
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: v)))));
+      }
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
 
     return Card(
       child: Padding(
@@ -624,8 +728,8 @@ class _StackBar extends StatelessWidget {
                   total <= 0
                       ? ''
                       : total >= 100000
-                          ? '${(total / 100000).toStringAsFixed(1)}L'
-                          : '${(total / 1000).toStringAsFixed(1)}k',
+                          ? '₹${(total / 100000).toStringAsFixed(1)}L'
+                          : rupees(total.roundToDouble()),
                   style: TextStyle(
                       fontFamily: amountFont,
                       fontSize: 11,
@@ -721,4 +825,27 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter old) => old.parts != parts || old.total != total;
+}
+
+/// The first day the household used the app (earliest helper start or
+/// expense), so older months can say so instead of "No data yet".
+DateTime? _firstUse(AppState s) {
+  final dates = [
+    for (final v in s.vendors) DateTime.tryParse(v.startDate),
+    for (final e in s.expenses) DateTime.tryParse(e.date),
+    for (final g in s.groceries) DateTime.tryParse(g.spendDate),
+  ].whereType<DateTime>().toList()
+    ..sort();
+  return dates.isEmpty ? null : dates.first;
+}
+
+/// Tap a part of the month: the helper, the groceries, or the bills page.
+void _openPart(BuildContext context, AppState s, _Part p) {
+  if (p.vendor != null) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: p.vendor!.id!)));
+  } else if (p.key == 'g' || p.key == 'veg') {
+    openGroceries(context, s);
+  } else {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentsScreen(initialPart: 1)));
+  }
 }

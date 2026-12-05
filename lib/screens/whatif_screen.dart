@@ -49,7 +49,16 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
         groceries: grocerySpend(s.groceries, last),
         expenses: expenseSpend(s.expenses, last));
     if (m.total > 0) return (m, monthNames[s.lang]![last.month - 1]);
-    return (WiMonth(helpers: s.activeVendors.fold(0.0, (a, v) => a + usualMonthly(v, t))), null);
+    // New household: today's usual month, bills and EMIs included.
+    final bills = s
+        .forecastParts(DateTime(t.year, t.month + 1))
+        .where((p) => p.$1 != '👥')
+        .fold(0.0, (a, p) => a + p.$3);
+    return (
+      WiMonth(
+          helpers: s.activeVendors.fold(0.0, (a, v) => a + usualMonthly(v, t)), expenses: bills),
+      null
+    );
   }
 
   String _describe(AppState s, WiChange c) {
@@ -80,8 +89,19 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
       showDragHandle: true,
       builder: (_) => _ChangeSheet(kind: kind),
     );
-    if (c != null) setState(() => _changes.add(c));
+    if (c != null) {
+      setState(() => _changes.add(c));
+      // The result is below the tiles: bring it into view.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _resultKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 400), alignment: 0.1);
+        }
+      });
+    }
   }
+
+  final _resultKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +195,7 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
             )
           else ...[
             Container(
+              key: _resultKey,
               padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
               decoration: AppDecor.card(radius: 18),
               child: Column(
@@ -201,7 +222,7 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
             if (_changes.length == 1 && _changes.single.kind == WiKind.salary)
               OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute(
                 builder: (_) => RateChangeScreen(vendorId: _changes.single.vendorId!, proposed: _changes.single.value))),
-                child: Text(l('applyRate'))),
+                child: Text(l('applyRateReal'))),
             const SizedBox(height: 14),
             HeroCard(
               child: Column(
@@ -375,6 +396,12 @@ class _ChangeSheetState extends State<_ChangeSheet> {
             })
         .toList();
     final needsHelper = k == WiKind.salary || k == WiKind.qty || k == WiKind.letGo;
+    // Only one to choose: choose it.
+    if (needsHelper && _v == null && helpers.length == 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _v == null) _pick(s, helpers.single);
+      });
+    }
     final bills = [
       for (final b in s.bills)
         if (!b.isCard && !b.isCardEmi && !s.loanDone(b) && b.amount > 0) b,

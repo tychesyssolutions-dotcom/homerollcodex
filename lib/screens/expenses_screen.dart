@@ -1861,7 +1861,7 @@ class CardsLoansTiles extends StatelessWidget {
             l('cardsTitle'),
             cards.isEmpty
                 ? l('cardsTileNone')
-                : _fill(l('cardsTile'), {'n': '${cards.length}', 'x': rupees(toPay)}),
+                : _fill(l(cards.length == 1 ? 'cardsTileOne' : 'cardsTile'), {'n': '${cards.length}', 'x': rupees(toPay)}),
             const CardsScreen()),
         const SizedBox(width: 10),
         tile(

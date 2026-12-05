@@ -863,7 +863,7 @@ const Map<String, Map<String, String>> _t = {
   'wiByKind': {'en': "By kind", 'te': "రకం వారీగా", 'hi': "किस पर"},
   'wiHelpers': {'en': "Helpers", 'te': "పనివాళ్ళు", 'hi': "कामवाले"},
   'wiGroceries': {'en': "Groceries", 'te': "సరుకులు", 'hi': "राशन"},
-  'wiExpenses': {'en': "Other expenses", 'te': "ఇతర ఖర్చులు", 'hi': "बाकी ख़र्चे"},
+  'wiExpenses': {'en': "Bills & other expenses", 'te': "బిల్లులు, ఇతర ఖర్చులు", 'hi': "बिल और बाकी खर्च"},
   'wiBasis': {'en': "\"A month now\" is {m}, your last full month. Milk and water count 30 days.", 'te': "\"ఇప్పుడు నెలకు\" అంటే {m}, మీ చివరి పూర్తి నెల. పాలు, నీళ్లు 30 రోజులకు లెక్క.", 'hi': "\"अभी महीने में\" यानी {m}, आपका पिछला पूरा महीना। दूध और पानी 30 दिन के हिसाब से।"},
   'wiBasisEst': {'en': "\"A month now\" uses today's prices and usual amounts (no full month recorded yet).", 'te': "\"ఇప్పుడు నెలకు\" ఈరోజు ధరలు, మామూలు లెక్కలతో (ఇంకా పూర్తి నెల లెక్క లేదు).", 'hi': "\"अभी महीने में\" आज की कीमतों और रोज़ की मात्रा से (अभी कोई पूरा महीना दर्ज नहीं)।"},
   'wiEmpty': {'en': "Tap a change above to see what it does to your month.", 'te': "పైన ఒక మార్పు నొక్కండి, మీ నెల ఖర్చు ఎలా మారుతుందో చూపిస్తాం.", 'hi': "ऊपर कोई बदलाव दबाएँ, महीने का ख़र्च कैसे बदलेगा, दिखेगा।"},
@@ -1258,6 +1258,11 @@ const Map<String, Map<String, String>> _t = {
   'dueOnD': {'en': "Due {d}", 'te': "{d} కి కట్టాలి", 'hi': "{d} को भरना है"},
   'oneDayLate': {'en': "1 day late", 'te': "1 రోజు ఆలస్యం", 'hi': "1 दिन देर"},
   'recordShort': {'en': "Paid", 'te': "ఇచ్చాను", 'hi': "दिए"},
+  'cardsTileOne': {'en': "1 card · {x} to pay", 'te': "1 కార్డు · {x} కట్టాలి", 'hi': "1 कार्ड · {x} भरना है"},
+  'beforeStart': {'en': "You started using Homeroll on {d}, so nothing before that.", 'te': "మీరు {d} నుంచి Homeroll వాడుతున్నారు, అంతకు ముందు ఏమీ లేదు.", 'hi': "आपने {d} से Homeroll शुरू किया, उससे पहले कुछ नहीं।"},
+  'paidOutMonth': {'en': "Money paid out this month", 'te': "ఈ నెల ఇచ్చిన డబ్బు", 'hi': "इस महीने दिए पैसे"},
+  'notInTotalYet': {'en': "Bills and card dues still open ({x}) count once you pay them.", 'te': "ఇంకా కట్టని బిల్లులు, కార్డు ({x}) కట్టాక లెక్కలోకి వస్తాయి.", 'hi': "बाकी बिल और कार्ड ({x}) भरने के बाद गिने जाएँगे।"},
+  'applyRateReal': {'en': "Make this the real salary from a date…", 'te': "ఒక తేదీ నుంచి ఇదే అసలు జీతం చేయండి…", 'hi': "किसी तारीख़ से यही असली वेतन करें…"},
 };
 
 const weekdayNames = {

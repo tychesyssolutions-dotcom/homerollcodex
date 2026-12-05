@@ -14,7 +14,9 @@ import 'today_screen.dart' show BudgetBar;
 import 'widgets.dart';
 
 /// Every kind a budget can be set for: helpers, groceries, expense kinds.
-List<String> budgetKeys() => ['helpers', 'groceries', for (final c in expenseCats) c.key];
+List<String> budgetKeys() =>
+    // The 'groceries' purchase kind shares the Groceries budget.
+    ['helpers', 'groceries', for (final c in expenseCats) if (c.key != 'groceries') c.key];
 
 Color budgetColor(double used) => used >= 1
     ? AppColors.warn
@@ -70,17 +72,30 @@ class BudgetsScreen extends StatelessWidget {
                         letterSpacing: 1.2,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text(monthly > 0 ? '${rupees(total)}  /  ${rupees(monthly)}' : rupees(total),
+                Text(
+                    monthly > 0
+                        ? '${rupees(total.roundToDouble())}  /  ${rupees(monthly)}'
+                        : rupees(total.roundToDouble()),
                     style: const TextStyle(
                         fontFamily: amountFont,
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
                         color: Colors.white)),
-                OutlinedButton(onPressed: () async {
-                  final r = await askNumber(context, lang: s.lang, title: l('budget'),
-                      label: '₹', initial: monthly > 0 ? monthly : null);
-                  if (r != null) await s.setMonthlyBudget(r.value);
-                }, child: Text(l('budget'), style: const TextStyle(color: Colors.white))),
+                const SizedBox(height: 8),
+                // Readable on the dark card: outlined in white, white text.
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.transparent,
+                      side: const BorderSide(color: Colors.white70, width: 1.5)),
+                  onPressed: () async {
+                    final r = await askNumber(context, lang: s.lang, title: l('wholeMonthBudget'),
+                        label: '₹', initial: monthly > 0 ? monthly : null);
+                    if (r != null) await s.setMonthlyBudget(r.value);
+                  },
+                  icon: Icon(monthly > 0 ? Icons.edit_outlined : Icons.add, size: 18),
+                  label: Text(l(monthly > 0 ? 'changeMonthBudget' : 'setMonthBudget')),
+                ),
                 const BudgetBar(),
               ],
             ),
@@ -94,12 +109,6 @@ class BudgetsScreen extends StatelessWidget {
                   Text('🎯\n\n${l('budgetsEmpty')}',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 15, color: AppColors.muted)),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: () => editBudget(context, null),
-                    icon: const Icon(Icons.add),
-                    label: Text(l('add')),
-                  ),
                 ],
               ),
             )
@@ -126,7 +135,7 @@ class BudgetsScreen extends StatelessWidget {
                                     child: Text(s.budgetName(e.key),
                                         style: const TextStyle(
                                             fontSize: 15.5, fontWeight: FontWeight.w700))),
-                                Text('${rupees(spent)} / ${rupees(e.value)}',
+                                Text('${rupees(spent.roundToDouble())} / ${rupees(e.value)}',
                                     style: TextStyle(
                                         fontFamily: amountFont,
                                         fontWeight: FontWeight.w700,

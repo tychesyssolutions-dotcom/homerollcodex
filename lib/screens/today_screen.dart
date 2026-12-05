@@ -6,6 +6,7 @@ import 'calendar_screen.dart';
 import 'grocery_screen.dart';
 import 'bills_screen.dart' show BillsScreen;
 import 'cards_screen.dart' show CardsScreen;
+import 'money_screen.dart' show dueWords;
 import 'checkin_screen.dart' show CheckInButton;
 import 'attention_cards.dart' show NeedsAttentionCard, UpcomingCard;
 import 'expenses_screen.dart' show ExpenseActionsRow;
@@ -205,11 +206,12 @@ Future<void> showDues(BuildContext context, AppState s) async {
             trailing: Text(rupees(g.amount)), onTap: () => Navigator.pop(ctx, GroceryListScreen(list: g))),
       for (final b in s.unpaidHouseholdBills)
         ListTile(leading: const Text('🧾'), title: Text(b.fullTitle(s.lang)),
-            subtitle: Text(shortDate(s.lang, b.nextDue(s.now()))),
+            subtitle: Text(dueWords(s, b.nextDue(s.now()))),
             trailing: Text(rupees(b.partTotal > 0 ? s.billLeft(b) : b.amount)),
             onTap: () => Navigator.pop(ctx, const BillsScreen())),
       for (final c in s.unpaidCards)
         ListTile(leading: const Text('💳'), title: Text(c.cardTitle),
+            subtitle: Text(dueWords(s, s.cardNow(c).due, payBy: true)),
             trailing: Text(rupees(s.cardNow(c).left)),
             onTap: () => Navigator.pop(ctx, const CardsScreen())),
       if (s.allDueNow() <= 0)

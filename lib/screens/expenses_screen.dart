@@ -323,7 +323,14 @@ class _PayBillSheetState extends State<_PayBillSheet> {
                   const SizedBox(height: 16),
                   Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  PayMethodChips(lang: s.lang, value: _method, onChanged: (m) => setState(() => _method = m)),
+                  PayMethodChips(
+                      lang: s.lang,
+                      value: _method,
+                      onChanged: (m) {
+                        // Done typing: drop the number pad so Save shows.
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        setState(() => _method = m);
+                      }),
                   const SizedBox(height: 6),
                   PayDateTile(
                       lang: s.lang,

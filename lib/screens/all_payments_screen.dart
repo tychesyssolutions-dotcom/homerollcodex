@@ -64,7 +64,12 @@ class _AllPaymentsScreenState extends State<AllPaymentsScreen> {
               e.date,
               [expenseCat(e.category == cardRepay ? 'card' : e.category).name(s.lang), if (e.note.isNotEmpty) e.note]
                   .join(' · '),
-              payMethodLabel(s.lang, e.method, emoji: false),
+              [
+                payMethodLabel(s.lang, e.method, emoji: false),
+                // Part of a bigger bill: say so, with the bill's total.
+                if (e.billId != null && e.billTotal > e.amount + 0.5)
+                  tr(s.lang, 'partOfX').replaceAll('{x}', rupees(e.billTotal)),
+              ].join(' · '),
               e.amount,
               expense: e),
     ]..sort((a, b) => b.date.compareTo(a.date));

@@ -185,7 +185,7 @@ void main() {
     await tap(t, saveAction());
     expect(s.expenses.single.amount, 500);
     await tap(t, find.text('Money'));
-    await tap(t, find.text('Household bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Petrol'));
     await t.enterText(find.byType(TextFormField).first, '600');
     await tap(t, saveAction());
@@ -278,7 +278,7 @@ void main() {
   testWidgets('a monthly bill from Payments: add it, Paid there → it moves to next month', (t) async {
     final s = await start(t, (_) async {});
     await tap(t, find.text('Money'));
-    await tap(t, find.text('Household bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('🏢 Society maintenance'));
     await t.enterText(find.byType(TextField).at(2), '3500');
@@ -314,7 +314,7 @@ void main() {
   testWidgets('rent that writes itself: no Paid to tap, written once on the 1st', (t) async {
     final s = await start(t, (_) async {});
     await tap(t, find.text('Money'));
-    await tap(t, find.text('Household bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('🏠 Rent'));
     await t.enterText(find.byType(TextField).at(2), '15000');
@@ -365,7 +365,7 @@ void main() {
     final s = await start(t, (s) => s.saveBill(
         RecurringBill(category: 'electricity', amount: 1200, dueDay: 1, since: '2026-11-29')));
     await tap(t, find.text('Money'));
-    await tap(t, find.text('Household bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Add a bill'));
     await tap(t, find.text('⚡ Electricity'));
     expect(find.text('You already have Electricity. Which one is this?'), findsOneWidget);
@@ -405,7 +405,7 @@ void main() {
   testWidgets('credit card: add it, bill comes, note it, pay minimum then the rest', (t) async {
     final s = await start(t, (_) async {});
     await tap(t, find.text('Money'));
-    await tap(t, find.text('Household bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('Credit cards'));
     await tap(t, find.text('Add a credit card'));
     await tap(t, find.text('HDFC'));
@@ -457,7 +457,7 @@ void main() {
   testWidgets('a car loan on auto-debit: shows how many are paid, writes itself', (t) async {
     final s = await start(t, (_) async {});
     await tap(t, find.text('Money'));
-    await tap(t, find.text('Household bills'));
+    await tap(t, find.text('Bills and expenses'));
     await tap(t, find.text('EMIs and loans'));
     await tap(t, find.text('Add an EMI or loan'));
     await tap(t, find.text('🚗 Car loan'));

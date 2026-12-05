@@ -1055,6 +1055,31 @@ class AppState extends ChangeNotifier {
   /// The next [count] months, each with its usual cost and what is known
   /// about it: renewals, the festival bonus, a loan's last EMI, and last
   /// year's same month when it was high (school fees, insurance…).
+  /// What makes up a forecast month: each helper, bill, running EMI and
+  /// the usual other spending (for the tap-to-see breakdown).
+  List<(String, String, double)> forecastParts(DateTime m) {
+    final t = now();
+    final out = <(String, String, double)>[
+      for (final v in activeVendors)
+        if (usualMonthly(v, t) > 0) ('👥', v.fullName(lang), usualMonthly(v, t)),
+      for (final b in bills.where((b) => !b.isCard && !b.isCardEmi && !b.isLoan))
+        if (_billMonthly(b) > 0) (expenseCat(b.category).emoji, b.fullTitle(lang), _billMonthly(b)),
+    ];
+    for (final b in [...loans, ...cardEmis]) {
+      if (loanDone(b) || !b.isLoan) continue;
+      final end = loanEnds(b);
+      if (end != null && end.isBefore(m)) continue;
+      out.add(('🏦', b.fullTitle(lang), b.amount));
+    }
+    final past = [
+      for (var i = 1; i <= 3; i++) _otherSpend(DateTime(t.year, t.month - i)),
+    ].where((x) => x > 0).toList();
+    if (past.isNotEmpty) {
+      out.add(('🧾', tr(lang, 'fcOtherUsual'), past.reduce((a, b) => a + b) / past.length));
+    }
+    return out;
+  }
+
   List<FcMonth> forecast({int count = 12}) {
     final t = now();
     String l(String k) => tr(lang, k);
@@ -1628,7 +1653,10 @@ class AppState extends ChangeNotifier {
   /// What was spent on [key] in [month].
   double spentOn(String key, DateTime month) {
     final m = DateTime(month.year, month.month);
-    if (key == 'groceries') return grocerySpend(groceries, m);
+    // Grocery lists and purchases written as Groceries: one budget.
+    if (key == 'groceries') {
+      return roundRupees(grocerySpend(groceries, m) + (spendByCategory(expenses, m)['groceries'] ?? 0));
+    }
     if (key == 'helpers') {
       var x = 0.0;
       for (final v in vendors) {

@@ -220,7 +220,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.warnText)),
                       subtitle: Text(
                         billCount > 0
-                            ? l('yetToPaySub').replaceAll('{n}', '$billCount')
+                            ? l(billCount == 1 ? 'yetToPaySubOne' : 'yetToPaySub').replaceAll('{n}', '$billCount')
                             : l('yetToPayHelpersSub'),
                         style: TextStyle(fontSize: 12.5, color: AppColors.warnText),
                       ),

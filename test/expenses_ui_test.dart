@@ -83,7 +83,7 @@ void main() {
 
     await t.tap(find.text('Money'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Household bills'));
+    await t.tap(find.text('Bills and expenses'));
     await t.pumpAndSettle();
     expect(find.textContaining('₹1,740'), findsWidgets);
   });

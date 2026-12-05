@@ -6,6 +6,7 @@ import '../billing.dart' show roundRupees;
 import '../strings.dart';
 import '../theme.dart';
 import 'bill_screen.dart';
+import 'today_screen.dart' show vendorNeedsRate;
 
 class BillsScreen extends StatefulWidget {
   const BillsScreen({super.key, this.embedded = false});
@@ -75,7 +76,7 @@ class _BillsScreenState extends State<BillsScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(l('payable').toUpperCase(),
+                  child: Text(l('helpersStillToPay').toUpperCase(),
                       style: TextStyle(
                           color: AppColors.gold,
                           fontSize: 12,
@@ -112,15 +113,21 @@ class _BillsScreenState extends State<BillsScreen> {
                         '${previous > 0 ? ' · ${l('previousDue')} ${rupees(previous)}' : ''}'),
                     // Paid ahead shows as such, not as a bare ₹0.
                     trailing: Text(
-                      total < -0.5
-                          ? l('aheadX').replaceAll('{x}', rupees((-total).roundToDouble()))
-                          : paid
-                              ? l('settledTick')
-                              : rupees(total.roundToDouble()),
+                      vendorNeedsRate(v)
+                          ? l('noPriceYet')
+                          : total < -0.5
+                              ? l('aheadX').replaceAll('{x}', rupees((-total).roundToDouble()))
+                              : paid
+                                  ? l('settledTick')
+                                  : rupees(total.roundToDouble()),
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: paid ? AppColors.success : AppColors.ink),
+                          color: vendorNeedsRate(v)
+                              ? AppColors.muted
+                              : paid
+                                  ? AppColors.success
+                                  : AppColors.ink),
                     ),
                     onTap: () => Navigator.push(
                         context,

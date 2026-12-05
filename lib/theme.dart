@@ -229,9 +229,12 @@ class AppDecor {
 /// The saffron money card: gradient, warm shadow and a faint kolam ring in
 /// the corner.
 class HeroCard extends StatelessWidget {
-  const HeroCard({super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+  const HeroCard({super.key, required this.child, this.padding = const EdgeInsets.all(20), this.onTap});
   final Widget child;
   final EdgeInsets padding;
+
+  /// When set, the whole card is one button.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -246,7 +249,13 @@ class HeroCard extends StatelessWidget {
                 child: CustomPaint(size: Size(200, 200), painter: _KolamPainter()),
               ),
             ),
-            Padding(padding: padding, child: child),
+            if (onTap == null)
+              Padding(padding: padding, child: child)
+            else
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+              ),
           ],
         ),
       );

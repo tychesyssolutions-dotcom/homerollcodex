@@ -41,7 +41,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
         TextButton.icon(
             onPressed: () => showAddSheet(context, paymentsOnly: true),
             icon: const Icon(Icons.add),
-            label: Text(l('add'))),
+            label: Text(l('recordShort'))),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
         Wrap(spacing: 8, children: [
@@ -52,6 +52,8 @@ class _MoneyScreenState extends State<MoneyScreen> {
         const SizedBox(height: 12),
         if (_section == 0)
           HeroCard(
+            // "Tap to view or pay": the breakdown of everything due.
+            onTap: () => showDues(context, s),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -116,7 +118,11 @@ class _MoneyScreenState extends State<MoneyScreen> {
                 leading: const Text('👥', style: TextStyle(fontSize: 24)),
                 title: Text(l('helperGroceryDues')),
                 subtitle: Text(l('tapToViewOrPay')),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(rupees(s.totalDueNow()),
+                      style: const TextStyle(fontFamily: amountFont, fontWeight: FontWeight.w700)),
+                  const Icon(Icons.chevron_right),
+                ]),
                 onTap: () => showDues(context, s),
               ),
             ),
@@ -132,9 +138,13 @@ class _MoneyScreenState extends State<MoneyScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             ListTile(
-                                leading: Text(expenseCat(b.category).emoji),
+                                leading: Text(expenseCat(b.category).emoji,
+                                    style: const TextStyle(fontSize: 24)),
                                 title: Text(b.fullTitle(s.lang)),
-                                subtitle: Text(shortDate(s.lang, b.nextDue(month))),
+                                subtitle: Text(dueWords(s, b.nextDue(month)),
+                                    style: TextStyle(
+                                        color: dueSoon(s, b.nextDue(month)) ? AppColors.warnText : null,
+                                        fontWeight: dueSoon(s, b.nextDue(month)) ? FontWeight.w700 : null)),
                                 trailing: Text(
                                     rupees(b.partTotal > 0 ? s.billLeft(b) : b.amount),
                                     style: const TextStyle(
@@ -159,7 +169,10 @@ class _MoneyScreenState extends State<MoneyScreen> {
                                 contentPadding: EdgeInsets.zero,
                                 leading: const Text('💳', style: TextStyle(fontSize: 24)),
                                 title: Text(c.cardTitle),
-                                subtitle: Text(shortDate(s.lang, s.cardNow(c).due)),
+                                subtitle: Text(dueWords(s, s.cardNow(c).due, payBy: true),
+                                    style: TextStyle(
+                                        color: dueSoon(s, s.cardNow(c).due) ? AppColors.warnText : null,
+                                        fontWeight: dueSoon(s, s.cardNow(c).due) ? FontWeight.w700 : null)),
                                 trailing: Text(rupees(s.cardNow(c).left),
                                     style: const TextStyle(
                                         fontFamily: amountFont,
@@ -169,6 +182,28 @@ class _MoneyScreenState extends State<MoneyScreen> {
                                 child: Text(l('recordPayment'))),
                           ]))),
             ),
+        // Plan ahead: the one number that matters first, next month's likely cost.
+        if (_section == 2)
+          Builder(builder: (context) {
+            final f = s.forecast();
+            if (f.isEmpty) return const SizedBox.shrink();
+            final next = f.first;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: HeroCard(
+                onTap: () => open(const YearAheadScreen()),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l('nextMonthLikely').replaceAll('{m}', monthNames[s.lang]![next.month.month - 1]).toUpperCase(),
+                      style: TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+                  const SizedBox(height: 4),
+                  Text(rupees(next.total.roundToDouble()),
+                      style: const TextStyle(
+                          color: Colors.white, fontFamily: amountFont, fontSize: 36, fontWeight: FontWeight.w800)),
+                  Text(l('nextMonthSub'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                ]),
+              ),
+            );
+          }),
         const SizedBox(height: 2),
         LayoutBuilder(builder: (context, box) {
           final columns = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 260 ? 1 : 2;
@@ -195,8 +230,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
         }),
         for (final item in <(String, String, Widget)>[
           if (_section == 0) ...[
-            ('🧾', 'householdBills', const PaymentsScreen(initialPart: 1)),
-            ('👥', 'helperBills', const PaymentsScreen()),
+            ('🧾', 'allBillsExpenses', const PaymentsScreen(initialPart: 1)),
             ('📜', 'allPaymentsTitle', const AllPaymentsScreen()),
           ],
           if (_section == 1) ...[
@@ -220,4 +254,22 @@ class _MoneyScreenState extends State<MoneyScreen> {
       ]),
     );
   }
+}
+
+/// "Due today", "Due tomorrow", "3 days late", "Due 21 Dec" (or "Pay by").
+String dueWords(AppState s, DateTime due, {bool payBy = false}) {
+  final t = s.now();
+  final days = DateTime(due.year, due.month, due.day).difference(DateTime(t.year, t.month, t.day)).inDays;
+  String l(String k) => tr(s.lang, k);
+  if (days == -1) return l('oneDayLate');
+  if (days < 0) return l('daysLate').replaceAll('{n}', '${-days}');
+  if (days == 0) return l('dueTodayWord');
+  if (days == 1) return l('dueTomorrowWord');
+  return l(payBy ? 'payByD' : 'dueOnD').replaceAll('{d}', shortDate(s.lang, due));
+}
+
+/// Late, today or within 3 days: shown in the warning colour.
+bool dueSoon(AppState s, DateTime due) {
+  final t = s.now();
+  return DateTime(due.year, due.month, due.day).difference(DateTime(t.year, t.month, t.day)).inDays <= 3;
 }

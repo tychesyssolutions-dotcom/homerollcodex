@@ -222,7 +222,10 @@ class _PayScreenState extends State<PayScreen> {
             const SizedBox(height: 16),
             Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            PayMethodChips(lang: s.lang, value: _method, onChanged: (m) => setState(() => _method = m)),
+            PayMethodChips(lang: s.lang, value: _method, onChanged: (m) {
+              FocusManager.instance.primaryFocus?.unfocus();
+              setState(() => _method = m);
+            }),
             const SizedBox(height: 4),
             PayDateTile(
                 lang: s.lang,
@@ -674,7 +677,10 @@ class _PayAllScreenState extends State<PayAllScreen> {
             const SizedBox(height: 14),
             Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            PayMethodChips(lang: s.lang, value: _method, onChanged: (m) => setState(() => _method = m)),
+            PayMethodChips(lang: s.lang, value: _method, onChanged: (m) {
+              FocusManager.instance.primaryFocus?.unfocus();
+              setState(() => _method = m);
+            }),
             PayDateTile(
                 lang: s.lang,
                 date: _date ?? s.now(),

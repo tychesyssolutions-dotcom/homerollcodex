@@ -627,7 +627,10 @@ class _YearAheadState extends State<YearAheadScreen> {
             decoration: AppDecor.card(radius: 18),
             child: Column(children: [
               for (final m in f)
-                Padding(
+                InkWell(
+                  // Tap a month: what it is made of.
+                  onTap: () => _monthParts(context, s, m),
+                  child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(children: [
                     SizedBox(
@@ -649,7 +652,7 @@ class _YearAheadState extends State<YearAheadScreen> {
                               ? AppColors.warn
                               : m.items.isNotEmpty
                                   ? AppColors.gold
-                                  : AppColors.line,
+                                  : AppColors.primary,
                           backgroundColor: AppColors.primarySoft,
                         ),
                       ),
@@ -660,7 +663,9 @@ class _YearAheadState extends State<YearAheadScreen> {
                           textAlign: TextAlign.end,
                           style: const TextStyle(fontFamily: amountFont, fontSize: 13.5, fontWeight: FontWeight.w700)),
                     ),
+                    Icon(Icons.chevron_right, size: 16, color: AppColors.muted),
                   ]),
+                ),
                 ),
               const SizedBox(height: 4),
               Text(_f(l('wiUsualMonth'), {'x': rupees(usual.roundToDouble())}),
@@ -827,4 +832,40 @@ class _GoalScreenState extends State<GoalScreen> {
       ),
     );
   }
+}
+
+/// One forecast month, line by line.
+Future<void> _monthParts(BuildContext context, AppState s, FcMonth m) {
+  String l(String k) => tr(s.lang, k);
+  final parts = s.forecastParts(m.month);
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => SafeArea(
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+        Text('${monthNames[s.lang]![m.month.month - 1]} ${m.month.year} · ${rupees(m.total.roundToDouble())}',
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        for (final (e, name, x) in parts)
+          ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Text(e, style: const TextStyle(fontSize: 20)),
+              title: Text(name, style: const TextStyle(fontSize: 15)),
+              trailing: Text(rupees(x.roundToDouble()),
+                  style: const TextStyle(fontFamily: amountFont, fontWeight: FontWeight.w700))),
+        for (final x in m.items)
+          ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Text(x.emoji, style: const TextStyle(fontSize: 20)),
+              title: Text(x.unpriced ? '${x.text} · ${l('unknownCost')}' : x.text,
+                  style: const TextStyle(fontSize: 15)),
+              trailing: x.amount > 0
+                  ? Text(rupees(x.amount), style: const TextStyle(fontFamily: amountFont, fontWeight: FontWeight.w700))
+                  : null),
+      ]),
+    ),
+  );
 }

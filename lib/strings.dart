@@ -1273,6 +1273,9 @@ const Map<String, Map<String, String>> _t = {
   'docsLockShortOn': {'en': "Locked", 'te': "లాక్ ఉంది", 'hi': "लॉक है"},
   'docsLockShortOff': {'en': "Lock off", 'te': "లాక్ లేదు", 'hi': "लॉक बंद"},
   'grItemsOne': {'en': "1 item", 'te': "1 సరుకు", 'hi': "1 सामान"},
+  'binKind_payment': {'en': "Payment to a helper", 'te': "పనివాళ్ళకు చెల్లింపు", 'hi': "कामवाले को भुगतान"},
+  'pickKind': {'en': "Pick what it is", 'te': "ఏది అని ఎంచుకోండి", 'hi': "क्या है, चुनें"},
+  'contactsHelperHint': {'en': "Your helpers show here once you add their phone number on their page in Helpers.", 'te': "పనివాళ్ళ పేజీలో ఫోన్ నంబర్ వేస్తే వాళ్ళు ఇక్కడ కనిపిస్తారు.", 'hi': "कामवालों के पेज पर फ़ोन नंबर डालें, तो वे यहाँ दिखेंगे।"},
 };
 
 const weekdayNames = {

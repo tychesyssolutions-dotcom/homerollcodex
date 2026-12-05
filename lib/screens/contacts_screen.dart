@@ -203,6 +203,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 ],
               ),
             ),
+          if ((_group == 'all' || _group == 'other') &&
+              s.activeVendors.any((v) => dialable(v.phone) == null))
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Text(l('contactsHelperHint'),
+                  style: TextStyle(fontSize: 13.5, color: AppColors.muted)),
+            ),
         ],
       ),
     );
@@ -247,7 +254,10 @@ class _ContactSheetState extends State<_ContactSheet> {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     final c = widget.contact;
-    return Padding(
+    // Eases up with the keyboard instead of jumping.
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         child: ListenableBuilder(

@@ -236,7 +236,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
   Future<void> _undo(AppState s) async {
     final i = _intent!;
     if (i.action == VoiceAction.paid) {
-      if (_payment != null) await s.deletePayment(_payment!);
+      if (_payment != null) await s.deletePayment(_payment!, toBin: false);
     } else {
       final v = i.vendor!;
       final day = _day(s);

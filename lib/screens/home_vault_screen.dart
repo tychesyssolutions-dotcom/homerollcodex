@@ -738,6 +738,8 @@ class ApplianceForm extends StatefulWidget {
 class _ApplianceFormState extends State<ApplianceForm> {
   late final Appliance _a;
   late final TextEditingController _name, _brand, _price, _shop;
+  /// A new appliance starts with nothing chosen (it is saved as Other if left).
+  late bool _kindPicked = widget.edit != null;
 
   @override
   void initState() {
@@ -846,9 +848,10 @@ class _ApplianceFormState extends State<ApplianceForm> {
               for (final e in applianceKinds.entries)
                 ChoiceChip(
                   label: Text('${e.value} ${l('ak_${e.key}')}'),
-                  selected: _a.kind == e.key,
+                  selected: _kindPicked && _a.kind == e.key,
                   showCheckmark: false,
                   onSelected: (_) => setState(() {
+                    _kindPicked = true;
                     _a.kind = e.key;
                     if (_name.text.trim().isEmpty) _name.text = l('ak_${e.key}');
                     // The usual service for the kind, when not set yet.

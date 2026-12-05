@@ -2576,13 +2576,27 @@ class AppState extends ChangeNotifier {
 
   /// Puts back a payment removed by mistake (Undo).
   Future<void> restorePayment(Payment p) async {
+    final binId = _paymentBin.remove(p.id);
+    if (binId != null) return restoreFromBin(binId);
     await _db.addPayment(p);
     await _refreshMonth(p.month);
     notifyListeners();
   }
 
-  Future<void> deletePayment(Payment p) async {
-    await _db.deletePayment(p.id!);
+  /// Payment id → its Deleted items entry, so Undo puts back the same row.
+  final Map<int?, int> _paymentBin = {};
+
+  /// Removed payments go to Deleted items; [toBin] false is for Undo of a
+  /// payment just recorded, which should simply vanish.
+  Future<void> deletePayment(Payment p, {bool toBin = true}) async {
+    if (toBin) {
+      final v = vendors.where((x) => x.id == p.vendorId).firstOrNull;
+      _paymentBin[p.id] = await _db.trashRows(
+          'payment', '💸 ${rupees(p.amount)} → ${v?.name ?? ''}', [('payments', 'id = ?', [p.id])],
+          at: now());
+    } else {
+      await _db.deletePayment(p.id!);
+    }
     await _refreshMonth(p.month);
     notifyListeners();
   }

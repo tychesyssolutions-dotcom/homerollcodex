@@ -716,7 +716,7 @@ class _PayAllScreenState extends State<PayAllScreen> {
           label: tr(s.lang, 'undo'),
           onPressed: () async {
             for (final p in done) {
-              await s.deletePayment(p);
+              await s.deletePayment(p, toBin: false);
             }
           }),
     ));

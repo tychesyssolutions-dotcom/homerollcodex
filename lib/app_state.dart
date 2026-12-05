@@ -1495,7 +1495,7 @@ class AppState extends ChangeNotifier {
     t.id = await _db.saveTodo(t);
     todos = await _db.todos();
     notifyListeners();
-    unawaited(syncAlerts(ask: t.minutes >= 0));
+    unawaited(syncAlerts()); // explainer first, never a bare system prompt
   }
 
   /// Done: a repeating to-do moves to its next date; others are ticked.

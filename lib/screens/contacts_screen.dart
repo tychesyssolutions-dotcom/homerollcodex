@@ -187,13 +187,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   Text(l('contactsEmpty'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 15, color: AppColors.muted)),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: () =>
-                        editContact(context, null, group: _group == 'all' ? 'repairs' : _group),
-                    icon: const Icon(Icons.add),
-                    label: Text(l('contactAdd')),
-                  ),
                 ],
               ),
             )

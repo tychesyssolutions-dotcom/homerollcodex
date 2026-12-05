@@ -165,12 +165,6 @@ class TodosScreen extends StatelessWidget {
                   Text('✓\n\n${l('todosEmpty')}',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 15, color: AppColors.muted)),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: () => editTodo(context, null),
-                    icon: const Icon(Icons.add),
-                    label: Text(l('add')),
-                  ),
                 ],
               ),
             ),
@@ -229,8 +223,25 @@ class _TodoSheetState extends State<_TodoSheet> {
     final src = widget.todo ?? widget.draft;
     _t = src != null
         ? Todo.fromMap(src.toMap())
-        : Todo(title: '', date: ymd(widget.date ?? s.now()), minutes: 9 * 60);
+        : _fresh(s);
     _title = TextEditingController(text: _t.title);
+  }
+
+  /// A new to-do never starts with a time that has already gone by today:
+  /// next full hour, or tomorrow 9 AM late in the evening.
+  Todo _fresh(AppState s) {
+    final now = s.now();
+    var day = widget.date ?? now;
+    var minutes = 9 * 60;
+    final isToday = day.year == now.year && day.month == now.month && day.day == now.day;
+    if (isToday && now.hour * 60 + now.minute >= minutes) {
+      if (now.hour >= 21) {
+        day = DateTime(now.year, now.month, now.day + 1);
+      } else {
+        minutes = (now.hour + 1) * 60;
+      }
+    }
+    return Todo(title: '', date: ymd(day), minutes: minutes);
   }
 
   @override

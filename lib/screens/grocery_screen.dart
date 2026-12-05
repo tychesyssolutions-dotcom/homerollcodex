@@ -116,7 +116,7 @@ class GroceryHomeScreen extends StatelessWidget {
                   title: Text(shortDate(s.lang, DateTime.parse(g.date)),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   subtitle: Text('${listTitle(s.lang, g)} · '
-                      '${l('grItems').replaceAll('{n}', '${g.lines.length}')}'),
+                      '${l(g.lines.length == 1 ? 'grItemsOne' : 'grItems').replaceAll('{n}', '${g.lines.length}')}'),
                   trailing: g.amount > 0
                       ? FittedBox(
                           fit: BoxFit.scaleDown,
@@ -1022,7 +1022,7 @@ class _ListCard extends StatelessWidget {
       emoji: list.isVeg ? '🥕' : '🛒',
       title: listTitle(lang, list),
       subtitle: '${shortDate(lang, DateTime.parse(list.date))} · '
-          '${tr(lang, 'grItems').replaceAll('{n}', '${list.lines.length}')}',
+          '${tr(lang, list.lines.length == 1 ? 'grItemsOne' : 'grItems').replaceAll('{n}', '${list.lines.length}')}',
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
         child: Column(

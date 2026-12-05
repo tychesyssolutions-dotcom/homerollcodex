@@ -4,7 +4,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -73,7 +72,7 @@ String _when(String lang, DateTime d, DateTime today) {
   if (n == 0) return tr(lang, 'expDueToday');
   if (n == 1) return tr(lang, 'expDueTomorrow');
   // Far off: just the date (calm), not "in 181 days".
-  if (n > 30) return shortDate(lang, d);
+  if (n > 30) return dateYear(lang, d, today);
   return '${tr(lang, 'expDueIn').replaceAll('{n}', '$n')} · ${shortDate(lang, d)}';
 }
 
@@ -108,7 +107,10 @@ class MyHomeScreen extends StatelessWidget {
                 children: [
                   Text(emoji, style: const TextStyle(fontSize: 30)),
                   const SizedBox(height: 6),
-                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                   Text(sub,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -157,22 +159,30 @@ class MyHomeScreen extends StatelessWidget {
         children: [
           Text(l('myHomeSub'), style: TextStyle(fontSize: 15, color: AppColors.muted)),
           const SizedBox(height: 14),
-          GridView.count(
-            crossAxisCount: 2,
+          // Fixed, compact height: all five fit on one screen.
+          GridView(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              mainAxisExtent: 146 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+            ),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 0.95 /
-                MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
             children: [
-              tile('🛒', l('groceries'), l('vegList'), () => go(const GroceryHomeScreen())),
+              tile('🛒', l('groceries'),
+                  s.groceries.isEmpty
+                      ? l('groceriesTileNone')
+                      : _f(l(s.groceries.length == 1 ? 'groceriesTileOne' : 'groceriesTileN'),
+                          {'n': '${s.groceries.length}'}),
+                  () => go(const GroceryHomeScreen())),
               tile(
                   '🧊',
                   l('appliances'),
                   next.isEmpty ? _f(l('appliancesSub'), {'n': '${s.appliances.length}', 'w': '$inWarranty'}) : '${next.first.$1.name} · ${_when(s.lang, next.first.$2, today)}',
                   () => go(const AppliancesScreen())),
-              tile('📄', l('documents'), '${s.documents.length} · ${l(s.lockEnabled ? 'docsLocked' : 'docsLockOff')}',
+              tile('📄', l('documents'),
+                  '${_f(l(s.documents.length == 1 ? 'docsCountOne' : 'docsCountN'), {'n': '${s.documents.length}'})} · ${l(s.lockEnabled ? 'docsLockShortOn' : 'docsLockShortOff')}',
                   () => go(const DocumentsScreen())),
               tile('📞', l('contactsTitle'), l('contactsTile'), () => go(const ContactsScreen())),
               tile(
@@ -182,8 +192,16 @@ class MyHomeScreen extends StatelessWidget {
                       ? _f(l('todosTile'), {'n': '${s.todos.where((x) => !x.done).length}'})
                       : _f(l('todosToday'), {'n': '${s.todosDue.length}'}),
                   () => go(const TodosScreen())),
-              tile('🗑️', l('binTitle'), '', () => go(const BinScreen())),
             ],
+          ),
+          // Deleted items: needed rarely, so a quiet link, not a big tile.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => go(const BinScreen()),
+              icon: const Text('🗑️', style: TextStyle(fontSize: 18)),
+              label: Text(l('binTitle')),
+            ),
           ),
           if (soon.isNotEmpty) ...[
             const SizedBox(height: 18),
@@ -316,11 +334,14 @@ class AppliancesScreen extends StatelessWidget {
 String _applianceLine(String lang, Appliance a, DateTime today) {
   final parts = <String>[];
   final next = a.nextService();
-  if (next != null) parts.add('${tr(lang, 'serviceWord')}: ${_when(lang, next, today)}');
+  if (next != null) {
+    final w = tr(lang, 'serviceWord');
+    parts.add('${w[0].toUpperCase()}${w.substring(1)}: ${_when(lang, next, today)}');
+  }
   final w = a.warrantyDaysLeft(today);
   if (w != null) {
     parts.add(w >= 0
-        ? _f(tr(lang, 'warrantyTill'), {'d': shortDate(lang, DateTime.parse(a.warrantyUntil))})
+        ? _f(tr(lang, 'warrantyTill'), {'d': dateYear(lang, DateTime.parse(a.warrantyUntil), today)})
         : tr(lang, 'warrantyOver'));
   }
   if (parts.isEmpty && a.brand.isNotEmpty) parts.add(a.brand);
@@ -406,7 +427,7 @@ class ApplianceScreen extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                             _f(l('warrantyTill'),
-                                {'d': shortDate(s.lang, DateTime.parse(a.warrantyUntil))}),
+                                {'d': dateYear(s.lang, DateTime.parse(a.warrantyUntil), s.now())}),
                             style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 4),
                         ClipRRect(
@@ -760,7 +781,7 @@ class _ApplianceFormState extends State<ApplianceForm> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
-    String dateText(String d) => d.isEmpty ? l('notSet') : shortDate(s.lang, DateTime.parse(d));
+    String dateText(String d) => d.isEmpty ? l('notSet') : dateYear(s.lang, DateTime.parse(d), s.now());
     final boughtOrToday = DateTime.tryParse(_a.bought) ?? s.now();
 
     Widget dateRow(String label, String value, Future<void> Function() pick,
@@ -871,19 +892,24 @@ class _ApplianceFormState extends State<ApplianceForm> {
           const SizedBox(height: 4),
           SectionLabel(l('warrantySec')),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            ActionChip(
-              label: Text(l('months6')),
-              onPressed: () => setState(() {
-                final b = boughtOrToday;
-                _a.warrantyUntil = ymd(DateTime(b.year, b.month + 6, b.day - 1));
-              }),
-            ),
-            for (final y in [1, 2, 3, 5, 10])
-              ActionChip(
-                label: Text(_f(l('yearsN'), {'n': '$y'})),
-                onPressed: () => setState(() {
+            // Picked one stays marked; no purchase date means bought today
+            // (shown above, so the end date is never a guess).
+            for (final mo in [6, 12, 24, 36, 60, 120])
+              ChoiceChip(
+                label: Text(mo == 6
+                    ? l('months6')
+                    : mo == 12
+                        ? l('yearsOne')
+                        : _f(l('yearsN'), {'n': '${mo ~/ 12}'})),
+                showCheckmark: false,
+                selectedColor: AppColors.primarySoft,
+                selected: _a.warrantyUntil.isNotEmpty &&
+                    _a.warrantyUntil ==
+                        ymd(DateTime(boughtOrToday.year, boughtOrToday.month + mo, boughtOrToday.day - 1)),
+                onSelected: (_) => setState(() {
+                  if (_a.bought.isEmpty) _a.bought = ymd(s.now());
                   final b = boughtOrToday;
-                  _a.warrantyUntil = ymd(DateTime(b.year + y, b.month, b.day - 1));
+                  _a.warrantyUntil = ymd(DateTime(b.year, b.month + mo, b.day - 1));
                 }),
               ),
           ]),
@@ -1022,8 +1048,13 @@ class DocumentsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
                 color: AppColors.successSoft, borderRadius: BorderRadius.circular(14)),
-            child: Text('🔒 ${l(s.lockEnabled ? 'docsLocked' : 'docsLockOff')}',
-                style: TextStyle(fontSize: 13.5, color: AppColors.success)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('🔒 ${l(s.lockEnabled ? 'docsLocked' : 'docsLockOff')}',
+                  style: TextStyle(fontSize: 13.5, color: AppColors.success)),
+              if (!s.lockEnabled)
+                TextButton(
+                    onPressed: () => s.setLockEnabled(true), child: Text(l('docsTurnOnLock'))),
+            ]),
           ),
           const SizedBox(height: 12),
           if (s.documents.isEmpty)
@@ -1079,7 +1110,7 @@ class DocumentsScreen extends StatelessWidget {
                                 if (d.renewDate.isNotEmpty)
                                   Text(
                                       _f(l('renewsOn'),
-                                          {'d': shortDate(s.lang, DateTime.parse(d.renewDate))}),
+                                          {'d': _when(s.lang, DateTime.parse(d.renewDate), today)}),
                                       style: TextStyle(
                                           fontSize: 12,
                                           color: (d.renewDaysLeft(today) ?? 99) <= 14
@@ -1326,7 +1357,7 @@ class _PartWarrantyDialogState extends State<_PartWarrantyDialog> {
               children: [
                 for (final (m, lbl) in [
                   (6, l('months6')),
-                  (12, l('yearsN').replaceAll('{n}', '1')),
+                  (12, l('yearsOne')),
                   (24, l('yearsN').replaceAll('{n}', '2')),
                   (36, l('yearsN').replaceAll('{n}', '3')),
                   (48, l('yearsN').replaceAll('{n}', '4')),
@@ -1362,3 +1393,7 @@ class _PartWarrantyDialogState extends State<_PartWarrantyDialog> {
     );
   }
 }
+
+/// "4 Dec" this year, "4 Dec 2028" any other year.
+String dateYear(String lang, DateTime d, DateTime today) =>
+    d.year == today.year ? shortDate(lang, d) : '${shortDate(lang, d)} ${d.year}';

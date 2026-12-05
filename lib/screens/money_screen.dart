@@ -6,6 +6,7 @@ import '../expenses.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'add_sheet.dart';
+import 'all_payments_screen.dart';
 import 'settings_screen.dart' show SettingsScreen;
 import 'budgets_screen.dart';
 import 'cards_screen.dart';
@@ -55,7 +56,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l('unpaidBillsHelpersDue'),
+                  l('allDueTitle').toUpperCase(),
                   style: TextStyle(
                       color: AppColors.gold,
                       fontSize: 12,
@@ -64,7 +65,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  rupees(s.totalDueNow()),
+                  rupees(s.allDueNow()),
                   style: const TextStyle(
                       color: Colors.white,
                       fontFamily: amountFont,
@@ -72,7 +73,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
                       fontWeight: FontWeight.w800),
                 ),
                 Text(
-                  s.totalDueNow() == 0 ? l('allCaughtUp') : l('tapToViewOrPay'),
+                  s.allDueNow() == 0 ? l('allCaughtUp') : l('tapToViewOrPay'),
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
@@ -83,7 +84,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${monthNames[s.lang]![month.month - 1]} · ${l('costsSoFar')}',
                 style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
-            Text(rupees(s.totalSpend(month)),
+            Text(rupees(s.totalSpend(month).roundToDouble()),
                 style: const TextStyle(
                     color: Colors.white,
                     fontFamily: amountFont,
@@ -101,7 +102,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(children: [
                       Expanded(child: Text(row.$1, style: const TextStyle(color: Colors.white))),
-                      Text(rupees(row.$2), style: const TextStyle(color: Colors.white)),
+                      Text(rupees(row.$2.roundToDouble()), style: const TextStyle(color: Colors.white)),
                       const Icon(Icons.chevron_right, size: 18, color: Colors.white),
                     ]),
                   )),
@@ -196,10 +197,12 @@ class _MoneyScreenState extends State<MoneyScreen> {
           if (_section == 0) ...[
             ('🧾', 'householdBills', const PaymentsScreen(initialPart: 1)),
             ('👥', 'helperBills', const PaymentsScreen()),
+            ('📜', 'allPaymentsTitle', const AllPaymentsScreen()),
           ],
           if (_section == 1) ...[
             ('🧾', 'expBillsAndExpenses', const PaymentsScreen(initialPart: 1)),
             ('📊', 'reports', const ReportsScreen()),
+            ('📜', 'allPaymentsTitle', const AllPaymentsScreen()),
           ],
           if (_section == 2) ('📈', 'wiYearTitle', const YearAheadScreen()),
         ])

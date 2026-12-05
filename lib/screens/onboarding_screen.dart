@@ -65,7 +65,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  final Set<String> _picked = {'milk', 'maid'};
+  // Nothing ticked: "tap all that apply" means tapping adds, never removes.
+  final Set<String> _picked = {};
   bool _saving = false;
 
   /// Count helpers from the 1st of this month (true) or from today (false).
@@ -189,12 +190,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Text(l('tapAll'), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 18),
         Expanded(
-          child: GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.4 /
-                MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
+          // Fixed height (not a ratio), so tiles stay finger-sized on tablets.
+          child: GridView(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              mainAxisExtent:
+                  80 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0), // taller with large text
+            ),
             children: [
               for (final p in _presets)
                 _PickTile(

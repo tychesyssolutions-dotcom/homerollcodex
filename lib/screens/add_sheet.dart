@@ -19,6 +19,7 @@ import 'pay_screen.dart';
 import 'vendor_form_screen.dart';
 import 'voice_screen.dart';
 import 'widgets.dart' show SectionLabel;
+import 'today_screen.dart' show vendorNeedsRate;
 import 'cards_screen.dart';
 import 'contacts_screen.dart';
 
@@ -34,9 +35,10 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
       go(const VendorFormScreen());
       return;
     }
+    final owedCount = helpers.where((h) => s.outstandingFor(h) > 0.5).length;
     final v = helpers.length == 1
         ? helpers.single
-        : await showModalBottomSheet<Vendor>(
+        : await showModalBottomSheet<Object>(
             context: context,
             showDragHandle: true,
             builder: (ctx) => SafeArea(
@@ -49,6 +51,21 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
                     child: Text(l('addWhoPaid'),
                         style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                   ),
+                  // Month end: everyone owed, one Save.
+                  if (owedCount >= 2)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            backgroundColor: AppColors.success,
+                            foregroundColor: Colors.white),
+                        onPressed: () => Navigator.pop(ctx, 'all'),
+                        icon: const Icon(Icons.done_all),
+                        label: Text(l('payAllDueN').replaceAll('{n}', '$owedCount'),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
                   for (final h in helpers)
                     ListTile(
                       leading: Text(workPicture(h.presetKey, h.kind),
@@ -58,12 +75,16 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
                       // What they are owed now, so the right person is easy to pick.
                       trailing: Builder(builder: (_) {
                         final due = s.outstandingFor(h);
+                        if (vendorNeedsRate(h)) {
+                          return Text(l('noPriceYet'),
+                              style: TextStyle(fontSize: 14, color: AppColors.muted));
+                        }
                         return Text(
                             due > 0.5
                                 ? rupees(due.roundToDouble())
                                 : due < -0.5
-                                    ? '+${rupees((-due).roundToDouble())}'
-                                    : '✓',
+                                    ? l('aheadX').replaceAll('{x}', rupees((-due).roundToDouble()))
+                                    : l('settledTick'),
                             style: TextStyle(
                                 fontFamily: amountFont,
                                 fontSize: 16,
@@ -76,7 +97,16 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
               ),
             ),
           );
-    if (v != null && context.mounted) go(PayScreen(vendorId: v.id!));
+    if (!context.mounted || v == null) return;
+    if (v == 'all') {
+      go(const PayAllScreen());
+      return;
+    }
+    if (v is! Vendor) return;
+    final r = await Navigator.push<Object>(
+        context, MaterialPageRoute(builder: (_) => PayScreen(vendorId: v.id!)));
+    // "Someone else": pick again.
+    if (r == 'someoneElse' && helpers.length > 1 && context.mounted) await paid();
   }
 
   if (paymentsOnly) {
@@ -135,9 +165,9 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
                 children: [
                   for (final (emoji, label, target) in <(String, String, Object)>[
                     ('👥', l('payHelperChoice'), 'helper'),
-                    ('⚡', l('householdBills'), const PaymentsScreen(initialPart: 1)),
+                    ('⚡', l('householdBills'), 'bills'),
                     ('🧾', l('purchaseChoice'), const AddExpenseScreen()),
-                    ('💳', l('cardLoanChoice'), const CardsScreen()),
+                    ('💳', l('cardLoanChoice'), 'cards'),
                   ])
                     Material(
                       color: AppColors.card,
@@ -196,6 +226,8 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
     if (!context.mounted || destination == null) return;
     if (destination == 'helper') {
       await paid();
+    } else if (destination == 'bills' || destination == 'cards') {
+      await _pickBillToPay(context, s, cards: destination == 'cards');
     } else if (destination is (String, RecurringBill)) {
       if (destination.$1 == 'bill') {
         await payBillFlow(context, destination.$2);
@@ -301,4 +333,77 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
       ),
     ),
   );
+}
+
+/// "Household bills" / "A credit card" in Record money paid: the bills
+/// themselves, one tap to pay, instead of the full Payments page.
+Future<void> _pickBillToPay(BuildContext context, AppState s, {required bool cards}) async {
+  String l(String k) => tr(s.lang, k);
+  final all = cards
+      ? s.cards.toList()
+      : s.bills.where((b) => !b.isCard && !b.isCardEmi && !s.loanDone(b)).toList();
+  if (all.isEmpty) {
+    await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => cards ? const AddCardScreen() : const AddBillScreen()));
+    return;
+  }
+  final due = cards ? s.unpaidCards : s.unpaidHouseholdBills;
+  // Only one card and its bill is out: straight to paying it.
+  if (cards && all.length == 1 && due.length == 1) {
+    await payCardFlow(context, due.single);
+    return;
+  }
+  double amountOf(RecurringBill b) => cards
+      ? s.cardNow(b).left
+      : (b.partTotal > 0 ? s.billLeft(b) : b.amount);
+  final rest = all.where((b) => !due.contains(b)).toList();
+  final picked = await showModalBottomSheet<Object>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(8, 0, 8, 16), children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Text(l(cards ? 'whichCardQ' : 'whichBillQ'),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        ),
+        for (final b in [...due, ...rest])
+          ListTile(
+            leading: Text(cards ? '💳' : expenseCat(b.category).emoji, style: const TextStyle(fontSize: 24)),
+            title: Text(cards ? b.cardTitle : b.fullTitle(s.lang),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            subtitle: Text(due.contains(b)
+                ? l('dueNowLabel')
+                : cards
+                    ? l('cardNotDueYet')
+                    : shortDate(s.lang, b.nextDue(s.now()))),
+            trailing: due.contains(b)
+                ? Text(rupees(amountOf(b)),
+                    style: TextStyle(
+                        fontFamily: amountFont, fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warnText))
+                : const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pop(ctx, b),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, 'list'),
+          child: Text(l(cards ? 'allCardsLink' : 'allBillsLink')),
+        ),
+      ]),
+    ),
+  );
+  if (!context.mounted || picked == null) return;
+  if (picked == 'list') {
+    await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => cards ? const CardsScreen() : const PaymentsScreen(initialPart: 1)));
+  } else if (picked is RecurringBill) {
+    if (!cards) {
+      await payBillFlow(context, picked);
+    } else if (due.contains(picked)) {
+      await payCardFlow(context, picked);
+    } else {
+      // Bill not out yet: the card's page asks for the amounts first.
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const CardsScreen()));
+    }
+  }
 }

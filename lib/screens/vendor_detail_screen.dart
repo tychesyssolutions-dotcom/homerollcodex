@@ -17,6 +17,7 @@ import 'pay_screen.dart';
 import 'rate_change_screen.dart';
 import 'vendor_form_screen.dart';
 import 'widgets.dart';
+import '../numbers.dart';
 
 class VendorDetailScreen extends StatefulWidget {
   const VendorDetailScreen({super.key, required this.vendorId});
@@ -561,14 +562,17 @@ class _Summary extends StatelessWidget {
             padding: const EdgeInsets.only(right: 16),
             child: const Icon(Icons.delete_outline)),
         onDismissed: (_) => s.deletePayment(p),
-        child: SummaryRow(
+        child: InkWell(
+          onTap: () => editPaymentSheet(context, s, p),
+          child: SummaryRow(
           '${l(switch (p.kind) {
             PaymentKind.advance => 'advancesLabel',
-            PaymentKind.settlement => 'paidLabel',
+            PaymentKind.settlement => 'paidOneLabel',
             PaymentKind.extra => 'extraLabel'
           })} · ${p.date.substring(8)}/${p.date.substring(5, 7)}${p.note.isEmpty ? '' : ' · ${p.note}'}',
           // Extras add to the bill; advances and payments take off.
-          '${p.kind == PaymentKind.extra ? '+' : '−'} ${rupees(p.amount)}',
+          '${p.kind == PaymentKind.extra ? '+' : '−'} ${rupees(p.amount)}  ✎',
+        ),
         ),
       ));
     }
@@ -622,9 +626,9 @@ class _HelperHeader extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(owed > 0 ? l('billLeft') : l('payAllDone'),
+              Text(owed > 0 ? l('billLeft') : owed < -0.5 ? l('paidAheadLabel') : l('payAllDone'),
                   style: TextStyle(fontSize: 13, color: AppColors.muted)),
-              Text(rupees(owed > 0 ? owed : 0),
+              Text(rupees((owed.abs() > 0.5 ? owed.abs() : 0).roundToDouble()),
                   style: TextStyle(
                       fontFamily: amountFont,
                       fontSize: 26,
@@ -636,4 +640,80 @@ class _HelperHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Tap a payment: change the amount, date or how it was paid, or remove it
+/// (with Undo). Works any day, not just on the receipt screen.
+Future<void> editPaymentSheet(BuildContext context, AppState s, Payment p) async {
+  String l(String k) => tr(s.lang, k);
+  final amount = TextEditingController(text: qtyText(p.amount));
+  var date = DateTime.parse(p.date);
+  var method = switch (p.note) {
+    'UPI' => 'upi',
+    _ when p.note == payMethodLabel(s.lang, 'card', emoji: false) => 'card',
+    _ when p.note == payMethodLabel(s.lang, 'bank', emoji: false) => 'bank',
+    _ => 'cash',
+  };
+  final known = p.note.isEmpty || const ['UPI'].contains(p.note) ||
+      p.note == payMethodLabel(s.lang, 'card', emoji: false) ||
+      p.note == payMethodLabel(s.lang, 'bank', emoji: false);
+  final r = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(l('editPaymentTitle'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            AmountBox(question: l('amountLabel'), controller: amount),
+            if (p.kind != PaymentKind.extra) ...[
+              const SizedBox(height: 12),
+              Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              PayMethodChips(lang: s.lang, value: method, onChanged: (m) => set(() => method = m)),
+            ],
+            PayDateTile(lang: s.lang, date: date, today: s.now(), onChanged: (d) => set(() => date = d)),
+            const SizedBox(height: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+              onPressed: () => Navigator.pop(ctx, 'save'),
+              child: Text(l('save'), style: const TextStyle(fontSize: 18)),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52), foregroundColor: AppColors.warn),
+              onPressed: () => Navigator.pop(ctx, 'delete'),
+              icon: const Icon(Icons.delete_outline),
+              label: Text(l('removePayment')),
+            ),
+          ]),
+        ),
+      ),
+    ),
+  );
+  final value = parseAmount(amount.text.trim());
+  amount.dispose();
+  if (!context.mounted || r == null) return;
+  if (r == 'delete') {
+    await s.deletePayment(p);
+    if (!context.mounted) return;
+    showSaved(context, s.lang,
+        text: l('paymentRemoved').replaceAll('{x}', rupees(p.amount)),
+        onUndo: () => s.restorePayment(p));
+    return;
+  }
+  if (value == null || value <= 0) return;
+  final note = p.kind == PaymentKind.extra || !known
+      ? p.note
+      : method == 'cash'
+          ? ''
+          : payMethodLabel(s.lang, method, emoji: false);
+  await s.updatePayment(Payment(
+      id: p.id, vendorId: p.vendorId, date: ymd(date), amount: value,
+      kind: p.kind, month: p.month, note: note));
+  if (context.mounted) showSaved(context, s.lang);
 }

@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'dhobi_photos.dart';
 import 'calendar_screen.dart';
 import 'grocery_screen.dart';
+import 'bills_screen.dart' show BillsScreen;
+import 'cards_screen.dart' show CardsScreen;
 import 'checkin_screen.dart' show CheckInButton;
 import 'attention_cards.dart' show NeedsAttentionCard, UpcomingCard;
 import 'expenses_screen.dart' show ExpenseActionsRow;
@@ -147,12 +149,12 @@ class _TodayScreenState extends State<TodayScreen> {
               const SizedBox(height: 8),
               // Helpers being tracked get full cards; ones still without a
               // rate shrink to one-line rows at the bottom.
-              for (final v in vendors.where((v) => !_vendorNeedsRate(v))) ...[
+              for (final v in vendors.where((v) => !vendorNeedsRate(v))) ...[
                 _VendorCard(vendor: v),
                 const SizedBox(height: 10),
               ],
-              if (vendors.any(_vendorNeedsRate)) ...[
-                _SetupGroup(vendors: vendors.where(_vendorNeedsRate).toList()),
+              if (vendors.any(vendorNeedsRate)) ...[
+                _SetupGroup(vendors: vendors.where(vendorNeedsRate).toList()),
                 const SizedBox(height: 10),
               ],
               if (pendingDhobi > 0)
@@ -188,7 +190,8 @@ class _TodayScreenState extends State<TodayScreen> {
 Future<void> showDues(BuildContext context, AppState s) async {
   final route = await showModalBottomSheet<Widget>(context: context, showDragHandle: true,
     builder: (ctx) => SafeArea(child: ListView(shrinkWrap: true, children: [
-      ListTile(title: Text(tr(s.lang, 'helperGroceryDues')), trailing: Text(rupees(s.totalDueNow()))),
+      ListTile(title: Text(tr(s.lang, 'allDueTitle'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          trailing: Text(rupees(s.allDueNow()), style: const TextStyle(fontWeight: FontWeight.w700))),
       for (final v in s.vendors)
         if (s.outstandingFor(v) > 0)
           ListTile(leading: Text(workPicture(v.presetKey, v.kind)), title: Text(v.fullName(s.lang)),
@@ -200,7 +203,16 @@ Future<void> showDues(BuildContext context, AppState s) async {
             title: Text(tr(s.lang, g.isVeg ? 'vegList' : 'groceries')),
             subtitle: Text(shortDate(s.lang, DateTime.parse(g.spendDate))),
             trailing: Text(rupees(g.amount)), onTap: () => Navigator.pop(ctx, GroceryListScreen(list: g))),
-      if (s.totalDueNow() <= 0)
+      for (final b in s.unpaidHouseholdBills)
+        ListTile(leading: const Text('🧾'), title: Text(b.fullTitle(s.lang)),
+            subtitle: Text(shortDate(s.lang, b.nextDue(s.now()))),
+            trailing: Text(rupees(b.partTotal > 0 ? s.billLeft(b) : b.amount)),
+            onTap: () => Navigator.pop(ctx, const BillsScreen())),
+      for (final c in s.unpaidCards)
+        ListTile(leading: const Text('💳'), title: Text(c.cardTitle),
+            trailing: Text(rupees(s.cardNow(c).left)),
+            onTap: () => Navigator.pop(ctx, const CardsScreen())),
+      if (s.allDueNow() <= 0)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
           child: Text(tr(s.lang, 'nothingDueNow'),
@@ -220,7 +232,7 @@ class _DueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
-    final due = s.totalDueNow();
+    final due = s.allDueNow();
 
     // Compare spend so far with last month up to the same day is noisy;
     // compare with last month's full spend only once it is loaded.
@@ -330,8 +342,8 @@ class _DueCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                            s.helperPaidIn(today) > 0
-                                ? '${l('paidOutShort').replaceAll('{x}', rupees(s.helperPaidIn(today).roundToDouble()))} · ${l('reportsLink')}'
+                            s.paidOutIn(today) > 0
+                                ? '${l('paidOutShort').replaceAll('{x}', rupees(s.paidOutIn(today).roundToDouble()))} · ${l('reportsLink')}'
                                 : l('reportsLink'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -494,7 +506,7 @@ class KindIcon extends StatelessWidget {
 }
 
 /// No salary or price yet: nothing can be counted for this helper.
-bool _vendorNeedsRate(Vendor v) => switch (v.kind) {
+bool vendorNeedsRate(Vendor v) => switch (v.kind) {
       VendorKind.staff => v.salary <= 0,
       _ => v.rate <= 0,
     };
@@ -573,7 +585,7 @@ class _VendorCard extends StatelessWidget {
   const _VendorCard({required this.vendor});
   final Vendor vendor;
 
-  bool get _needsRate => _vendorNeedsRate(vendor);
+  bool get _needsRate => vendorNeedsRate(vendor);
 
   @override
   Widget build(BuildContext context) {

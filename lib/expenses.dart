@@ -46,6 +46,10 @@ const expenseCats = [
       ['water bill', 'municipal', 'నీటి బిల్లు', 'నల్లా', 'पानी का बिल', 'नल']),
   ExpenseCat('card', '💳', {'en': 'Credit card bill', 'te': 'క్రెడిట్ కార్డు బిల్లు', 'hi': 'क्रेडिट कार्ड बिल'},
       ['credit card', 'card bill', 'క్రెడిట్ కార్డు', 'కార్డు బిల్లు', 'क्रेडिट कार्ड', 'कार्ड का बिल']),
+  ExpenseCat('groceries', '🛒', {'en': 'Groceries', 'te': 'సరుకులు', 'hi': 'किराना'},
+      ['grocery', 'groceries', 'kirana', 'dmart', 'సరుకులు', 'కిరాణా', 'किराना', 'राशन']),
+  ExpenseCat('vegetables', '🥕', {'en': 'Vegetables, fruits', 'te': 'కూరగాయలు, పండ్లు', 'hi': 'सब्ज़ी, फल'},
+      ['vegetables', 'veggies', 'fruits', 'కూరగాయలు', 'పండ్లు', 'सब्ज़ी', 'सब्जी', 'फल']),
   ExpenseCat('other', '🧾', {'en': 'Other', 'te': 'ఇతరాలు', 'hi': 'और'}, []),
 ];
 
@@ -280,7 +284,8 @@ class RecurringBill {
               : '${expenseCat(category).name(lang)} · $name';
 
   /// "••4821", or ''.
-  String get refText => ref.isEmpty ? '' : '••$ref';
+  String get refText =>
+      ref.isEmpty ? '' : '••${ref.length > 8 ? ref.substring(ref.length - 6) : ref}';
 
   Map<String, Object?> toMap() => {
         if (id != null) 'id': id,

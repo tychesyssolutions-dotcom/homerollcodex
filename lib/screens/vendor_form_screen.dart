@@ -32,6 +32,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
   final _form = GlobalKey<FormState>();
   late VendorKind _kind;
 
+  /// The "Next field" button never takes focus itself.
+  final _nextBtnFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
+
   /// Which weekdays they come (Mon = index 0). All true = every day.
   late List<bool> _days;
   late int _billStartDay;
@@ -123,6 +126,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
 
   @override
   void dispose() {
+    _nextBtnFocus.dispose();
     for (final c in [..._alt.values, ..._itemRate.values]) {
       c.dispose();
     }
@@ -419,7 +423,12 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                   builder: (_, val, __) {
                     final n = parseNum(val.text.trim()) ?? 0;
                     return AmountBox(
-                      question: l(_isVisit ? 'askVisitRate' : 'askRate'),
+                      // "Price per litre", not "rate for one": one what?
+                      question: _isVisit
+                          ? l('askVisitRate')
+                          : _unit.text.trim().isEmpty
+                              ? l('askRate')
+                              : l('askRatePer').replaceAll('{u}', _unit.text.trim()),
                       controller: _rate,
                       hint: n > 1000
                           ? l('bigAmountWarn').replaceAll('{x}', rupees(n))
@@ -647,10 +656,15 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             child: Row(children: [
               if (MediaQuery.viewInsetsOf(context).bottom > 0) ...[
                 Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                    onPressed: () => FocusScope.of(context).nextFocus(),
-                    child: Text(l('nextField'), style: const TextStyle(fontSize: 16)),
+                  // Counts as part of the text field, so tapping it doesn't
+                  // first close the keyboard (which left nothing to move on from).
+                  child: TextFieldTapRegion(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                      focusNode: _nextBtnFocus,
+                      onPressed: () => FocusScope.of(context).nextFocus(),
+                      child: Text(l('nextField'), style: const TextStyle(fontSize: 16)),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),

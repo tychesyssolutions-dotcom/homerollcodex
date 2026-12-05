@@ -36,6 +36,7 @@ class _PayScreenState extends State<PayScreen> {
   Payment? _saved;
   bool _saving = false;
   DateTime? _paidOn;
+  String _method = 'cash';
 
   /// The helper's signature for this payment, once taken.
   File? _signature;
@@ -82,7 +83,8 @@ class _PayScreenState extends State<PayScreen> {
       if (_saving) return;
       setState(() => _saving = true);
       try {
-        final p = await s.recordPaid(v, _value, periodMonth: widget.periodMonth, paidOn: _paidOn, note: note);
+        final how = note.isNotEmpty ? note : (_method == 'cash' ? '' : payMethodLabel(s.lang, _method, emoji: false));
+        final p = await s.recordPaid(v, _value, periodMonth: widget.periodMonth, paidOn: _paidOn, note: how);
         if (!mounted) return;
         setState(() {
           _saved = p;
@@ -180,6 +182,24 @@ class _PayScreenState extends State<PayScreen> {
                   sentence,
                   style: const TextStyle(fontSize: 22, height: 1.6)),
             ),
+            // Less than owed: show what is still left before saving.
+            if (owed > 0 && owed - _value > 0.5) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                    color: AppColors.primarySoft, borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  Expanded(child: Text(l('leftAfterThis'), style: const TextStyle(fontSize: 16))),
+                  Text(rupees((owed - _value).roundToDouble()),
+                      style: TextStyle(
+                          fontFamily: amountFont,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.warnText)),
+                ]),
+              ),
+            ],
             // More than earned so far: say plainly that it is an advance.
             if (_value - (owed > 0 ? owed : 0) > 0.5) ...[
               const SizedBox(height: 12),
@@ -199,16 +219,19 @@ class _PayScreenState extends State<PayScreen> {
                 ]),
               ),
             ],
-            const SizedBox(height: 20),
-            ListTile(leading: const Icon(Icons.calendar_today_outlined),
-              title: Text(l('payOn')), subtitle: Text(shortDate(s.lang, _paidOn ?? s.now())),
-              onTap: () async {
-                final date = await safeDatePicker(context: context, initialDate: _paidOn ?? s.now(),
-                    firstDate: DateTime(1990), lastDate: s.now());
-                if (date != null && mounted) setState(() => _paidOn = date);
-              }),
-            // Has a UPI ID: pay from here in GPay / PhonePe / Paytm.
-            if (isValidUpiId(v.upiId) && (_paidOn == null || ymd(_paidOn!) == ymd(s.now()))) ...[
+            const SizedBox(height: 16),
+            Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            PayMethodChips(lang: s.lang, value: _method, onChanged: (m) => setState(() => _method = m)),
+            const SizedBox(height: 4),
+            PayDateTile(
+                lang: s.lang,
+                date: _paidOn ?? s.now(),
+                today: s.now(),
+                onChanged: (d) => setState(() => _paidOn = d)),
+            const SizedBox(height: 8),
+            // UPI chosen, paying now, and a UPI ID saved: open GPay / PhonePe.
+            if (_method == 'upi' && isValidUpiId(v.upiId) && (_paidOn == null || ymd(_paidOn!) == ymd(s.now()))) ...[
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary, minimumSize: const Size.fromHeight(64)),
@@ -251,15 +274,30 @@ class _PayScreenState extends State<PayScreen> {
             FilledButton(
               style: bigGreen(),
               onPressed: _saving ? null : () => record(),
-              child: Text(l(isValidUpiId(v.upiId) ? 'paidInCash' : 'yesSave'),
+              child: Text(
+                  _method == 'upi' && isValidUpiId(v.upiId) && (_paidOn == null || ymd(_paidOn!) == ymd(s.now()))
+                      ? l('alreadyPaidSave')
+                      : l('yesSave'),
                   style: const TextStyle(fontSize: 20)),
             ),
             const SizedBox(height: 10),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              onPressed: () => setState(() => _step = 'choose'),
-              child: Text(l('noChange')),
-            ),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                  onPressed: () => setState(() => _step = 'choose'),
+                  child: Text(l('changeAmount'), textAlign: TextAlign.center),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                  onPressed: () => Navigator.pop(context, 'someoneElse'),
+                  child: Text(l('someoneElse'), textAlign: TextAlign.center),
+                ),
+              ),
+            ]),
           ],
         );
       default: // done
@@ -323,6 +361,27 @@ class _PayScreenState extends State<PayScreen> {
                   style: const TextStyle(fontSize: 19)),
             ),
             const SizedBox(height: 10),
+            // Month end: straight on to the next helper still owed.
+            Builder(builder: (context) {
+              final next = s.vendors
+                  .where((x) => x.id != v.id && s.outstandingFor(x) > 0.5)
+                  .firstOrNull;
+              if (next == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                  onPressed: () => Navigator.pushReplacement(context,
+                      MaterialPageRoute(builder: (_) => PayScreen(vendorId: next.id!))),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: Text(
+                      l('payNext')
+                          .replaceAll('{name}', next.whoIn(s.lang))
+                          .replaceAll('{x}', rupees(s.outstandingFor(next).roundToDouble())),
+                      style: const TextStyle(fontSize: 17)),
+                ),
+              );
+            }),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(220, 60)),
               onPressed: () => Navigator.pop(context),
@@ -331,18 +390,39 @@ class _PayScreenState extends State<PayScreen> {
             const SizedBox(height: 10),
             TextButton(
               onPressed: () async {
+                final sure = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(l('removePaymentQ')),
+                    content: Text('${rupees(_value)} → $name'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('cancel'))),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('remove'))),
+                    ],
+                  ),
+                );
+                if (sure != true) return;
                 if (_saved != null) await s.deletePayment(_saved!);
                 if (context.mounted) Navigator.pop(context);
               },
               child: Text(l('mistakeRemove'), style: const TextStyle(fontSize: 17)),
             ),
+            Text(l('editLaterHint'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: AppColors.muted)),
           ],
         );
     }
 
     return Scaffold(
       appBar: AppBar(title: Text(l('payTitle').replaceAll('{name}', name))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [body]),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [body]),
+        ),
+      ),
     );
   }
 
@@ -413,11 +493,11 @@ class _PayScreenState extends State<PayScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    border: Border.all(color: LightColors.success, width: 2),
+                    border: Border.all(color: _left > 0.5 ? LightColors.warn : LightColors.success, width: 2),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text('${l('paid')} ✓',
-                      style: t(14, w: FontWeight.w700, c: LightColors.success)),
+                  child: Text(_left > 0.5 ? l('partPaidBadge') : '${l('paid')} ✓',
+                      style: t(14, w: FontWeight.w700, c: _left > 0.5 ? LightColors.warn : LightColors.success)),
                 ),
               ],
             ),
@@ -480,5 +560,159 @@ class _PayScreenState extends State<PayScreen> {
         ],
       ),
     );
+  }
+}
+
+/// Month end: every helper still owed, ticked with the full amount; change
+/// any amount, untick anyone not paid today, one Save for all.
+class PayAllScreen extends StatefulWidget {
+  const PayAllScreen({super.key});
+
+  @override
+  State<PayAllScreen> createState() => _PayAllScreenState();
+}
+
+class _PayAllScreenState extends State<PayAllScreen> {
+  late final List<Vendor> _owed;
+  final Map<int, bool> _on = {};
+  final Map<int, TextEditingController> _amt = {};
+  String _method = 'cash';
+  DateTime? _date;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = context.read<AppState>();
+    _owed = s.vendors.where((v) => s.outstandingFor(v) > 0.5).toList();
+    for (final v in _owed) {
+      _on[v.id!] = true;
+      _amt[v.id!] = TextEditingController(text: qtyText(s.outstandingFor(v).roundToDouble()));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _amt.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  double _amountOf(Vendor v) => parseAmount(_amt[v.id!]!.text.trim()) ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final picked = _owed.where((v) => _on[v.id!]! && _amountOf(v) > 0).toList();
+    final total = picked.fold(0.0, (a, v) => a + _amountOf(v));
+    return Scaffold(
+      appBar: AppBar(title: Text(l('payAllTitle'))),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.viewInsetsOf(context).bottom * 0),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.success,
+                    foregroundColor: AppColors.onStrong,
+                    minimumSize: const Size.fromHeight(60)),
+                onPressed: picked.isEmpty || _saving ? null : () => _save(s, picked),
+                child: Text(
+                    l('payAllSave')
+                        .replaceAll('{n}', '${picked.length}')
+                        .replaceAll('{x}', rupees(total)),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+        ),
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+            Text(l('payAllSub'), style: TextStyle(fontSize: 15, color: AppColors.muted)),
+            const SizedBox(height: 10),
+            for (final v in _owed)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
+                  child: Row(children: [
+                    Checkbox(
+                        value: _on[v.id!],
+                        onChanged: (x) => setState(() => _on[v.id!] = x ?? false)),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(v.fullName(s.lang),
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                        Text(l('owedX').replaceAll('{x}', rupees(s.outstandingFor(v).roundToDouble())),
+                            style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                      ]),
+                    ),
+                    SizedBox(
+                      width: 120,
+                      child: TextField(
+                        controller: _amt[v.id!],
+                        enabled: _on[v.id!],
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                            fontFamily: amountFont, fontSize: 18, fontWeight: FontWeight.w700),
+                        decoration: const InputDecoration(prefixText: '₹ ', isDense: true),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            const SizedBox(height: 14),
+            Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            PayMethodChips(lang: s.lang, value: _method, onChanged: (m) => setState(() => _method = m)),
+            PayDateTile(
+                lang: s.lang,
+                date: _date ?? s.now(),
+                today: s.now(),
+                onChanged: (d) => setState(() => _date = d)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save(AppState s, List<Vendor> picked) async {
+    setState(() => _saving = true);
+    final how = _method == 'cash' ? '' : payMethodLabel(s.lang, _method, emoji: false);
+    final done = <Payment>[];
+    try {
+      for (final v in picked) {
+        done.add(await s.recordPaid(v, _amountOf(v), paidOn: _date, note: how));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (!mounted) return;
+    final total = done.fold(0.0, (a, p) => a + p.amount);
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 8),
+      content: Text(tr(s.lang, 'payAllSavedN')
+          .replaceAll('{n}', '${done.length}')
+          .replaceAll('{x}', rupees(total))),
+      action: SnackBarAction(
+          label: tr(s.lang, 'undo'),
+          onPressed: () async {
+            for (final p in done) {
+              await s.deletePayment(p);
+            }
+          }),
+    ));
   }
 }

@@ -768,6 +768,8 @@ class AppState extends ChangeNotifier {
   List<Nudge> _nameBillsNotes() {
     final byCat = <String, List<RecurringBill>>{};
     for (final b in bills) {
+      // Cards and card EMIs already differ by bank and last 4 digits.
+      if (b.isCard || b.isCardEmi) continue;
       byCat.putIfAbsent(b.category, () => []).add(b);
     }
     return [
@@ -2349,6 +2351,20 @@ class AppState extends ChangeNotifier {
     return roundRupees(sum);
   }
 
+  /// All money that actually left your hands in [month]: helper payments,
+  /// paid bills, purchases, card bill payments and paid grocery lists.
+  /// Purchases put on a card count when the card bill is paid instead.
+  double paidOutIn(DateTime month) {
+    final key = ym(month);
+    final spent = expenses
+        .where((e) => e.method != 'card' && e.date.startsWith(key))
+        .fold(0.0, (a, e) => a + e.amount);
+    final groc = groceries
+        .where((g) => g.paid && g.spendDate.startsWith(key))
+        .fold(0.0, (a, g) => a + g.amount);
+    return roundRupees(helperPaidIn(month) + spent + groc);
+  }
+
   /// Loads several months at once (reports).
   Future<void> ensureMonths(Iterable<DateTime> months) async {
     var changed = false;
@@ -2374,6 +2390,23 @@ class AppState extends ChangeNotifier {
     sum += groceryUnpaid(groceries);
     return roundRupees(sum);
   }
+
+  /// Household bills (not cards, not finished loans) still to pay now.
+  List<RecurringBill> get unpaidHouseholdBills =>
+      billsDue.where((b) => !b.isCard && !b.isCardEmi && !loanDone(b)).toList();
+
+  /// Card bills that are out and not fully paid.
+  List<RecurringBill> get unpaidCards =>
+      cards.where((c) => cardNow(c).state == CardState.due).toList();
+
+  /// What the household bills and card bills still need.
+  double billsDueNow() => roundRupees(
+      unpaidHouseholdBills.fold(0.0, (a, b) => a + (b.partTotal > 0 ? billLeft(b) : b.amount)) +
+          unpaidCards.fold(0.0, (a, c) => a + cardNow(c).left));
+
+  /// Everything still to pay: helpers, groceries, bills, EMIs and cards.
+  /// The ONE "due" figure every screen shows.
+  double allDueNow() => roundRupees(totalDueNow() + billsDueNow());
 
   /// What is due on the bills shown for calendar month [month].
   double totalDue(DateTime month) {
@@ -2502,6 +2535,23 @@ class AppState extends ChangeNotifier {
 
   /// How many advances and payments [v] has, in any period.
   Future<int> paymentCount(Vendor v) => _db.paymentCount(v.id!);
+
+  /// Every helper payment ever saved (for the payment history list).
+  Future<List<Payment>> allHelperPayments() => _db.allPayments();
+
+  /// Changes a saved helper payment; the bill it went to stays the same.
+  Future<void> updatePayment(Payment p) async {
+    await _db.updatePayment(p);
+    await _refreshMonth(p.month);
+    notifyListeners();
+  }
+
+  /// Puts back a payment removed by mistake (Undo).
+  Future<void> restorePayment(Payment p) async {
+    await _db.addPayment(p);
+    await _refreshMonth(p.month);
+    notifyListeners();
+  }
 
   Future<void> deletePayment(Payment p) async {
     await _db.deletePayment(p.id!);

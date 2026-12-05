@@ -414,3 +414,68 @@ Future<XFile?> pickHouseholdPhoto(BuildContext context, ImageSource source,
     return null;
   }
 }
+
+/// How money was paid. Stored on expenses as `method`, on helper payments
+/// as the note ('UPI', 'Card', 'Bank'; cash leaves the note empty).
+const payMethods = ['cash', 'upi', 'card', 'bank'];
+
+String payMethodLabel(String lang, String m, {bool emoji = true}) {
+  final (e, t) = switch (m) {
+    'upi' => ('📱', 'UPI'),
+    'card' => ('💳', tr(lang, 'methodCard')),
+    'bank' => ('🏦', tr(lang, 'methodBank')),
+    _ => ('💵', tr(lang, 'expCash')),
+  };
+  return emoji ? '$e $t' : t;
+}
+
+/// Cash / UPI / Card / Bank, one tap each.
+class PayMethodChips extends StatelessWidget {
+  const PayMethodChips(
+      {super.key, required this.lang, required this.value, required this.onChanged, this.methods = payMethods});
+  final String lang;
+  final String value;
+  final ValueChanged<String> onChanged;
+  final List<String> methods;
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final m in methods)
+          ChoiceChip(
+            label: Text(payMethodLabel(lang, m), style: const TextStyle(fontSize: 15)),
+            selected: value == m,
+            showCheckmark: false,
+            selectedColor: AppColors.primarySoft,
+            onSelected: (_) => onChanged(m),
+          ),
+      ]);
+}
+
+/// "Payment date · 5 Dec · Change ›". Future dates can't be picked: a
+/// payment is only written once it has happened.
+class PayDateTile extends StatelessWidget {
+  const PayDateTile(
+      {super.key, required this.lang, required this.date, required this.today, required this.onChanged});
+  final String lang;
+  final DateTime date;
+  final DateTime today;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.calendar_today_outlined),
+        title: Text(tr(lang, 'payOn')),
+        subtitle: Text(shortDate(lang, date), style: const TextStyle(fontSize: 16)),
+        trailing: Text('${tr(lang, 'change')} ›',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
+        onTap: () async {
+          final picked = await safeDatePicker(
+              context: context,
+              initialDate: date.isAfter(today) ? today : date,
+              firstDate: DateTime(1990),
+              lastDate: today);
+          if (picked != null) onChanged(picked);
+        },
+      );
+}

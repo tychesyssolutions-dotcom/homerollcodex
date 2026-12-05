@@ -226,13 +226,6 @@ class CardsScreen extends StatelessWidget {
                   Text('💳\n\n${l('cardsNone')}',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 16, color: AppColors.muted)),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => const AddCardScreen())),
-                    icon: const Icon(Icons.add),
-                    label: Text(l('cardAdd')),
-                  ),
                 ],
               ),
             )
@@ -357,6 +350,7 @@ class AddCardScreen extends StatefulWidget {
 class _AddCardScreenState extends State<AddCardScreen> {
   late final _name = TextEditingController(text: widget.edit?.name ?? '');
   late final _last4 = TextEditingController(text: widget.edit?.ref ?? '');
+  String? _problem;
   late final _otherBank = TextEditingController(
       text: cardBanks.containsKey(widget.edit?.bank) ? '' : widget.edit?.bank ?? '');
   late String? _bank = widget.edit == null
@@ -387,6 +381,7 @@ class _AddCardScreenState extends State<AddCardScreen> {
         s.cards.any((c) => c.id != widget.edit?.id && c.ref == last4 && c.bank == _bankName)) {
       problem = 'cardSame';
     }
+    setState(() => _problem = problem);
     if (problem != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -463,7 +458,7 @@ class _AddCardScreenState extends State<AddCardScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
           child: FilledButton(
             style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(60),
@@ -528,9 +523,12 @@ class _AddCardScreenState extends State<AddCardScreen> {
             controller: _last4,
             maxLength: 4,
             keyboardType: TextInputType.number,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _problem = null),
             style: const TextStyle(fontFamily: amountFont, fontSize: 20, letterSpacing: 4),
-            decoration: InputDecoration(labelText: l('cardLast4')),
+            decoration: InputDecoration(
+                labelText: l('cardLast4'),
+                // Stays under the box, not only in a toast that goes away.
+                errorText: _problem == 'cardLast4Bad' || _problem == 'cardSame' ? l(_problem!) : null),
           ),
           const SizedBox(height: 8),
           day(l('cardStmtDay'), _stmtDay, (x) => _stmtDay = x),
@@ -774,13 +772,29 @@ class _PayCardSheetState extends State<_PayCardSheet> {
                     InputDecoration(prefixText: '₹ ', errorText: amountError(s.lang, _other.text)),
               ),
             ListTile(leading: const Icon(Icons.calendar_today_outlined),
+              contentPadding: EdgeInsets.zero,
               title: Text(l('payOn')), subtitle: Text(shortDate(s.lang, _paidOn ?? s.now())),
+              trailing: Text('${l('change')} ›',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
               onTap: () async {
                 final date = await safeDatePicker(context: context, initialDate: _paidOn ?? s.now(),
                     firstDate: DateTime.tryParse(b.stmtDate) ?? s.now(), lastDate: s.now());
                 if (date != null && mounted) setState(() => _paidOn = date);
               }),
-            if (amount > 0 && amount < full)
+            // Below the minimum: a late fee on top of interest.
+            if (amount > 0 && min > 0 && amount < min - 0.005)
+              Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.softRed,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.warn),
+                ),
+                child: Text(_f(l('cardBelowMinWarn'), {'x': rupees(min)}),
+                    style: TextStyle(fontSize: 14, height: 1.4, fontWeight: FontWeight.w700, color: AppColors.ink)),
+              )
+            else if (amount > 0 && amount < full)
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(12),
@@ -875,13 +889,6 @@ class LoansScreen extends StatelessWidget {
                   Text('🏦\n\n${l('loansNone')}',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 16, color: AppColors.muted)),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => const AddLoanScreen())),
-                    icon: const Icon(Icons.add),
-                    label: Text(l('loanAdd')),
-                  ),
                 ],
               ),
             )
@@ -889,7 +896,7 @@ class LoansScreen extends StatelessWidget {
             HeroCard(
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_f(l('loansMonthly'), {'n': '${running.length}'}).toUpperCase(),
+                Text(_f(l(running.length == 1 ? 'loansMonthlyOne' : 'loansMonthly'), {'n': '${running.length}'}).toUpperCase(),
                     style: TextStyle(
                         color: AppColors.gold,
                         fontSize: 12,
@@ -1075,6 +1082,7 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
   late final _before = TextEditingController(
       text: (widget.edit?.emiBefore ?? 0) > 0 ? '${widget.edit!.emiBefore}' : '');
   late int _day = widget.edit?.dueDay ?? 5;
+  bool _leaving = false;
   late bool _auto = widget.edit?.autoPay ?? true;
   late int? _card = widget.edit?.parentId;
 
@@ -1117,8 +1125,12 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
       ..emiBefore = before;
     await s.saveBill(b);
     if (!mounted) return;
+    setState(() => _leaving = true);
     showSaved(context, s.lang);
-    Navigator.pop(context);
+    // After the rebuild that lets the page close.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.pop(context);
+    });
   }
 
   Future<void> _delete(AppState s) async {
@@ -1148,7 +1160,34 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
           side: BorderSide(color: on ? AppColors.primary : AppColors.line, width: on ? 2 : 1),
           onSelected: (_) => tap(),
         );
-    return Scaffold(
+    // Half-filled: ask before Back throws it away.
+    final dirty = widget.edit == null &&
+        (_bank.text.trim().isNotEmpty || _name.text.trim().isNotEmpty ||
+            (_amount.text.trim().isNotEmpty && widget.startEmi == null) ||
+            (_total.text.trim().isNotEmpty && widget.startMonths == null) ||
+            _before.text.trim().isNotEmpty);
+    return PopScope(
+      canPop: !dirty || _leaving,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(l('discardDraft')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l('keepEditing'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l('discard'))),
+            ],
+          ),
+        );
+        if (leave == true && mounted) {
+          setState(() => _leaving = true);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) Navigator.pop(context);
+          });
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(widget.edit == null ? l('addLoan') : l('editLoan')),
         actions: [
@@ -1161,7 +1200,7 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
           child: FilledButton(
             style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(60),
@@ -1191,7 +1230,7 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
                 onPressed: () => Navigator.push(
                     context, MaterialPageRoute(builder: (_) => const AddCardScreen())),
                 icon: const Icon(Icons.add),
-                label: Text(l('cardAdd')),
+                label: Text(l('addCard')),
               ),
             ] else
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1263,6 +1302,6 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
             ),
         ],
       ),
-    );
+    ));
   }
 }

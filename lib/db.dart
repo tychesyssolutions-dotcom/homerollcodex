@@ -726,6 +726,11 @@ class AppDb {
   Future<void> deletePayment(int id) =>
       _db.delete('payments', where: 'id = ?', whereArgs: [id]);
 
+  /// Rewrites a saved payment (amount, date, how it was paid).
+  Future<void> updatePayment(Payment pmt) => _db.update(
+      'payments', _out('payments', pmt.toMap())..remove('id'),
+      where: 'id = ?', whereArgs: [pmt.id]);
+
   // ---- Backup ----
 
   Future<List<DayEntry>> allEntries() async =>

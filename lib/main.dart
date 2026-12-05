@@ -124,6 +124,22 @@ class _GharHisabAppState extends State<GharHisabApp> with WidgetsBindingObserver
           onPopWithResult: (_) {},
           child: page,
         );
+        // Tablets and wide windows: keep screens a readable width in the
+        // middle instead of stretching buttons and cards edge to edge.
+        final wide = MediaQuery.sizeOf(context).width;
+        if (wide > 900) {
+          final mq = MediaQuery.of(context);
+          const w = 840.0;
+          page = ColoredBox(
+            color: AppColors.ground,
+            child: Center(
+              child: SizedBox(
+                width: w,
+                child: MediaQuery(data: mq.copyWith(size: Size(w, mq.size.height)), child: page),
+              ),
+            ),
+          );
+        }
         final scriptBoost = switch (state.lang) { 'te' => 1.08, 'hi' => 1.04, _ => 1.0 };
         final mult = (state.largeText ? 1.25 : 1.0) * scriptBoost;
         if (mult == 1.0) return page;

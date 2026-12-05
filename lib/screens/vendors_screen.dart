@@ -5,7 +5,7 @@ import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'days_flow_screen.dart';
-import 'today_screen.dart' show KindIcon;
+import 'today_screen.dart' show KindIcon, vendorNeedsRate;
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
 import 'settings_screen.dart' show SettingsScreen;
@@ -87,9 +87,19 @@ class VendorsScreen extends StatelessWidget {
                         ? l('stoppedOn')
                             .replaceAll('{d}', shortDate(s.lang, DateTime.parse(v.endDate)))
                         : l('kind_${v.kind.name}')),
-                    trailing: Text(rupees(owed < 0 ? 0 : owed),
-                        style: const TextStyle(
-                            fontFamily: amountFont, fontSize: 16, fontWeight: FontWeight.w700)),
+                    trailing: Text(
+                        vendorNeedsRate(v)
+                            ? l('noPriceYet')
+                            : owed < -0.5
+                                ? l('aheadX').replaceAll('{x}', rupees((-owed).roundToDouble()))
+                                : owed > 0.5
+                                    ? rupees(owed.roundToDouble())
+                                    : l('settledTick'),
+                        style: TextStyle(
+                            fontFamily: amountFont,
+                            fontSize: vendorNeedsRate(v) ? 14 : 16,
+                            fontWeight: FontWeight.w700,
+                            color: owed > 0.5 && !vendorNeedsRate(v) ? AppColors.ink : AppColors.muted)),
                     onTap: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => VendorDetailScreen(vendorId: v.id!))),
                   ),

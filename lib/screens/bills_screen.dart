@@ -108,14 +108,19 @@ class _BillsScreenState extends State<BillsScreen> {
                     title: Text(v.fullName(s.lang),
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text('${periodText(s.lang, bill.period.start, bill.period.end)} · '
-                        '${paid ? l('paid') : '${l('earned')}: ${rupees(bill.gross)}'}'
+                        '${l('earned')}: ${rupees(bill.gross.roundToDouble())}'
                         '${previous > 0 ? ' · ${l('previousDue')} ${rupees(previous)}' : ''}'),
+                    // Paid ahead shows as such, not as a bare ₹0.
                     trailing: Text(
-                      rupees(total < 0 ? 0 : total),
+                      total < -0.5
+                          ? l('aheadX').replaceAll('{x}', rupees((-total).roundToDouble()))
+                          : paid
+                              ? l('settledTick')
+                              : rupees(total.roundToDouble()),
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: paid ? AppColors.muted : AppColors.ink),
+                          color: paid ? AppColors.success : AppColors.ink),
                     ),
                     onTap: () => Navigator.push(
                         context,

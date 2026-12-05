@@ -37,7 +37,7 @@ Future<void> openAddExpense(BuildContext context, {Expense? edit}) =>
 /// Asks the amount actually paid, marks the bill paid, offers undo.
 Future<void> payBillFlow(BuildContext context, RecurringBill b) async {
   final s = context.read<AppState>();
-  final r = await showModalBottomSheet<({double paid, double total})>(
+  final r = await showModalBottomSheet<_BillPay>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -59,7 +59,8 @@ Future<void> payBillFlow(BuildContext context, RecurringBill b) async {
     if (reuse == null || !context.mounted) return;
     if (reuse) existing = candidate;
   }
-  final e = await s.payBill(b, r.paid, billTotal: r.total, existing: existing);
+  final e = await s.payBill(b, r.paid,
+      billTotal: r.total, existing: existing, method: r.method, paidOn: r.date);
   if (!context.mounted) return;
   final left = s.billLeft(b);
   showSaved(context, s.lang,
@@ -199,8 +200,13 @@ class _PaidAllSheetState extends State<_PaidAllSheet> {
 
 /// "Paid all" or "Paid part" for a monthly bill. For a bill already paid
 /// in part, just how much more was paid.
+typedef _BillPay = ({double paid, double total, String method, DateTime? date});
+
 class _PayBillSheet extends StatefulWidget {
-  const _PayBillSheet({required this.bill, this.paying});
+  const _PayBillSheet({required this.bill, this.paying, this.askHow = true});
+
+  /// Show the Cash / UPI / Card / Bank chips and the payment date.
+  final bool askHow;
   final double? paying;
   final RecurringBill bill;
 
@@ -212,12 +218,15 @@ class _PayBillSheetState extends State<_PayBillSheet> {
   late final TextEditingController _total;
   late final TextEditingController _now;
   bool _part = false;
+  String _method = 'cash';
+  DateTime? _date;
 
   @override
   void initState() {
     super.initState();
     final s = context.read<AppState>();
     final b = widget.bill;
+    _method = b.method.isEmpty ? 'cash' : b.method;
     final usual = b.partTotal > 0 ? b.partTotal : b.amount;
     _total = TextEditingController(text: usual > 0 ? qtyText(usual) : '');
     _now = TextEditingController(text: widget.paying != null ? qtyText(widget.paying!) : b.partTotal > 0 ? qtyText(s.billLeft(b)) : '');
@@ -240,13 +249,13 @@ class _PayBillSheetState extends State<_PayBillSheet> {
     final inParts = b.partTotal > 0;
     final paidSoFar = s.billPaidSoFar(b);
 
-    ({double paid, double total})? result() {
+    _BillPay? result() {
       final total = parseAmount(_total.text);
       if (total == null || total <= 0) return null;
-      if (!inParts && !_part) return (paid: total, total: total);
+      if (!inParts && !_part) return (paid: total, total: total, method: _method, date: _date);
       final now = parseAmount(_now.text);
       if (now == null || now <= 0 || now + paidSoFar > total + 0.005) return null;
-      return (paid: now, total: total);
+      return (paid: now, total: total, method: _method, date: _date);
     }
 
     Widget choice(String text, bool on, VoidCallback tap) => Expanded(
@@ -310,7 +319,19 @@ class _PayBillSheetState extends State<_PayBillSheet> {
                             color: left > 0.005 ? AppColors.warn : AppColors.success)),
                   ]),
                 ],
-                const SizedBox(height: 18),
+                if (widget.askHow) ...[
+                  const SizedBox(height: 16),
+                  Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  PayMethodChips(lang: s.lang, value: _method, onChanged: (m) => setState(() => _method = m)),
+                  const SizedBox(height: 6),
+                  PayDateTile(
+                      lang: s.lang,
+                      date: _date ?? s.now(),
+                      today: s.now(),
+                      onChanged: (d) => setState(() => _date = d)),
+                ],
+                const SizedBox(height: 12),
                 FilledButton(
                   style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(58),
@@ -533,9 +554,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 
   Future<void> _pickDate(AppState s) async {
+    // Close the number pad first so it doesn't pop back over Save.
+    FocusManager.instance.primaryFocus?.unfocus();
     final now = s.now();
     final d = await safeDatePicker(
         context: context, initialDate: _date, firstDate: DateTime(now.year - 2), lastDate: now);
+    if (!mounted) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     if (d != null) setState(() => _date = d);
   }
 
@@ -644,9 +669,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     double? total;
     var paying = amt;
     if (!b.isCard) {
-      final result = await showModalBottomSheet<({double paid, double total})>(
+      // The form already asked how and when: the sheet only asks how much.
+      final result = await showModalBottomSheet<_BillPay>(
         context: context, isScrollControlled: true, showDragHandle: true,
-        builder: (_) => _PayBillSheet(bill: b, paying: amt));
+        builder: (_) => _PayBillSheet(bill: b, paying: amt, askHow: false));
       if (result == null || !mounted) return;
       total = result.total;
       paying = result.paid;
@@ -672,7 +698,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               ListTile(title: Text(tr(s.lang, 'paymentHistory'))),
               for (final payment in s.expenses.where((x) => x.billId == b.id))
                 ListTile(title: Text(rupees(payment.amount)),
-                    subtitle: Text('${shortDate(s.lang, DateTime.parse(payment.date))} · ${payment.method.toUpperCase()}')),
+                    subtitle: Text('${shortDate(s.lang, DateTime.parse(payment.date))} · ${payMethodLabel(s.lang, payment.method, emoji: false)}')),
             ]))), child: Text(tr(s.lang, 'paymentHistory'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.lang, 'undo'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'done'))),
@@ -855,9 +881,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 onPressed: () => _delete(s)),
         ],
       ),
+      // Lifted above the keyboard so Save is never hidden under it.
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
           child: FilledButton(
             style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(60),
@@ -965,9 +992,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                chip('💵 ${l('expCash')}', _method == 'cash',
-                    () => setState(() => _method = 'cash')),
-                chip('📱 UPI', _method == 'upi', () => setState(() => _method = 'upi')),
+                for (final m in payMethods)
+                  chip(payMethodLabel(s.lang, m), _method == m, () => setState(() => _method = m)),
                 chip('📅 ${isToday ? l('today') : _shortDate(s.lang, _date)}', !isToday,
                     () => _pickDate(s)),
               ],
@@ -1255,9 +1281,10 @@ class _AddBillScreenState extends State<AddBillScreen> {
                 onPressed: () => _delete(s)),
         ],
       ),
+      // Lifted above the keyboard so Save is never hidden under it.
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
           child: FilledButton(
             style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(60),
@@ -1313,8 +1340,11 @@ class _AddBillScreenState extends State<AddBillScreen> {
           ),
           TextField(
             controller: _ref,
-            maxLength: 8,
-            keyboardType: TextInputType.number,
+            // Service and account numbers run to 12+ characters and can
+            // carry letters (e.g. BESCOM, MSEDCL, gas consumer IDs).
+            maxLength: 20,
+            keyboardType: TextInputType.visiblePassword,
+            textCapitalization: TextCapitalization.characters,
             decoration: InputDecoration(labelText: l('billRef'), hintText: l('billRefHint')),
           ),
           const SizedBox(height: 6),
@@ -1407,16 +1437,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
               CheckboxListTile(value: _autoConsent, title: Text(l('autoConsent')),
                 onChanged: (v) => setState(() => _autoConsent = v ?? false)),
             if (_auto)
-              Wrap(spacing: 8, children: [
-                for (final m in ['cash', 'upi'])
-                  ChoiceChip(
-                    label: Text(m == 'upi' ? '📱 UPI' : '💵 ${l('expCash')}'),
-                    selected: _method == m,
-                    showCheckmark: false,
-                    selectedColor: AppColors.primarySoft,
-                    onSelected: (_) => setState(() => _method = m),
-                  ),
-              ]),
+              PayMethodChips(lang: s.lang, value: _method, onChanged: (m) => setState(() => _method = m)),
           ],
         ],
       ),
@@ -1689,9 +1710,9 @@ class _ExpensesListState extends State<ExpensesList> {
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 14, runSpacing: 4, children: [
-                  Text('👥 ${l('splitHelpers')} ${rupees(helpers)}', style: white),
-                  Text('🛒 ${l('splitGroceries')} ${rupees(groceries)}', style: white),
-                  Text('🧾 ${l('splitOther')} ${rupees(total)}', style: white),
+                  Text('👥 ${l('splitHelpers')} ${rupees(helpers.roundToDouble())}', style: white),
+                  Text('🛒 ${l('splitGroceries')} ${rupees(groceries.roundToDouble())}', style: white),
+                  Text('🧾 ${l('splitOther')} ${rupees(total.roundToDouble())}', style: white),
                 ]),
               ],
             ),
@@ -1768,7 +1789,7 @@ class _ExpensesListState extends State<ExpensesList> {
                                       Text(
                                           [
                                             if (e.note.isNotEmpty) e.note,
-                                            e.method == 'upi' ? 'UPI' : l('expCash'),
+                                            payMethodLabel(s.lang, e.method, emoji: false),
                                             if (e.billId != null) l('billMark'),
                                             if (e.repeatId != null) '🔁',
                                           ].join(' · '),

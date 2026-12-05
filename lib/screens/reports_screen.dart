@@ -298,13 +298,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                       total: totals[i],
                                       max: maxSpend,
                                       selected: months[i] == _month,
-                                      onTap: () => setState(() => _month = months[i]),
+                                      onTap: () => _selectMonth(months[i]),
                                     ),
                                   ),
                               ],
                             ),
                           ),
                         ),
+                      ),
+                    if (maxSpend > 0 && finished.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(l('trendHint'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13, color: AppColors.muted)),
                       ),
                     if (yearTotal > 0) ...[
                       Divider(height: 24, color: AppColors.divider),
@@ -377,7 +384,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           width: 190,
                           height: 190,
                           child: CustomPaint(
-                            painter: _RingPainter(parts, monthTotal),
+                            painter: _RingPainter(
+                                _ringParts(parts, monthTotal, l('otherSmall')), monthTotal),
                             child: Center(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -621,7 +629,12 @@ class _StackBar extends StatelessWidget {
           children: [
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(total <= 0 ? '' : '${(total / 1000).toStringAsFixed(1)}k',
+              child: Text(
+                  total <= 0
+                      ? ''
+                      : total >= 100000
+                          ? '${(total / 100000).toStringAsFixed(1)}L'
+                          : '${(total / 1000).toStringAsFixed(1)}k',
                   style: TextStyle(
                       fontFamily: amountFont,
                       fontSize: 11,
@@ -664,6 +677,25 @@ class _StackBar extends StatelessWidget {
   }
 }
 
+/// Slices under 3% merge into one grey "Other" arc so the ring stays readable;
+/// the list below the ring still shows every part.
+List<_Part> _ringParts(List<_Part> parts, double total, String otherLabel) {
+  if (total <= 0) return parts;
+  final big = <_Part>[];
+  var small = 0.0;
+  var smallCount = 0;
+  for (final p in parts) {
+    if (p.amount / total < 0.03) {
+      small += p.amount;
+      smallCount++;
+    } else {
+      big.add(p);
+    }
+  }
+  if (smallCount < 2) return parts;
+  return [...big, _Part('other', otherLabel, '', AppColors.muted, small)];
+}
+
 /// A ring chart: one arc per part, with small gaps.
 class _RingPainter extends CustomPainter {
   _RingPainter(this.parts, this.total);
@@ -675,9 +707,13 @@ class _RingPainter extends CustomPainter {
     const stroke = 26.0;
     final rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
     final gap = parts.length > 1 ? 0.03 : 0.0;
+    // Give each arc at least a visible sliver, then scale so they sum to 360°.
+    final raw = [for (final p in parts) math.max(2 * math.pi * p.amount / total, gap + 0.01)];
+    final scale = 2 * math.pi / raw.fold(0.0, (a, b) => a + b);
     var start = -math.pi / 2;
-    for (final p in parts) {
-      final sweep = 2 * math.pi * p.amount / total;
+    for (var i = 0; i < parts.length; i++) {
+      final p = parts[i];
+      final sweep = raw[i] * scale;
       canvas.drawArc(
         rect,
         start + gap / 2,

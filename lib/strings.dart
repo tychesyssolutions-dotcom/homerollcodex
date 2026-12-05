@@ -658,6 +658,12 @@ const Map<String, Map<String, String>> _t = {
   'last6Months': {'en': "Last 6 months", 'te': "చివరి 6 నెలలు", 'hi': "पिछले 6 महीने"},
   'average': {'en': "avg", 'te': "సగటు", 'hi': "औसत"},
   'noData': {'en': "No data yet", 'te': "ఇంకా ఏమీ లేదు", 'hi': "अभी कुछ नहीं"},
+  'trendHint': {
+    'en': "Your trend fills in after the first full month",
+    'te': "మొదటి నెల పూర్తయ్యాక మీ ట్రెండ్ కనిపిస్తుంది",
+    'hi': "पहला पूरा महीना होने के बाद रुझान दिखेगा"
+  },
+  'otherSmall': {'en': "Other", 'te': "ఇతరాలు", 'hi': "अन्य"},
   'yearTotal': {'en': "This year so far", 'te': "ఈ ఏడాది ఇప్పటిదాకా", 'hi': "इस साल अब तक"},
   'largeText': {'en': "Large text", 'te': "పెద్ద అక్షరాలు", 'hi': "बड़े अक्षर"},
   'largeTextSub': {'en': "Easier to read for elders", 'te': "పెద్దవాళ్ళకి చదవడం ఈజీ", 'hi': "बड़ों के लिए पढ़ना आसान"},

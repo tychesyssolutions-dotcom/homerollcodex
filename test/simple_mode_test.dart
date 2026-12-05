@@ -76,7 +76,7 @@ void main() {
     final s = await state(t, simple: false);
     await t.pumpWidget(app(s));
     await t.pump();
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
     await t.runAsync(() => s.setSimpleMode(true));
     await t.pump();
     expect(find.byType(NavigationDestination), findsNWidgets(3));

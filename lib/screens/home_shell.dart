@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,7 @@ import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'money_screen.dart';
+import 'reports_screen.dart';
 import 'home_vault_screen.dart';
 import 'settings_screen.dart';
 import 'simple_accounts_screen.dart';
@@ -37,11 +40,75 @@ class _HomeShellState extends State<HomeShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _goCheckIn());
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _state.greetOncePerDay());
+    // Widget tests have no notification plugin: they keep the direct path.
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      _state.explainReminders = _explainReminders;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _state.syncAlerts());
+    }
     // Once: "Your monthly payments are now bills" (after the move-over).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final id = _state.movedNoteId;
       if (mounted && id.isNotEmpty && !_state.isDismissed(id)) showMovedSheet(context, _state);
     });
+  }
+
+  /// Before Android's own prompt: what the reminders are for.
+  Future<bool> _explainReminders() async {
+    if (!mounted) return false;
+    String l(String k) => tr(_state.lang, k);
+    Widget point(String k) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.check, color: AppColors.success, size: 22),
+            const SizedBox(width: 10),
+            Expanded(child: Text(l(k), style: const TextStyle(fontSize: 16, height: 1.4))),
+          ]),
+        );
+    final yes = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                      color: AppColors.primarySoft, borderRadius: BorderRadius.circular(18)),
+                  child: Icon(Icons.notifications_none, size: 32, color: AppColors.primary),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(l('remindTitle'),
+                  style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.25)),
+              const SizedBox(height: 14),
+              point('remindP1'),
+              point('remindP2'),
+              point('remindP3'),
+              Text(l('remindFoot'), style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              const SizedBox(height: 16),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l('remindOn'), style: const TextStyle(fontSize: 17)),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l('notNow'), style: const TextStyle(fontSize: 15)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return yes == true;
   }
 
   void _goCheckIn() {
@@ -54,6 +121,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _state.openToday.removeListener(_goToday);
     _state.openCheckIn.removeListener(_goCheckIn);
+    if (_state.explainReminders == _explainReminders) _state.explainReminders = null;
     super.dispose();
   }
 
@@ -106,7 +174,7 @@ class _HomeShellState extends State<HomeShell> {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     if (s.simpleMode) return _simple(s, l);
-    if (_tab > 3) _tab = 0;
+    if (_tab > 4) _tab = 0;
     return Scaffold(
       body: IndexedStack(
         index: _tab,
@@ -114,6 +182,7 @@ class _HomeShellState extends State<HomeShell> {
           TodayScreen(),
           VendorsScreen(),
           MoneyScreen(),
+          ReportsScreen(),
           MyHomeScreen(),
         ],
       ),
@@ -134,6 +203,10 @@ class _HomeShellState extends State<HomeShell> {
               icon: const Icon(Icons.receipt_long_outlined),
               selectedIcon: const Icon(Icons.receipt_long),
               label: l('moneyTab')),
+          NavigationDestination(
+              icon: const Icon(Icons.bar_chart_outlined),
+              selectedIcon: const Icon(Icons.bar_chart),
+              label: l('reports')),
           NavigationDestination(
               icon: const Icon(Icons.home_work_outlined),
               selectedIcon: const Icon(Icons.home_work),

@@ -67,6 +67,7 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
             .where((d) => !d.isAfter(todayD))
             .fold<DateTime?>(null, (a, d) => a == null || d.isAfter(a) ? d : a) ??
         start;
+    final fixChip = currentFrom != todayD && !(billChip && currentFrom == periodStart);
     // The price on the days just before [from] (what "old days" keep).
     final before = priceOn(v, from.subtract(const Duration(days: 1)));
     // Saving makes sense if the amount OR the date is different.
@@ -151,12 +152,14 @@ class _RateChangeScreenState extends State<RateChangeScreen> {
                 fromChip('${l('today')} (${shortDate(s.lang, todayD)})', todayD),
                 if (billChip)
                   fromChip('${l('rateFromBill')} (${shortDate(s.lang, periodStart)})', periodStart),
+                // A typo in the current price: replace it on every day it covered.
+                if (fixChip) fromChip(l('rateFixMistake'), currentFrom),
                 ChoiceChip(
                   // Picked a date of your own: this chip is the selected one.
-                  selected: _from != null && _from != todayD && !(billChip && _from == periodStart),
+                  selected: _from != null && _from != todayD && !(billChip && _from == periodStart) && !(fixChip && _from == currentFrom),
                   avatar: const Icon(Icons.calendar_month, size: 18),
                   label: Text(
-                      _from != null && _from != todayD && !(billChip && _from == periodStart)
+                      _from != null && _from != todayD && !(billChip && _from == periodStart) && !(fixChip && _from == currentFrom)
                           ? shortDate(s.lang, _from!)
                           : l('priceFromPick'),
                       style: const TextStyle(fontSize: 16)),

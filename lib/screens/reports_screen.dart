@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
-import '../billing.dart';
 import '../grocery.dart';
 import '../models.dart';
 import '../expenses.dart';
@@ -320,7 +319,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           Expanded(
                               child: Text('${l('yearTotal')} (${now.year})',
                                   style: const TextStyle(fontSize: 14))),
-                          Text(rupees(roundRupees(yearTotal)),
+                          Text(rupees((yearTotal).roundToDouble()),
                               style: const TextStyle(
                                   fontFamily: amountFont,
                                   fontSize: 16,
@@ -392,7 +391,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 children: [
                                   Text(l('total'),
                                       style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                                  Text(rupees(roundRupees(monthTotal)),
+                                  Text(rupees((monthTotal).roundToDouble()),
                                       style: const TextStyle(
                                           fontFamily: amountFont,
                                           fontSize: 22,
@@ -434,7 +433,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   const SizedBox(width: 12),
                                   SizedBox(
                                     width: 80,
-                                    child: Text(rupees(roundRupees(p.amount)),
+                                    child: Text(rupees((p.amount).roundToDouble()),
                                         textAlign: TextAlign.end,
                                         style: const TextStyle(
                                             fontFamily: amountFont,
@@ -464,7 +463,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                         child: Text(name,
                                             style: TextStyle(
                                                 fontSize: 14, color: AppColors.muted))),
-                                    Text(rupees(roundRupees(amt)),
+                                    Text(rupees((amt).roundToDouble()),
                                         style: TextStyle(
                                             fontFamily: amountFont,
                                             fontSize: 14,
@@ -552,11 +551,11 @@ class _MonthTable extends StatelessWidget {
                           month.year == s.now().year &&
                           month.month == s.now().month)
                         l('earnedOfMonthly')
-                            .replaceAll('{e}', rupees(roundRupees(b.gross + b.extrasTotal)))
+                            .replaceAll('{e}', rupees((b.gross + b.extrasTotal).roundToDouble()))
                             .replaceAll('{m}', rupees(v.salary))
                       else
-                        '${l('bill')} ${rupees(roundRupees(b.gross + b.extrasTotal))}',
-                      '${l('paidCol')} ${rupees(roundRupees(paid))}',
+                        '${l('bill')} ${rupees((b.gross + b.extrasTotal).roundToDouble())}',
+                      '${l('paidCol')} ${rupees((paid).roundToDouble())}',
                     ].join(' · '),
                     style: TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
@@ -567,7 +566,7 @@ class _MonthTable extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(settled ? '✓' : rupees(roundRupees(left)),
+                Text(settled ? '✓' : rupees((left).roundToDouble()),
                     style: TextStyle(
                         fontFamily: amountFont,
                         fontSize: 17,

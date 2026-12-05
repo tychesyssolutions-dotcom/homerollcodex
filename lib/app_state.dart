@@ -470,6 +470,10 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
+  /// Set by the home screen: shows "Want a nudge…?" and returns true if the
+  /// user wants reminders. Null (tests, no screen yet) asks directly.
+  Future<bool> Function()? explainReminders;
+
   /// Replaces the scheduled bill and pay-day reminders. The first time
   /// there is something to remind about (or when [ask]), asks for
   /// permission to show notifications.
@@ -478,7 +482,15 @@ class AppState extends ChangeNotifier {
     try {
       final alerts = alertsNow();
       if (alerts.isNotEmpty && (ask || !(_prefs.getBool('alertPermAsked') ?? false))) {
+        // On a phone, wait for the home screen's explainer before asking
+        // (it calls this again once it is ready). Tests ask directly.
+        if (!ask && explainReminders == null && !Platform.environment.containsKey('FLUTTER_TEST')) {
+          return;
+        }
         await _prefs.setBool('alertPermAsked', true);
+        // Not asked by the user: first explain what reminders are for, and
+        // only show the system prompt if they say yes.
+        if (!ask && explainReminders != null && !await explainReminders!()) return;
         final granted = await Reminder.requestPermission();
         await _prefs.setBool('alertsBlocked', !granted);
         notifyListeners();
@@ -2323,6 +2335,17 @@ class AppState extends ChangeNotifier {
     }
     sum += grocerySpend(groceries, month);
     sum += expenseSpend(expenses, month);
+    return roundRupees(sum);
+  }
+
+  /// Cash actually handed to helpers with a payment dated in [month]
+  /// (salary, advances, part payments), whichever bill it went to.
+  double helperPaidIn(DateTime month) {
+    final key = ym(month);
+    final sum = _months.values
+        .expand((m) => m.payments)
+        .where((p) => p.kind != PaymentKind.extra && p.date.startsWith(key))
+        .fold(0.0, (a, p) => a + p.amount);
     return roundRupees(sum);
   }
 

@@ -47,7 +47,7 @@ class SimpleAccountsScreen extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l('spentSoFar'),
                       style: TextStyle(color: AppColors.gold, fontSize: 15, fontWeight: FontWeight.w700)),
-                  Text(rupees(all),
+                  Text(rupees(all.roundToDouble()),
                       style: const TextStyle(
                           color: Colors.white,
                           fontFamily: amountFont,

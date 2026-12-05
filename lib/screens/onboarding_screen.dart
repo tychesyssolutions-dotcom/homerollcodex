@@ -68,6 +68,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final Set<String> _picked = {'milk', 'maid'};
   bool _saving = false;
 
+  /// Count helpers from the 1st of this month (true) or from today (false).
+  /// Default today: a new user should not owe money for days they never saw.
+  bool _fromFirst = false;
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -203,6 +207,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ),
+        if (s.now().day > 1) ...[
+          const SizedBox(height: 12),
+          Text(l('countFrom'),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.muted)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            ChoiceChip(
+              label: Text(l('countFromToday')),
+              selected: !_fromFirst,
+              onSelected: (_) => setState(() => _fromFirst = false),
+            ),
+            ChoiceChip(
+              label: Text(l('countFromFirst')
+                  .replaceAll('{d}', shortDate(s.lang, DateTime(s.now().year, s.now().month, 1)))),
+              selected: _fromFirst,
+              onSelected: (_) => setState(() => _fromFirst = true),
+            ),
+          ]),
+          const SizedBox(height: 12),
+        ],
         _nav(s, back: 0, nextLabel: l('startTracking'), next: _saving ? null : () => _finish(s)),
       ],
     );
@@ -210,10 +234,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _finish(AppState s) async {
     setState(() => _saving = true);
-    // Helpers have usually been coming all month: count from the 1st, so
-    // earlier days are there to check and change (no "start from" prompts).
+    // The user chose: from the 1st (earlier days there to check and change)
+    // or from today (nothing owed for days before the app was installed).
     final now = s.now();
-    final today = ymd(DateTime(now.year, now.month, 1));
+    final today = ymd(_fromFirst ? DateTime(now.year, now.month, 1) : DateTime(now.year, now.month, now.day));
     final vendors = [
       for (final p in _presets)
         if (_picked.contains(p.key))
@@ -224,6 +248,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             unit: p.unit,
             defaultQty: 1,
             startDate: today,
+            // Most maids and cooks get a few days off without a pay cut.
+            paidLeaves: p.kind == VendorKind.staff ? 2 : 0,
           ),
     ];
     await s.finishOnboarding(vendors);

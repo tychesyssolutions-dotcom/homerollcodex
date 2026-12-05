@@ -180,6 +180,25 @@ class _PayScreenState extends State<PayScreen> {
                   sentence,
                   style: const TextStyle(fontSize: 22, height: 1.6)),
             ),
+            // More than earned so far: say plainly that it is an advance.
+            if (_value - (owed > 0 ? owed : 0) > 0.5) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                    color: AppColors.warnSoft, borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  Icon(Icons.info_outline, color: AppColors.warnText),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                        l('advanceWarn')
+                            .replaceAll('{x}', rupees((_value - (owed > 0 ? owed : 0)).roundToDouble())),
+                        style: TextStyle(fontSize: 15, color: AppColors.warnText, height: 1.4)),
+                  ),
+                ]),
+              ),
+            ],
             const SizedBox(height: 20),
             ListTile(leading: const Icon(Icons.calendar_today_outlined),
               title: Text(l('payOn')), subtitle: Text(shortDate(s.lang, _paidOn ?? s.now())),

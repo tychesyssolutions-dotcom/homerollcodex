@@ -145,8 +145,14 @@ class _TodayScreenState extends State<TodayScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              for (final v in vendors) ...[
+              // Helpers being tracked get full cards; ones still without a
+              // rate shrink to one-line rows at the bottom.
+              for (final v in vendors.where((v) => !_vendorNeedsRate(v))) ...[
                 _VendorCard(vendor: v),
+                const SizedBox(height: 10),
+              ],
+              if (vendors.any(_vendorNeedsRate)) ...[
+                _SetupGroup(vendors: vendors.where(_vendorNeedsRate).toList()),
                 const SizedBox(height: 10),
               ],
               if (pendingDhobi > 0)
@@ -313,7 +319,7 @@ class _DueCard extends StatelessWidget {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: Text(rupees(monthSpend),
+                          child: Text(rupees(monthSpend.roundToDouble()),
                               style: const TextStyle(
                                   fontFamily: amountFont,
                                   color: Colors.white,
@@ -323,7 +329,12 @@ class _DueCard extends StatelessWidget {
                                   fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(height: 2),
-                        Text(l('reportsLink'),
+                        Text(
+                            s.helperPaidIn(today) > 0
+                                ? '${l('paidOutShort').replaceAll('{x}', rupees(s.helperPaidIn(today).roundToDouble()))} · ${l('reportsLink')}'
+                                : l('reportsLink'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.78),
                                 fontSize: 11.5,
@@ -482,20 +493,87 @@ class KindIcon extends StatelessWidget {
   }
 }
 
+/// No salary or price yet: nothing can be counted for this helper.
+bool _vendorNeedsRate(Vendor v) => switch (v.kind) {
+      VendorKind.staff => v.salary <= 0,
+      _ => v.rate <= 0,
+    };
+
+/// "Finish setting up": one short row per helper that still needs a rate.
+class _SetupGroup extends StatelessWidget {
+  const _SetupGroup({required this.vendors});
+  final List<Vendor> vendors;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+          child: Text(l('finishSetup').replaceAll('{n}', '${vendors.length}'),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: s.lang == 'en' ? 0.8 : 0,
+                  color: AppColors.muted)),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(children: [
+            for (var i = 0; i < vendors.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: AppColors.divider),
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => VendorFormScreen(vendor: vendors[i]))),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(children: [
+                      Text(workPicture(vendors[i].presetKey, vendors[i].kind),
+                          style: const TextStyle(fontSize: 22)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(vendors[i].fullName(s.lang),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                          Text(
+                              l(vendors[i].kind == VendorKind.staff
+                                  ? 'setupSalarySub'
+                                  : 'setupPriceSub'),
+                              style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                        ]),
+                      ),
+                      Text(l(vendors[i].kind == VendorKind.staff ? 'setSalaryCta' : 'setPriceCta'),
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary)),
+                    ]),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ],
+    );
+  }
+}
+
 class _VendorCard extends StatelessWidget {
   const _VendorCard({required this.vendor});
   final Vendor vendor;
 
-  bool get _needsRate {
-    switch (vendor.kind) {
-      case VendorKind.staff:
-        return vendor.salary <= 0;
-      case VendorKind.delivery:
-      case VendorKind.fixed:
-      case VendorKind.dhobi:
-        return vendor.rate <= 0;
-    }
-  }
+  bool get _needsRate => _vendorNeedsRate(vendor);
 
   @override
   Widget build(BuildContext context) {
@@ -514,7 +592,7 @@ class _VendorCard extends StatelessWidget {
         break;
       case VendorKind.staff:
         subtitle =
-            '${l('leaves')}: ${qtyText(bill.absences)} / ${vendor.paidLeaves} · ${owed < 0 ? l('aheadBy').replaceAll('{x}', rupees(-owed)) : rupees(owed)}';
+            '${l('leavesOf').replaceAll('{n}', qtyText(bill.absences)).replaceAll('{m}', '${vendor.paidLeaves}')} · ${owed < 0 ? l('aheadBy').replaceAll('{x}', rupees(-owed)) : rupees(owed)}';
         break;
       case VendorKind.fixed:
         subtitle = '${l('fixedAuto')} · ${rupees(vendor.rate)}';

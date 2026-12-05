@@ -1681,7 +1681,7 @@ class _ExpensesListState extends State<ExpensesList> {
                         fontSize: 12,
                         letterSpacing: 1.2,
                         fontWeight: FontWeight.w700)),
-                Text(rupees(all),
+                Text(rupees(all.roundToDouble()),
                     style: const TextStyle(
                         color: Colors.white,
                         fontFamily: amountFont,

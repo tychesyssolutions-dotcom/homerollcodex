@@ -587,7 +587,7 @@ void main() {
     expect(find.byType(NavigationDestination), findsNWidgets(3));
     await tap(t, find.text('Full'));
     expect(s.simpleMode, isFalse);
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
     await finish(t);
   });
 }

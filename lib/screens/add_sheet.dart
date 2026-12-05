@@ -55,6 +55,21 @@ Future<void> showAddSheet(BuildContext context, {bool paymentsOnly = false}) asy
                           style: const TextStyle(fontSize: 26)),
                       title: Text(h.fullName(s.lang),
                           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                      // What they are owed now, so the right person is easy to pick.
+                      trailing: Builder(builder: (_) {
+                        final due = s.outstandingFor(h);
+                        return Text(
+                            due > 0.5
+                                ? rupees(due.roundToDouble())
+                                : due < -0.5
+                                    ? '+${rupees((-due).roundToDouble())}'
+                                    : '✓',
+                            style: TextStyle(
+                                fontFamily: amountFont,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: due > 0.5 ? AppColors.warnText : AppColors.success));
+                      }),
                       onTap: () => Navigator.pop(ctx, h),
                     ),
                 ],

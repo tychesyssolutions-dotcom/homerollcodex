@@ -154,7 +154,7 @@ void main() {
         payments: const [Payment(vendorId: 1, date: '2026-11-03', month: '2026-11', amount: 10000, kind: PaymentKind.advance)],
         upTo: DateTime(2026, 11, 30));
     expect(b.due, -1000);
-    expect(billRows(b, 'en').last.label, 'Nothing to give · ₹1,000 carried to next month');
+    expect(billRows(b, 'en').last.label, 'Nothing due now · ₹1,000 paid ahead for the coming days');
     expect(billExplain(b, 'en').last, contains("extra ₹1,000 comes off next month's bill"));
   });
 

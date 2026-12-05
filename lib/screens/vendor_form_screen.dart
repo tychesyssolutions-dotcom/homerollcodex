@@ -116,7 +116,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     _unit = TextEditingController(text: v?.unit ?? '');
     _salary = TextEditingController(
         text: num(v == null || v.kind != VendorKind.staff ? v?.salary : price));
-    _leaves = TextEditingController(text: (v?.paidLeaves ?? 0).toString());
+    _leaves = TextEditingController(text: (v?.paidLeaves ?? 2).toString());
     _phone = TextEditingController(text: copying ? '' : v?.phone ?? '');
     _upi = TextEditingController(text: copying ? '' : v?.upiId ?? '');
   }
@@ -165,7 +165,10 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             ),
         ],
       ),
-      body: Form(
+      // The body (not bottomNavigationBar) holds Save, so the Scaffold lifts
+      // it above the keyboard together with the field being typed in.
+      body: Column(children: [
+      Expanded(child: Form(
         key: _form,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -410,11 +413,20 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             ],
             if (_kind == VendorKind.delivery) ...[
               if (_priceEditable(s)) ...[
-                AmountBox(
-                  question: l(_isVisit ? 'askVisitRate' : 'askRate'),
-                  controller: _rate,
-                  hint: l('amountLater'),
-                  validator: numberValidator,
+                // Rebuilt as they type: an unusually big number gets a check hint.
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _rate,
+                  builder: (_, val, __) {
+                    final n = parseNum(val.text.trim()) ?? 0;
+                    return AmountBox(
+                      question: l(_isVisit ? 'askVisitRate' : 'askRate'),
+                      controller: _rate,
+                      hint: n > 1000
+                          ? l('bigAmountWarn').replaceAll('{x}', rupees(n))
+                          : l('amountLater'),
+                      validator: numberValidator,
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
               ],
@@ -446,11 +458,20 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             ],
             if (_kind == VendorKind.staff) ...[
               if (_priceEditable(s)) ...[
-                AmountBox(
-                  question: l('askSalary'),
-                  controller: _salary,
-                  hint: l('amountLater'),
-                  validator: numberValidator,
+                // Rebuilt as they type: an unusually big number gets a check hint.
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _salary,
+                  builder: (_, val, __) {
+                    final n = parseNum(val.text.trim()) ?? 0;
+                    return AmountBox(
+                      question: l('askSalary'),
+                      controller: _salary,
+                      hint: n > 30000
+                          ? l('bigAmountWarn').replaceAll('{x}', rupees(n))
+                          : l('amountLater'),
+                      validator: numberValidator,
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
               ],
@@ -612,19 +633,44 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
             const SizedBox(height: 16),
           ],
         ),
-      ),
-      // Save stays fixed at the bottom, always visible.
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-              backgroundColor: AppColors.success,
-              foregroundColor: AppColors.onStrong,
-              minimumSize: const Size.fromHeight(56)),
-          onPressed: () => _save(s),
-          child: Text(l('save'), style: const TextStyle(fontSize: 19)),
+      )),
+      // Save stays visible: at the bottom, or riding on top of the keyboard
+      // with "Next field" beside it while typing.
+      DecoratedBox(
+        decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            border: Border(top: BorderSide(color: AppColors.border))),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(children: [
+              if (MediaQuery.viewInsetsOf(context).bottom > 0) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                    onPressed: () => FocusScope.of(context).nextFocus(),
+                    child: Text(l('nextField'), style: const TextStyle(fontSize: 16)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      foregroundColor: AppColors.onStrong,
+                      minimumSize: const Size.fromHeight(56)),
+                  onPressed: () => _save(s),
+                  child: Text(l('save'), style: const TextStyle(fontSize: 19)),
+                ),
+              ),
+            ]),
+          ),
         ),
       ),
+      ]),
     );
   }
 
@@ -678,6 +724,24 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     // The price typed here is the STARTING price (new helper, first price,
     // or a new pay type). Later changes go through "change rate".
     final editable = _priceEditable(s);
+    // A slipped key (₹60,002 for ₹6,000) is easy to miss: ask before saving.
+    final limit = _kind == VendorKind.staff ? 30000 : (_kind == VendorKind.fixed ? 20000 : 1000);
+    if (editable && newPrice > limit) {
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(tr(s.lang, 'bigAmountWarn').replaceAll('{x}', rupees(newPrice))),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.lang, 'cancel'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.lang, 'save'))),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
 
     final work = _work!;
     final v = base.copyWith(

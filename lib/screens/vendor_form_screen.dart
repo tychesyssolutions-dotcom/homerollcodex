@@ -472,6 +472,18 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                     ),
                   ],
                 ),
+              // Earlier quantities, with a way to take back a wrong change.
+              if (widget.vendor != null)
+                Builder(builder: (_) {
+                  final cur = s.vendors.where((x) => x.id == widget.vendor!.id).firstOrNull;
+                  if (cur == null || cur.kind != VendorKind.delivery || cur.qtyHistory().length < 2) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                      padding: const EdgeInsets.only(top: 12), child: QtyHistory(
+                          vendor: cur,
+                          onRemoved: (q) => setState(() => _qty.text = qtyText(q))));
+                }),
             ],
             if (_kind == VendorKind.staff) ...[
               if (_priceEditable(s)) ...[
@@ -1088,6 +1100,80 @@ class _DhobiItemDialogState extends State<_DhobiItemDialog> {
           child: Text(widget.addLabel),
         ),
       ],
+    );
+  }
+}
+
+/// "Quantity history": newest first. A change in the bill running now can
+/// be removed if it was a mistake (the quantity before it applies again).
+class QtyHistory extends StatelessWidget {
+  const QtyHistory({super.key, required this.vendor, this.onRemoved});
+  final Vendor vendor;
+
+  /// After a change is removed, with the usual quantity now.
+  final void Function(double qty)? onRemoved;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    final v = vendor;
+    final unit = v.unitText(s.lang);
+    final rows = v.qtyHistory().reversed.toList();
+    return Card(
+      key: const Key('qtyHistory'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l('qtyHistory'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            for (final r in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                          l('fromDate').replaceAll('{d}', shortDate(s.lang, DateTime.parse(r.from))),
+                          style: const TextStyle(fontSize: 16)),
+                    ),
+                    Text('${qtyLabel(r.qty)} $unit'.trim(),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                    if (s.canRemoveQtyChange(v, r.from))
+                      IconButton(
+                        tooltip: l('delete'),
+                        icon: Icon(Icons.delete_outline, color: AppColors.warn),
+                        onPressed: () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              content: Text(l('qtyDeleteQ')
+                                  .replaceAll('{d}', shortDate(s.lang, DateTime.parse(r.from)))),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: Text(l('cancel'))),
+                                FilledButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: Text(l('delete'))),
+                              ],
+                            ),
+                          );
+                          if (ok != true) return;
+                          await s.removeQtyChange(v, r.from);
+                          final now = s.vendors.where((x) => x.id == v.id).firstOrNull;
+                          if (now != null) onRemoved?.call(now.defaultQty);
+                        },
+                      )
+                    else
+                      const SizedBox(width: 48),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

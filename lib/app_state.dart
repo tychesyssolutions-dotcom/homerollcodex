@@ -2189,6 +2189,63 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A quantity change from [from] can be removed while it is in the bill
+  /// running now; one in a closed bill stays, so that bill doesn't change.
+  bool canRemoveQtyChange(Vendor v, String from) =>
+      from.compareTo(v.startDate) > 0 && from.compareTo(ymd(qtyChangeFirstDay(v))) >= 0;
+
+  /// Removes the quantity change from [from] (a mistake): those days take
+  /// the quantity from before it again, up to the next change.
+  Future<void> removeQtyChange(Vendor v, String from) async {
+    if (!canRemoveQtyChange(v, from)) return;
+    final f = DateTime.parse(from);
+    final prevDay = ymd(DateTime(f.year, f.month, f.day - 1));
+    final prev = v.qtyOn(DateTime.parse(prevDay));
+    final later = v.qtyHistory().where((h) => h.from.compareTo(from) > 0).firstOrNull;
+    String? end; // last day this change covered (null: still running)
+    if (later != null) {
+      final g = DateTime.parse(later.from);
+      end = ymd(DateTime(g.year, g.month, g.day - 1));
+    }
+    // The helper's terms as stretches ending on a day; the last runs on.
+    final segs = <VendorTerms>[
+      ...v.oldTerms,
+      VendorTerms('9999-12-31', v.defaultQty, v.paidLeaves, v.weeklyOff, v.workDays,
+          paysDaily: v.paysDaily),
+    ];
+    void splitAt(String day) {
+      final i = segs.indexWhere((t) => t.until.compareTo(day) >= 0);
+      if (segs[i].until == day) return;
+      final t = segs[i];
+      segs.insert(i, VendorTerms(day, t.defaultQty, t.paidLeaves, t.weeklyOff, t.workDays,
+          paysDaily: t.paysDaily));
+    }
+
+    splitAt(prevDay);
+    if (end != null) splitAt(end);
+    for (var i = 0; i < segs.length; i++) {
+      final t = segs[i];
+      if (t.until.compareTo(prevDay) > 0 && (end == null || t.until.compareTo(end) <= 0)) {
+        segs[i] = VendorTerms(t.until, prev, t.paidLeaves, t.weeklyOff, t.workDays,
+            paysDaily: t.paysDaily);
+      }
+    }
+    // Next to each other with the same terms: one stretch.
+    bool same(VendorTerms a, VendorTerms b) =>
+        a.defaultQty == b.defaultQty &&
+        a.paidLeaves == b.paidLeaves &&
+        a.weeklyOff == b.weeklyOff &&
+        a.workDays == b.workDays &&
+        a.paysDaily == b.paysDaily;
+    for (var i = segs.length - 2; i >= 0; i--) {
+      if (same(segs[i], segs[i + 1])) segs.removeAt(i);
+    }
+    final last = segs.removeLast();
+    await _db.updateVendor(v.copyWith(defaultQty: last.defaultQty, oldTerms: segs));
+    await _reloadVendors();
+    notifyListeners();
+  }
+
   /// Changes [v]'s price (rate, salary or fixed amount) from [from]. Days
   /// before keep the old price, so past bills don't change. From the start
   /// date (or earlier) it becomes the starting price and later changes go.

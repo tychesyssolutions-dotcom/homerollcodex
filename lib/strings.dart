@@ -1071,6 +1071,8 @@ const Map<String, Map<String, String>> _t = {
   'qtyFromQ': {'en': "From which date?", 'te': "ఏ తేదీ నుండి?", 'hi': "किस तारीख़ से?"},
   'qtyFromBody': {'en': "Usual quantity {old} → {new}. Days before this date keep {old}.", 'te': "రోజూ వచ్చేది {old} → {new}. ఈ తేదీ ముందు రోజులకు {old} ఉంటుంది.", 'hi': "रोज़ का {old} → {new}। इस तारीख़ से पहले के दिन {old} ही रहेंगे।"},
   'fromToday': {'en': "From today", 'te': "ఈరోజు నుండి", 'hi': "आज से"},
+  'qtyHistory': {'en': "Quantity history", 'te': "పరిమాణం చరిత్ర", 'hi': "मात्रा का इतिहास"},
+  'qtyDeleteQ': {'en': "Remove the quantity change from {d}? The earlier quantity will apply again.", 'te': "{d} నాటి పరిమాణం మార్పు తీసేయాలా? ముందు పరిమాణమే మళ్ళీ వర్తిస్తుంది.", 'hi': "{d} वाला मात्रा बदलाव हटा दें? पहले वाली मात्रा फिर लगेगी।"},
   'pickDate': {'en': "Pick a date", 'te': "తేదీ ఎంచుకోండి", 'hi': "तारीख़ चुनें"},
   'noDate': {'en': "No date", 'te': "తేదీ వద్దు", 'hi': "कोई तारीख़ नहीं"},
   'remindAt': {'en': "Remind me at", 'te': "ఎప్పుడు గుర్తు చేయాలి", 'hi': "कब याद दिलाएँ"},

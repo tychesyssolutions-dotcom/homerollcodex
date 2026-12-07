@@ -120,6 +120,26 @@ class Vendor {
     return this;
   }
 
+  /// Usual quantity over time, oldest first: from which day (yyyy-MM-dd)
+  /// each quantity applied. The first one is from the start date.
+  List<({String from, double qty})> qtyHistory() {
+    final out = <({String from, double qty})>[];
+    var from = startDate;
+    void add(String f, double q) {
+      if (out.isNotEmpty && out.last.qty == q) return;
+      out.add((from: f, qty: q));
+    }
+
+    for (final t in oldTerms) {
+      if (t.until.compareTo(startDate) < 0) continue;
+      add(from, t.defaultQty);
+      final u = DateTime.parse(t.until);
+      from = ymd(DateTime(u.year, u.month, u.day + 1));
+    }
+    add(from, defaultQty);
+    return out;
+  }
+
   /// The usual quantity on [day]: a quantity changed from a date applies
   /// from that date on; earlier days keep the one they had.
   double qtyOn(DateTime day) {

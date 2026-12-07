@@ -801,8 +801,24 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
       billStartDay: _billStartDay,
       paysDaily: (_kind == VendorKind.delivery || _kind == VendorKind.dhobi) && _paysDaily,
     );
+    // A new usual quantity for a helper already coming: ask from which day,
+    // like a price change, so earlier days keep the quantity they had.
+    DateTime? qtyFrom;
+    if (old != null &&
+        old.kind == VendorKind.delivery &&
+        v.kind == VendorKind.delivery &&
+        old.defaultQty != v.defaultQty &&
+        s.qtyChangeFirstDay(old).isBefore(DateTime(s.now().year, s.now().month, s.now().day))) {
+      if (!mounted) return;
+      qtyFrom = await _askQtyFrom(s, old, v.defaultQty);
+      if (qtyFrom == null) return;
+    }
     if (old == null) {
       await s.addVendor(v);
+    } else if (qtyFrom != null) {
+      await s.updateVendor(v.copyWith(defaultQty: old.defaultQty));
+      final now = s.vendors.where((x) => x.id == old.id).firstOrNull;
+      if (now != null) await s.setUsualQty(now, v.defaultQty, qtyFrom);
     } else {
       await s.updateVendor(v);
     }
@@ -812,6 +828,37 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     messenger.showSnackBar(SnackBar(
         content: Text(tr(s.lang, old == null ? 'helperAdded' : 'helperSaved')
             .replaceAll('{name}', v.displayName(s.lang)))));
+  }
+
+  /// "From which date?" for a new usual quantity: today, or a day of the
+  /// bill running now. Null if closed.
+  Future<DateTime?> _askQtyFrom(AppState s, Vendor old, double qty) {
+    String l(String k) => tr(s.lang, k);
+    final t = s.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final first = s.qtyChangeFirstDay(old);
+    final unit = old.unitText(s.lang);
+    return showDialog<DateTime>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l('qtyFromQ')),
+        content: Text(l('qtyFromBody')
+            .replaceAll('{old}', '${qtyLabel(old.defaultQty)} $unit')
+            .replaceAll('{new}', '${qtyLabel(qty)} $unit')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l('cancel'))),
+          TextButton(
+            onPressed: () async {
+              final d = await safeDatePicker(
+                  context: ctx, initialDate: today, firstDate: first, lastDate: today);
+              if (d != null && ctx.mounted) Navigator.pop(ctx, d);
+            },
+            child: Text(l('pickDate')),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx, today), child: Text(l('fromToday'))),
+        ],
+      ),
+    );
   }
 
   static const _workKind = {

@@ -272,7 +272,7 @@ List<DayView> buildDays({
       days.add(DayView(
         date: date,
         status: DayStatus.came,
-        qty: vendor.defaultQty,
+        qty: vendor.qtyOn(date),
         recorded: false,
       ));
     }
@@ -346,7 +346,7 @@ MonthBill computeBill({
           gross += amount;
           priced.add((d.date, price, d.qty, amount));
           daily(d.date, amount, d.unpaid);
-          if (d.recorded && d.qty != vendor.defaultQty) {
+          if (d.recorded && d.qty != vendor.qtyOn(d.date)) {
             changed[d.date] = d.qty;
           }
         } else {
@@ -544,7 +544,7 @@ Map<DateTime, DayItem> periodDayItems({
           status: d.status,
           qty: came ? d.qty : 0,
           amount: came ? d.qty * priceOn(vendor, d.date) : 0,
-          unusual: d.recorded && (!came || d.qty != vendor.defaultQty),
+          unusual: d.recorded && (!came || d.qty != vendor.qtyOn(d.date)),
         );
       }
       break;

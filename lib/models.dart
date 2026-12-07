@@ -108,10 +108,26 @@ class Vendor {
             weeklyOff: t.weeklyOff,
             workDays: t.workDays,
             paysDaily: t.paysDaily ?? paysDaily,
-            oldTerms: const []);
+            // Kept, with today's quantity at the end, so [qtyOn] still
+            // finds a quantity changed part way through this bill.
+            oldTerms: [
+              ...oldTerms,
+              VendorTerms('9999-12-31', defaultQty, paidLeaves, weeklyOff, workDays,
+                  paysDaily: paysDaily),
+            ]);
       }
     }
     return this;
+  }
+
+  /// The usual quantity on [day]: a quantity changed from a date applies
+  /// from that date on; earlier days keep the one they had.
+  double qtyOn(DateTime day) {
+    final k = ymd(day);
+    for (final t in oldTerms) {
+      if (k.compareTo(t.until) <= 0) return t.defaultQty;
+    }
+    return defaultQty;
   }
 
   /// Last day the helper worked (yyyy-MM-dd), '' while they still come.

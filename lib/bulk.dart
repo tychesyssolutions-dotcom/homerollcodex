@@ -60,7 +60,7 @@ List<DayEntry> planRange({
       vendorId: vendor.id!,
       date: ymd(d),
       status: status,
-      qty: status == DayStatus.came ? (qty ?? vendor.defaultQty) : 0,
+      qty: status == DayStatus.came ? (qty ?? vendor.qtyOn(d)) : 0,
       note: note,
     ));
   }

@@ -552,6 +552,9 @@ class _MonthTable extends StatelessWidget {
               .fold(0.0, (a, x) => a + x.amount) +
           b.paidDaily;
       final left = b.due + s.previousBalanceFor(v, pm);
+      final earned = b.gross + b.extrasTotal;
+      final wb = s.expectedBillFor(v, pm);
+      final whole = wb.gross + wb.extrasTotal;
       final days = switch (v.kind) {
         VendorKind.staff =>
           b.daysWorked == 1 ? l('oneDay') : l('nDays').replaceAll('{n}', qtyText(b.daysWorked)),
@@ -590,13 +593,12 @@ class _MonthTable extends StatelessWidget {
                   Text(
                     [
                       if (days != null) days,
-                      if (v.kind == VendorKind.staff &&
-                          v.salary > 0 &&
-                          month.year == s.now().year &&
-                          month.month == s.now().month)
-                        l('earnedOfMonthly')
-                            .replaceAll('{e}', rupees((b.gross + b.extrasTotal).roundToDouble()))
-                            .replaceAll('{m}', rupees(v.salary))
+                      // Bill still running: earned so far of the whole month
+                      // (today's salary or price, so a raise shows).
+                      if (whole > earned + 0.5)
+                        l(s.expectedIsEstimate(v) ? 'earnedOfAbout' : 'earnedOfMonthly')
+                            .replaceAll('{e}', rupees(earned.roundToDouble()))
+                            .replaceAll('{m}', rupees(whole.roundToDouble()))
                       else
                         '${l('bill')} ${rupees((b.gross + b.extrasTotal).roundToDouble())}',
                       '${l('paidCol')} ${rupees((paid).roundToDouble())}',
@@ -676,6 +678,7 @@ class _MonthTable extends StatelessWidget {
       }
     }
     if (rows.isEmpty) return const SizedBox.shrink();
+    final sum = s.helpersMonth(month);
 
     return Card(
       child: Padding(
@@ -686,6 +689,7 @@ class _MonthTable extends StatelessWidget {
             Text(l('monthTable'),
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
+            if (sum.expected > 0) _HelpersSummary(sum: sum),
             ...rows,
           ],
         ),
@@ -847,5 +851,65 @@ void _openPart(BuildContext context, AppState s, _Part p) {
     openGroceries(context, s);
   } else {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentsScreen(initialPart: 1)));
+  }
+}
+
+/// Top of the month table: what all helpers come to this month, how much of
+/// it is earned up to today, and what is owed now (not the whole month).
+class _HelpersSummary extends StatelessWidget {
+  const _HelpersSummary({required this.sum});
+  final ({double expected, double earned, double paid, double owed, bool estimate, bool running})
+      sum;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    String l(String k) => tr(s.lang, k);
+    String r(double x) => rupees(x.roundToDouble());
+    final muted = TextStyle(fontSize: 13, color: AppColors.muted);
+    final money = [
+      l('paidX').replaceAll('{x}', r(sum.paid)),
+      l('owedNowX').replaceAll('{x}', r(sum.owed)),
+    ].join(' · ');
+    return Container(
+      key: const Key('helpersSummary'),
+      margin: const EdgeInsets.only(top: 6, bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(l(sum.running ? 'helpersThisMonth' : 'helpersMonthTotal'),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        if (sum.running) ...[
+          Text(l(sum.estimate ? 'expectedAboutMonth' : 'expectedMonth').replaceAll('{x}', r(sum.expected)),
+              style: TextStyle(
+                  fontFamily: amountFont, fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink)),
+          Text(l('earnedSoFarX').replaceAll('{x}', r(sum.earned)), style: muted),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: sum.expected <= 0 ? 0 : (sum.earned / sum.expected).clamp(0.0, 1.0),
+              minHeight: 8,
+              backgroundColor: AppColors.divider,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 6),
+        ] else
+          Text(r(sum.earned),
+              style: TextStyle(
+                  fontFamily: amountFont, fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink)),
+        Text(money, style: muted),
+        if (sum.running && sum.owed < sum.expected - 0.5)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(l('expectedNote'), style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          ),
+      ]),
+    );
   }
 }

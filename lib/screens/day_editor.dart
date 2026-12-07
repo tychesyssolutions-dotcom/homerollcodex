@@ -91,7 +91,7 @@ Future<void> editDay(BuildContext context, AppState s, Vendor vendor, DateTime d
         _ => (c: AppColors.muted, i: Icons.event_busy),
       };
 
-  var qty = v.status == DayStatus.came && v.qty > 0 ? v.qty : vendor.defaultQty;
+  var qty = v.status == DayStatus.came && v.qty > 0 ? v.qty : vendor.qtyOn(day);
   final step = vendor.qtyStep;
 
   final choice = await showModalBottomSheet<Object>(

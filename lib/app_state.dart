@@ -2152,6 +2152,43 @@ class AppState extends ChangeNotifier {
     ]);
   }
 
+  /// The earliest day a new usual quantity can start: the start of the bill
+  /// running now (closed bills never change), or the start date if later.
+  DateTime qtyChangeFirstDay(Vendor v) {
+    final pm = currentPeriodMonth(v);
+    final start = periodFor(v, pm.year, pm.month).start;
+    final began = DateTime.parse(v.startDate);
+    return began.isAfter(start) ? began : start;
+  }
+
+  /// Changes [v]'s usual quantity from [from] on, like a price change: days
+  /// before [from] keep the quantity they had. [from] is kept within the
+  /// bill running now, from [qtyChangeFirstDay] to today.
+  Future<void> setUsualQty(Vendor v, double qty, DateTime from) async {
+    final first = qtyChangeFirstDay(v);
+    final today = now();
+    var f = DateTime(from.year, from.month, from.day);
+    if (f.isBefore(first)) f = first;
+    if (f.isAfter(today)) f = DateTime(today.year, today.month, today.day);
+    final until = ymd(DateTime(f.year, f.month, f.day - 1));
+    final before = v.qtyOn(DateTime(f.year, f.month, f.day - 1));
+    // Changes from [f] on are replaced by this one.
+    final kept = v.oldTerms.where((t) => t.until.compareTo(until) < 0).toList();
+    final covering = v.oldTerms.where((t) => t.until.compareTo(until) >= 0).firstOrNull;
+    final terms = [
+      ...kept,
+      // Days before [f] keep their quantity (none to keep from the start date).
+      if (until.compareTo(v.startDate) >= 0 &&
+          (before != qty || covering?.until == until))
+        VendorTerms(until, before, covering?.paidLeaves ?? v.paidLeaves,
+            covering?.weeklyOff ?? v.weeklyOff, covering?.workDays ?? v.workDays,
+            paysDaily: covering?.paysDaily ?? v.paysDaily),
+    ];
+    await _db.updateVendor(v.copyWith(defaultQty: qty, oldTerms: terms));
+    await _reloadVendors();
+    notifyListeners();
+  }
+
   /// Changes [v]'s price (rate, salary or fixed amount) from [from]. Days
   /// before keep the old price, so past bills don't change. From the start
   /// date (or earlier) it becomes the starting price and later changes go.
@@ -2198,7 +2235,7 @@ class AppState extends ChangeNotifier {
       vendorId: v.id!,
       date: ymd(day),
       status: status,
-      qty: e?.qty ?? (status == DayStatus.came ? v.defaultQty : 0),
+      qty: e?.qty ?? (status == DayStatus.came ? v.qtyOn(day) : 0),
       note: e?.note ?? '',
       unpaid: unpaid,
     ));
@@ -2351,6 +2388,68 @@ class AppState extends ChangeNotifier {
   /// The bill running today.
   MonthBill currentBill(Vendor v) => billFor(v, currentPeriodMonth(v));
 
+  /// The whole bill for the period, counting the days still to come as
+  /// usual (staff present, the usual quantity, leaves already marked kept).
+  /// Same as [billFor] once the period is over. Dhobi and on-demand visits
+  /// can't be guessed, so they stay at what was earned.
+  MonthBill expectedBillFor(Vendor v, DateTime periodMonth) {
+    final p = periodFor(v, periodMonth.year, periodMonth.month);
+    return computeBill(
+      vendor: v,
+      year: periodMonth.year,
+      month: periodMonth.month,
+      entries: _entriesAround(p.end),
+      payments: _months[p.key]?.payments ?? const [],
+      upTo: p.end,
+      wholeRupees: wholeRupees,
+    );
+  }
+
+  /// Delivery amounts ahead are a guess (the quantity can change): shown
+  /// as "about". Salary and fixed amounts are known.
+  bool expectedIsEstimate(Vendor v) =>
+      v.kind == VendorKind.delivery && !(v.isVisit && v.workDays == 0 && v.weeklyOff == 0);
+
+  /// All helpers' bills shown for calendar month [month]: the whole month
+  /// expected, earned up to today, paid, and still owed now.
+  ({double expected, double earned, double paid, double owed, bool estimate, bool running})
+      helpersMonth(DateTime month) {
+    double expected = 0, earned = 0, paid = 0, owed = 0;
+    var estimate = false, running = false;
+    final n = now();
+    final today = DateTime(n.year, n.month, n.day);
+    for (final v in vendors) {
+      final pm = periodMonthInView(v, month);
+      final b = billFor(v, pm);
+      final whole = expectedBillFor(v, pm);
+      final e = b.gross + b.extrasTotal;
+      final x = whole.gross + whole.extrasTotal;
+      if (e <= 0 && x <= 0) continue;
+      earned += e;
+      expected += x;
+      paid += paymentsFor(v, pm)
+              .where((p) => p.kind != PaymentKind.extra)
+              .fold(0.0, (a, p) => a + p.amount) +
+          b.paidDaily;
+      final left = b.due + previousBalanceFor(v, pm);
+      if (left > 0) owed += left;
+      if (x > e) {
+        running = true;
+        if (expectedIsEstimate(v)) estimate = true;
+      } else if (!periodFor(v, pm.year, pm.month).end.isBefore(today)) {
+        running = true;
+      }
+    }
+    return (
+      expected: roundRupees(expected),
+      earned: roundRupees(earned),
+      paid: roundRupees(paid),
+      owed: roundRupees(owed),
+      estimate: estimate,
+      running: running,
+    );
+  }
+
   /// Day-by-day amounts for one helper in CALENDAR month [month].
   /// What today adds to this helper's bill (₹), for the Today cards.
   double todayAmount(Vendor v) {
@@ -2485,7 +2584,7 @@ class AppState extends ChangeNotifier {
       vendorId: v.id!,
       date: ymd(day),
       status: status,
-      qty: qty ?? (status == DayStatus.came ? v.defaultQty : 0),
+      qty: qty ?? (status == DayStatus.came ? v.qtyOn(day) : 0),
       unpaid: unpaid ?? before?.unpaid ?? false,
       note: note,
     ));

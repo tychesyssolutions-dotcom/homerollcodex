@@ -964,9 +964,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<int> deleteBill(RecurringBill b) async {
+    // A card takes its card EMIs with it (restoring brings both back).
     final binId = await _db.trashRows(
-        'bill', '${expenseCat(b.category).emoji} ${b.fullTitle(lang)}', [('bills', 'id = ?', [b.id])],
-        at: now());
+        'bill', '${expenseCat(b.category).emoji} ${b.fullTitle(lang)}', [
+      ('bills', 'id = ?', [b.id]),
+      if (b.isCard) ('bills', 'parent_id = ?', [b.id]),
+    ], at: now());
     bills = await _db.bills();
     notifyListeners();
     unawaited(syncAlerts());

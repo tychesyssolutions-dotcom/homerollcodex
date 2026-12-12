@@ -610,11 +610,23 @@ class _PayAllScreenState extends State<PayAllScreen> {
 
   double _amountOf(Vendor v) => parseAmount(_amt[v.id!]!.text.trim()) ?? 0;
 
+  /// A ticked helper's amount that can't be paid: empty, 0, minus, words or
+  /// too big. Shown under the box, and Save waits for it.
+  String? _amountError(Vendor v, String lang) {
+    if (!_on[v.id!]!) return null;
+    final text = _amt[v.id!]!.text.trim();
+    final n = parseNum(text);
+    if (n == null || n <= 0) return tr(lang, 'invalidNumber');
+    if (n > maxAmount) return tr(lang, 'tooBig');
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
     final picked = _owed.where((v) => _on[v.id!]! && _amountOf(v) > 0).toList();
+    final anyBad = _owed.any((v) => _amountError(v, s.lang) != null);
     final total = picked.fold(0.0, (a, v) => a + _amountOf(v));
     return Scaffold(
       appBar: AppBar(title: Text(l('payAllTitle'))),
@@ -630,7 +642,7 @@ class _PayAllScreenState extends State<PayAllScreen> {
                     backgroundColor: AppColors.success,
                     foregroundColor: AppColors.onStrong,
                     minimumSize: const Size.fromHeight(60)),
-                onPressed: picked.isEmpty || _saving ? null : () => _save(s, picked),
+                onPressed: picked.isEmpty || anyBad || _saving ? null : () => _save(s, picked),
                 child: Text(
                     l('payAllSave')
                         .replaceAll('{n}', '${picked.length}')
@@ -673,7 +685,8 @@ class _PayAllScreenState extends State<PayAllScreen> {
                         textAlign: TextAlign.end,
                         style: const TextStyle(
                             fontFamily: amountFont, fontSize: 18, fontWeight: FontWeight.w700),
-                        decoration: const InputDecoration(prefixText: '₹ ', isDense: true),
+                        decoration: InputDecoration(
+                            prefixText: '₹ ', isDense: true, errorText: _amountError(v, s.lang)),
                         onChanged: (_) => setState(() {}),
                       ),
                     ),

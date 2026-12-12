@@ -283,6 +283,8 @@ class _PayBillSheetState extends State<_PayBillSheet> {
             final total = parseAmount(_total.text) ?? 0;
             final now = parseAmount(_now.text) ?? 0;
             final left = total - paidSoFar - (inParts || _part ? now : total);
+            // More than what's left: say so, and let them raise the bill.
+            final over = inParts && now > 0 && now + paidSoFar > total + 0.005;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -294,6 +296,18 @@ class _PayBillSheetState extends State<_PayBillSheet> {
                       style: TextStyle(fontSize: 15, color: AppColors.muted)),
                   const SizedBox(height: 10),
                   AmountBox(question: l('partHowMuchNow'), controller: _now),
+                  if (over) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                        _fill(l('partTooMuch'), {
+                          'x': rupees(now),
+                          'y': rupees(roundRupees(total - paidSoFar < 0 ? 0 : total - paidSoFar)),
+                        }),
+                        key: const Key('partTooMuch'),
+                        style: TextStyle(fontSize: 15, color: AppColors.warn, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 10),
+                    AmountBox(question: l('partBillAmount'), controller: _total),
+                  ],
                 ] else ...[
                   AmountBox(question: l('partBillAmount'), controller: _total),
                   const SizedBox(height: 12),

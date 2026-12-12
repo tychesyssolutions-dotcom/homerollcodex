@@ -34,7 +34,7 @@ List<BillRow> billRows(MonthBill b, String lang, {double previous = 0}) {
       }
       final leaveCut = roundRupees(b.deduction - b.unpaidLeaveCut);
       if (leaveCut > 0) {
-        add('${l('leaves')}: ${l('leavesUsedFree').replaceAll('{n}', qtyText(b.absences)).replaceAll('{m}', '${v.paidLeaves}')}',
+        add('${l('leaves')}: ${l('leavesUsedFree').replaceAll('{n}', qtyText(b.absences)).replaceAll('{m}', qtyText(b.paidLeaves))}',
             '− ${rupees(leaveCut)}', -1);
       } else if (b.absences > 0) {
         add('${l('leaves')}: ${qtyText(b.absences)}', rupees(0));
@@ -113,7 +113,8 @@ List<String> billExplain(MonthBill b, String lang,
   String rate(double x) => rupees(wholeRupees ? x.roundToDouble() : roundRupees(x));
   switch (v.kind) {
     case VendorKind.staff:
-      final days = b.period.days;
+      // A day is salary ÷ 30 when agreed so, else ÷ the days in this bill.
+      final days = v.dayBase == 30 ? 30 : b.period.days;
       for (final p in b.priceParts.isEmpty ? [null] : b.priceParts) {
         final salary = p?.price ?? v.salary;
         if (salary <= 0) continue;
@@ -125,7 +126,7 @@ List<String> billExplain(MonthBill b, String lang,
       }
       final perDay = (b.priceParts.isEmpty ? v.salary : b.priceParts.last.price) / days;
       if (b.absences > 0) {
-        final covered = b.absences < v.paidLeaves ? b.absences : v.paidLeaves.toDouble();
+        final covered = b.absences < b.paidLeaves ? b.absences : b.paidLeaves;
         final cut = b.absences - covered;
         out.add(cut > 0
             ? f('whyLeavesCut', {

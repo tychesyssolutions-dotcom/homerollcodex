@@ -79,6 +79,30 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     if (mounted) showSaved(context, s.lang);
   }
 
+  /// New usual quantity, then from which day (days before keep theirs).
+  Future<void> _changeQty(AppState s, Vendor v) async {
+    String l(String k) => tr(s.lang, k);
+    final r = await askNumber(context,
+        lang: s.lang,
+        title: l('usualQty'),
+        label: v.unit.isEmpty ? l('quantity') : v.unitText(s.lang),
+        initial: v.defaultQty);
+    if (r == null || r.value <= 0 || r.value == v.defaultQty || !mounted) return;
+    final t = s.now();
+    final today = DateTime(t.year, t.month, t.day);
+    // Nothing earlier in this bill to keep: it starts today.
+    final from = s.qtyChangeFirstDay(v).isBefore(today)
+        ? await askQtyFrom(context, s, v, r.value)
+        : today;
+    if (from == null) return;
+    await s.setUsualQty(v, r.value, from);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(l('qtyChanged')
+            .replaceAll('{q}', '${qtyLabel(r.value)} ${v.unitText(s.lang)}'.trim())
+            .replaceAll('{d}', shortDate(s.lang, from)))));
+  }
+
   Future<void> _changeMonth(AppState s, Vendor v, int delta) async {
     final m = DateTime(_month.year, _month.month + delta);
     if (m.isAfter(s.currentPeriodMonth(v))) return;
@@ -198,6 +222,19 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
               ),
             ],
           ),
+          // Usual quantity, changed from a date like the price.
+          if (v.kind == VendorKind.delivery &&
+              !(v.isVisit && v.workDays == 0 && v.weeklyOff == 0)) ...[
+            const SizedBox(height: 10),
+            ActionTile(
+              key: const Key('changeQty'),
+              icon: Icons.local_drink_outlined,
+              tint: const Color(0xFF2E7D6B),
+              label: l('changeQtyBtn')
+                  .replaceAll('{q}', '${qtyLabel(v.defaultQty)} ${v.unitText(s.lang)}'.trim()),
+              onTap: () => _changeQty(s, v),
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             children: [
@@ -531,7 +568,7 @@ class _Summary extends StatelessWidget {
       case VendorKind.staff:
         rows.add(SummaryRow(l('salary'), rupees(priceOn(bill.vendor, bill.period.end))));
         rows.add(SummaryRow(
-            l('leaves'), l('leavesUsedFree').replaceAll('{n}', qtyText(bill.absences)).replaceAll('{m}', '${bill.vendor.paidLeaves}')));
+            l('leaves'), l('leavesUsedFree').replaceAll('{n}', qtyText(bill.absences)).replaceAll('{m}', qtyText(bill.paidLeaves))));
         if (bill.deduction > 0) {
           rows.add(SummaryRow(l('deduction'), '− ${rupees(bill.deduction)}'));
         }

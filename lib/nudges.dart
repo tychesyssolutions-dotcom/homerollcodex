@@ -5,7 +5,7 @@ import 'billing.dart';
 import 'grocery.dart';
 import 'models.dart';
 import 'strings.dart';
-import 'theme.dart' show rupees;
+import 'theme.dart' show rupees, qtyText;
 
 enum NudgeAction { openHelper, addBonus, openGroceries, openBills, nameBills, none }
 
@@ -86,11 +86,11 @@ List<Nudge> computeNudges(NudgeInput i) {
     // 2. Paid leaves used up this month (more absences will be cut).
     if (v.kind == VendorKind.staff && v.paidLeaves > 0) {
       final b = i.bill(v);
-      if (b.absences >= v.paidLeaves) {
+      if (b.paidLeaves > 0 && b.absences >= b.paidLeaves) {
         out.add(Nudge('leaves-${v.id}-${b.period.key}', '📅',
             l('nudgeLeaves')
                 .replaceAll('{name}', who(v))
-                .replaceAll('{n}', '${v.paidLeaves}'),
+                .replaceAll('{n}', qtyText(b.paidLeaves)),
             NudgeAction.openHelper,
             vendorId: v.id));
       }

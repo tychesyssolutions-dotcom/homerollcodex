@@ -72,6 +72,18 @@ flutter {
     source = "../.."
 }
 
+// A Play Store bundle signed with the debug key is refused at upload: stop
+// the bundle build without the release key. A release APK for trying on a
+// phone still builds, with the debug key.
+gradle.taskGraph.whenReady {
+    val bundling = allTasks.any { it.path == ":app:bundleRelease" }
+    if (bundling && !keyProps.containsKey("storeFile")) {
+        throw GradleException(
+            "No release key: add android/key.properties (storeFile, storePassword, " +
+                "keyAlias, keyPassword) before building the Play Store bundle.")
+    }
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // FileProvider, to hand a card picture to WhatsApp.

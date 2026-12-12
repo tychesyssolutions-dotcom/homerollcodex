@@ -39,6 +39,44 @@ class BillPeriod {
 BillPeriod periodFor(Vendor v, int year, int month) =>
     BillPeriod(v.billStartDay, year, month);
 
+/// Days of [p] the helper is with the household: from their start date to
+/// their last day. A whole bill is [BillPeriod.days].
+int activeDays(Vendor v, BillPeriod p) {
+  var a = p.start, b = p.end;
+  final start = _parse(v.startDate);
+  if (start.isAfter(a)) a = start;
+  if (v.endDate.isNotEmpty) {
+    final end = _parse(v.endDate);
+    if (end.isBefore(b)) b = end;
+  }
+  if (b.isBefore(a)) return 0;
+  return DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays + 1;
+}
+
+/// Paid leaves for the bill [p]: the monthly number, or for a part month
+/// (joined or left in it) their share, to the nearest half day.
+double paidLeavesIn(Vendor v, BillPeriod p) {
+  final active = activeDays(v, p);
+  if (active >= p.days) return v.paidLeaves.toDouble();
+  return (v.paidLeaves * active / p.days * 2).round() / 2;
+}
+
+/// Fixed amount for the bill [p] at [price]: the whole amount, or for a
+/// part month (started or stopped in it) the share for those days.
+double fixedAmountIn(Vendor v, BillPeriod p, double price) {
+  final active = activeDays(v, p);
+  return active >= p.days ? price : price * active / p.days;
+}
+
+/// What one staff day is worth, earned and cut: the salary ÷ the days in
+/// the bill. With "÷ 30" ([Vendor.dayBase]) an absence cuts salary ÷ 30, and
+/// the days present make up the rest, so a full month is still the salary.
+({double earn, double cut}) staffDay(Vendor v, DateTime day, BillPeriod p) {
+  final price = priceOn(v, day);
+  final earn = price / p.days;
+  return (earn: earn, cut: v.dayBase == 30 ? price / 30 : earn);
+}
+
 /// The month (first of month) of the period that contains [date].
 DateTime periodMonthOf(Vendor v, DateTime date) => date.day >= v.billStartDay
     ? DateTime(date.year, date.month)
@@ -87,6 +125,9 @@ class MonthBill {
   /// Staff: absences (half day = 0.5), and the part beyond paid leaves.
   final double absences;
   final double unpaidAbsences;
+
+  /// Staff: paid leaves for this bill (a share of them for a part month).
+  final double paidLeaves;
 
   /// Staff: days marked "unpaid leave" (always cut, apart from [absences]).
   final double unpaidLeaveDays;
@@ -162,6 +203,7 @@ class MonthBill {
     this.dhobiTypes = const {},
     this.unpaidLeaveDays = 0,
     this.unpaidLeaveCut = 0,
+    this.paidLeaves = 0,
   });
 
   /// Still to pay for this period.
@@ -312,7 +354,7 @@ MonthBill computeBill({
 
   final days = buildDays(
       vendor: vendor, year: year, month: month, entries: entries, upTo: upTo);
-  final total = period.days;
+  final leavesAllowed = paidLeavesIn(vendor, period);
   final skipped = <DateTime>[];
   final changed = <DateTime, double>{};
   final priced = <(DateTime, double, double, double)>[]; // date, price, units, amount
@@ -358,9 +400,9 @@ MonthBill computeBill({
     case VendorKind.staff:
       // Daily rate = that day's salary ÷ days in this bill period. Paid
       // leaves cover the earliest absences first.
-      var paidLeft = vendor.paidLeaves.toDouble();
+      var paidLeft = leavesAllowed;
       for (final d in days) {
-        final perDay = priceOn(vendor, d.date) / total;
+        final day = staffDay(vendor, d.date, period);
         double share = 1;
         switch (d.status) {
           case DayStatus.came:
@@ -383,7 +425,7 @@ MonthBill computeBill({
           case DayStatus.unpaidLeave:
             // Agreed unpaid: always cut, paid leaves stay for other days.
             unpaidLeaves += 1;
-            unpaidCut += perDay;
+            unpaidCut += day.cut;
             skipped.add(d.date);
             share = 0;
             break;
@@ -393,12 +435,14 @@ MonthBill computeBill({
           case DayStatus.returned:
             break;
         }
-        deduction += perDay * (1 - share);
-        gross += perDay * share;
-        priced.add((d.date, priceOn(vendor, d.date), 1, perDay));
-        daily(d.date, perDay * share, d.unpaid);
+        final earned = day.earn - day.cut * (1 - share);
+        deduction += day.cut * (1 - share);
+        gross += earned;
+        priced.add((d.date, priceOn(vendor, d.date), 1, day.earn));
+        daily(d.date, earned, d.unpaid);
       }
-      unpaid = absences - vendor.paidLeaves;
+      if (gross < 0) gross = 0; // ÷ 30 in a 31-day month, absent throughout
+      unpaid = absences - leavesAllowed;
       if (unpaid < 0) unpaid = 0;
       unpaid += unpaidLeaves;
       break;
@@ -406,8 +450,9 @@ MonthBill computeBill({
     case VendorKind.fixed:
       // Fixed amount at the price on the first counted day of the period.
       if (days.isNotEmpty) {
-        gross = priceOn(vendor, days.first.date);
-        priced.add((days.first.date, gross, 1, gross));
+        final price = priceOn(vendor, days.first.date);
+        gross = fixedAmountIn(vendor, period, price);
+        priced.add((days.first.date, price, 1, gross));
       }
       break;
 
@@ -456,6 +501,7 @@ MonthBill computeBill({
     absences: absences,
     unpaidAbsences: unpaid,
     unpaidLeaveDays: unpaidLeaves,
+    paidLeaves: leavesAllowed,
     unpaidLeaveCut: money(unpaidCut),
     gross: money(gross),
     deduction: money(deduction),
@@ -550,9 +596,9 @@ Map<DateTime, DayItem> periodDayItems({
       break;
 
     case VendorKind.staff:
-      var paidLeft = vendor.paidLeaves.toDouble();
+      var paidLeft = paidLeavesIn(vendor, period);
       for (final d in days()) {
-        final perDay = priceOn(vendor, d.date) / period.days;
+        final day = staffDay(vendor, d.date, period);
         double share; // fraction of the daily rate earned
         switch (d.status) {
           case DayStatus.skipped:
@@ -575,7 +621,7 @@ Map<DateTime, DayItem> periodDayItems({
           day: d.date.day,
           status: d.status,
           qty: 0,
-          amount: perDay * share,
+          amount: day.earn - day.cut * (1 - share),
           unusual: d.recorded && d.status != DayStatus.came,
         );
       }
@@ -589,7 +635,7 @@ Map<DateTime, DayItem> periodDayItems({
             day: first.day,
             status: null,
             qty: 0,
-            amount: priceOn(vendor, first),
+            amount: fixedAmountIn(vendor, period, priceOn(vendor, first)),
             unusual: false);
       }
       break;

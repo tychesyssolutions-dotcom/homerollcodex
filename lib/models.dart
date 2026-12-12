@@ -88,6 +88,10 @@ class Vendor {
   /// up for month end (a day can still be marked "not paid yet").
   final bool paysDaily;
 
+  /// Staff: a day's salary is the salary ÷ 30 when 30, else ÷ the days in
+  /// the bill (28–31). A full month always pays the full salary.
+  final int dayBase;
+
   /// Price changes after the start date, oldest first. Not stored in the
   /// vendors table (see the `rates` table); [rate]/[salary] is the price
   /// from the start date until the first change.
@@ -108,12 +112,13 @@ class Vendor {
             weeklyOff: t.weeklyOff,
             workDays: t.workDays,
             paysDaily: t.paysDaily ?? paysDaily,
+            dayBase: t.dayBase,
             // Kept, with today's quantity at the end, so [qtyOn] still
             // finds a quantity changed part way through this bill.
             oldTerms: [
               ...oldTerms,
               VendorTerms('9999-12-31', defaultQty, paidLeaves, weeklyOff, workDays,
-                  paysDaily: paysDaily),
+                  paysDaily: paysDaily, dayBase: dayBase),
             ]);
       }
     }
@@ -179,6 +184,7 @@ class Vendor {
     this.personAlt = const {},
     this.itemRates = const {},
     this.paysDaily = false,
+    this.dayBase = 0,
     this.rateChanges = const [],
     this.endDate = '',
     this.active = true,
@@ -204,6 +210,7 @@ class Vendor {
     Map<String, String>? personAlt,
     Map<String, double>? itemRates,
     bool? paysDaily,
+    int? dayBase,
     List<RateChange>? rateChanges,
     String? endDate,
     bool? active,
@@ -230,6 +237,7 @@ class Vendor {
       personAlt: personAlt ?? this.personAlt,
       itemRates: itemRates ?? this.itemRates,
       paysDaily: paysDaily ?? this.paysDaily,
+      dayBase: dayBase ?? this.dayBase,
       rateChanges: rateChanges ?? this.rateChanges,
       endDate: endDate ?? this.endDate,
       active: active ?? this.active,
@@ -299,6 +307,7 @@ class Vendor {
         'person_alt': personAlt.isEmpty ? '' : jsonEncode(personAlt),
         'item_rates': itemRates.isEmpty ? '' : jsonEncode(itemRates),
         'pays_daily': paysDaily ? 1 : 0,
+        'day_base': dayBase,
         'end_date': endDate,
         'active': active ? 1 : 0,
         'start_date': startDate,
@@ -324,6 +333,7 @@ class Vendor {
         personAlt: _altFrom(m['person_alt']),
         itemRates: _numMap(m['item_rates']),
         paysDaily: ((m['pays_daily'] as int?) ?? 0) == 1,
+        dayBase: (m['day_base'] as int?) ?? 0,
         endDate: (m['end_date'] as String?) ?? '',
         active: (m['active'] as int) == 1,
         startDate: m['start_date'] as String,
@@ -335,13 +345,16 @@ class Vendor {
 /// up to [until] (yyyy-MM-dd, inclusive).
 class VendorTerms {
   const VendorTerms(this.until, this.defaultQty, this.paidLeaves, this.weeklyOff, this.workDays,
-      {this.paysDaily});
+      {this.paysDaily, this.dayBase = 0});
   final String until;
   final double defaultQty;
   final int paidLeaves;
   final int weeklyOff;
   final int workDays;
   final bool? paysDaily;
+
+  /// [Vendor.dayBase] then (0 for terms kept before it existed).
+  final int dayBase;
 
   Map<String, Object> toJson() => {
         'until': until,
@@ -350,6 +363,7 @@ class VendorTerms {
         'off': weeklyOff,
         'days': workDays,
         if (paysDaily != null) 'daily': paysDaily!,
+        if (dayBase != 0) 'base': dayBase,
       };
 
   static List<VendorTerms> listFrom(Object? v) {
@@ -359,7 +373,7 @@ class VendorTerms {
         for (final m in jsonDecode(v) as List)
           VendorTerms(m['until'] as String, (m['qty'] as num).toDouble(), m['leaves'] as int,
               m['off'] as int, m['days'] as int,
-              paysDaily: m['daily'] as bool?),
+              paysDaily: m['daily'] as bool?, dayBase: (m['base'] as int?) ?? 0),
       ]..sort((a, b) => a.until.compareTo(b.until));
     } catch (_) {
       return const [];

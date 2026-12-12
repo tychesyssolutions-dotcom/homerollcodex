@@ -317,7 +317,7 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
             if (!none && v != null && v.kind == VendorKind.staff && v.paidLeaves > 0) ...[
               const SizedBox(height: 4),
               Text(
-                  '${l('leaves')}: ${l('leavesUsedFree').replaceAll('{n}', qtyText(s.billFor(v, DateTime(s.now().year, s.now().month)).absences)).replaceAll('{m}', '${v.paidLeaves}')}',
+                  '${l('leaves')}: ${l('leavesUsedFree').replaceAll('{n}', qtyText(s.billFor(v, DateTime(s.now().year, s.now().month)).absences)).replaceAll('{m}', qtyText(s.billFor(v, DateTime(s.now().year, s.now().month)).paidLeaves))}',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 15, color: AppColors.muted)),
             ],

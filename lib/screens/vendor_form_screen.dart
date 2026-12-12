@@ -43,6 +43,9 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
   late int _billStartDay;
   late bool _paysDaily;
 
+  /// Staff: a day's pay is salary ÷ 30 (else ÷ the days in the month).
+  late bool _by30;
+
   /// The work: a setup-list key ('milk', 'maid'...), '' for "other" (then
   /// [_name] is what they call it), or null while nothing is picked.
   String? _work;
@@ -89,6 +92,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     ];
     _billStartDay = v?.billStartDay ?? 1;
     _paysDaily = v?.paysDaily ?? false;
+    _by30 = v?.dayBase == 30;
     final s = context.read<AppState>();
     final today = s.now();
     _start = widget.vendor != null
@@ -521,6 +525,23 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 },
               ),
               const SizedBox(height: 12),
+              // How a day off is cut: many households agree on salary ÷ 30.
+              Text(l('dayPayQ'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              SegmentedButton<bool>(
+                key: const Key('dayBase'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: false, label: Text(l('dayPayMonth'))),
+                  ButtonSegment(value: true, label: Text(l('dayPay30'))),
+                ],
+                selected: {_by30},
+                onSelectionChanged: (x) => setState(() => _by30 = x.first),
+              ),
+              const SizedBox(height: 4),
+              Text(l(_by30 ? 'dayPay30Hint' : 'dayPayMonthHint'),
+                  style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              const SizedBox(height: 12),
             ],
             if (_kind == VendorKind.fixed && _priceEditable(s))
               AmountBox(
@@ -799,6 +820,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
       unit: _kind == VendorKind.dhobi ? 'pc' : _unit.text.trim(),
       salary: _kind == VendorKind.staff ? (editable ? newPrice : old!.salary) : 0,
       paidLeaves: _kind == VendorKind.staff ? parseIntAny(_leaves.text.trim()) ?? 0 : 0,
+      dayBase: _kind == VendorKind.staff && _by30 ? 30 : 0,
       // The day chips replace the old single weekly off.
       weeklyOff: 0,
       workDays:
@@ -822,7 +844,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
         old.defaultQty != v.defaultQty &&
         s.qtyChangeFirstDay(old).isBefore(DateTime(s.now().year, s.now().month, s.now().day))) {
       if (!mounted) return;
-      qtyFrom = await _askQtyFrom(s, old, v.defaultQty);
+      qtyFrom = await askQtyFrom(context, s, old, v.defaultQty);
       if (qtyFrom == null) return;
     }
     if (old == null) {
@@ -840,37 +862,6 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
     messenger.showSnackBar(SnackBar(
         content: Text(tr(s.lang, old == null ? 'helperAdded' : 'helperSaved')
             .replaceAll('{name}', v.displayName(s.lang)))));
-  }
-
-  /// "From which date?" for a new usual quantity: today, or a day of the
-  /// bill running now. Null if closed.
-  Future<DateTime?> _askQtyFrom(AppState s, Vendor old, double qty) {
-    String l(String k) => tr(s.lang, k);
-    final t = s.now();
-    final today = DateTime(t.year, t.month, t.day);
-    final first = s.qtyChangeFirstDay(old);
-    final unit = old.unitText(s.lang);
-    return showDialog<DateTime>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l('qtyFromQ')),
-        content: Text(l('qtyFromBody')
-            .replaceAll('{old}', '${qtyLabel(old.defaultQty)} $unit')
-            .replaceAll('{new}', '${qtyLabel(qty)} $unit')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l('cancel'))),
-          TextButton(
-            onPressed: () async {
-              final d = await safeDatePicker(
-                  context: ctx, initialDate: today, firstDate: first, lastDate: today);
-              if (d != null && ctx.mounted) Navigator.pop(ctx, d);
-            },
-            child: Text(l('pickDate')),
-          ),
-          FilledButton(onPressed: () => Navigator.pop(ctx, today), child: Text(l('fromToday'))),
-        ],
-      ),
-    );
   }
 
   static const _workKind = {
@@ -1177,3 +1168,35 @@ class QtyHistory extends StatelessWidget {
     );
   }
 }
+
+  /// "From which date?" for a new usual quantity: today, or a day of the
+  /// bill running now. Null if closed.
+Future<DateTime?> askQtyFrom(BuildContext context, AppState s, Vendor old, double qty) {
+    String l(String k) => tr(s.lang, k);
+    final t = s.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final first = s.qtyChangeFirstDay(old);
+    final unit = old.unitText(s.lang);
+    return showDialog<DateTime>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l('qtyFromQ')),
+        content: Text(l('qtyFromBody')
+            .replaceAll('{old}', '${qtyLabel(old.defaultQty)} $unit')
+            .replaceAll('{new}', '${qtyLabel(qty)} $unit')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l('cancel'))),
+          TextButton(
+            onPressed: () async {
+              final d = await safeDatePicker(
+                  context: ctx, initialDate: today, firstDate: first, lastDate: today);
+              if (d != null && ctx.mounted) Navigator.pop(ctx, d);
+            },
+            child: Text(l('pickDate')),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx, today), child: Text(l('fromToday'))),
+        ],
+      ),
+    );
+  }
+

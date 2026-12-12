@@ -49,14 +49,14 @@ void main() {
     expect(bill.gross, 2950);
   });
 
-  test('fixed amount sits on the first counted day', () {
+  test('fixed amount sits on the first counted day (its share from the 5th)', () {
     const paper = Vendor(
         id: 3, name: 'Paper', kind: VendorKind.fixed, rate: 250,
         startDate: '2026-11-05');
     final items = dayItems(
         vendor: paper, year: 2026, month: 11, entries: const [], upTo: endNov);
     expect(items.keys, [5]);
-    expect(items[5]!.amount, 250);
+    expect(items[5]!.amount, closeTo(250 * 26 / 30, 0.001)); // 5–30 Nov
   });
 
   test('dhobi days show given and returned pieces', () {

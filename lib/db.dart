@@ -28,7 +28,7 @@ class AppDb {
     final db = await factory.openDatabase(path,
         options: OpenDatabaseOptions(
       singleInstance: singleInstance,
-      version: 24,
+      version: 25,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
@@ -182,6 +182,13 @@ class AppDb {
             await db.execute("ALTER TABLE entries ADD COLUMN item_prices TEXT NOT NULL DEFAULT ''");
           }
         }
+        // 25: staff day salary ÷ 30 or ÷ the days in the bill.
+        if (oldVersion < 25) {
+          final cols = await db.rawQuery('PRAGMA table_info(vendors)');
+          if (!cols.any((c) => c['name'] == 'day_base')) {
+            await db.execute('ALTER TABLE vendors ADD COLUMN day_base INTEGER NOT NULL DEFAULT 0');
+          }
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -207,7 +214,8 @@ class AppDb {
             end_date TEXT NOT NULL DEFAULT '',
             active INTEGER NOT NULL DEFAULT 1,
             start_date TEXT NOT NULL,
-            old_terms TEXT NOT NULL DEFAULT ''
+            old_terms TEXT NOT NULL DEFAULT '',
+            day_base INTEGER NOT NULL DEFAULT 0
           )''');
         await db.execute('''
           CREATE TABLE entries(

@@ -2135,7 +2135,8 @@ class AppState extends ChangeNotifier {
         old.paidLeaves == v.paidLeaves &&
         old.weeklyOff == v.weeklyOff &&
         old.workDays == v.workDays &&
-        old.paysDaily == v.paysDaily;
+        old.paysDaily == v.paysDaily &&
+        old.dayBase == v.dayBase;
     if (same) return v;
     final pm = currentPeriodMonth(old);
     final start = periodFor(old, pm.year, pm.month).start;
@@ -2148,7 +2149,7 @@ class AppState extends ChangeNotifier {
     return v.copyWith(oldTerms: [
       ...old.oldTerms,
       VendorTerms(until, old.defaultQty, old.paidLeaves, old.weeklyOff, old.workDays,
-          paysDaily: old.paysDaily),
+          paysDaily: old.paysDaily, dayBase: old.dayBase),
     ]);
   }
 
@@ -2182,7 +2183,8 @@ class AppState extends ChangeNotifier {
           (before != qty || covering?.until == until))
         VendorTerms(until, before, covering?.paidLeaves ?? v.paidLeaves,
             covering?.weeklyOff ?? v.weeklyOff, covering?.workDays ?? v.workDays,
-            paysDaily: covering?.paysDaily ?? v.paysDaily),
+            paysDaily: covering?.paysDaily ?? v.paysDaily,
+            dayBase: covering?.dayBase ?? v.dayBase),
     ];
     await _db.updateVendor(v.copyWith(defaultQty: qty, oldTerms: terms));
     await _reloadVendors();
@@ -2211,14 +2213,14 @@ class AppState extends ChangeNotifier {
     final segs = <VendorTerms>[
       ...v.oldTerms,
       VendorTerms('9999-12-31', v.defaultQty, v.paidLeaves, v.weeklyOff, v.workDays,
-          paysDaily: v.paysDaily),
+          paysDaily: v.paysDaily, dayBase: v.dayBase),
     ];
     void splitAt(String day) {
       final i = segs.indexWhere((t) => t.until.compareTo(day) >= 0);
       if (segs[i].until == day) return;
       final t = segs[i];
       segs.insert(i, VendorTerms(day, t.defaultQty, t.paidLeaves, t.weeklyOff, t.workDays,
-          paysDaily: t.paysDaily));
+          paysDaily: t.paysDaily, dayBase: t.dayBase));
     }
 
     splitAt(prevDay);
@@ -2227,7 +2229,7 @@ class AppState extends ChangeNotifier {
       final t = segs[i];
       if (t.until.compareTo(prevDay) > 0 && (end == null || t.until.compareTo(end) <= 0)) {
         segs[i] = VendorTerms(t.until, prev, t.paidLeaves, t.weeklyOff, t.workDays,
-            paysDaily: t.paysDaily);
+            paysDaily: t.paysDaily, dayBase: t.dayBase);
       }
     }
     // Next to each other with the same terms: one stretch.
@@ -2236,7 +2238,8 @@ class AppState extends ChangeNotifier {
         a.paidLeaves == b.paidLeaves &&
         a.weeklyOff == b.weeklyOff &&
         a.workDays == b.workDays &&
-        a.paysDaily == b.paysDaily;
+        a.paysDaily == b.paysDaily &&
+        a.dayBase == b.dayBase;
     for (var i = segs.length - 2; i >= 0; i--) {
       if (same(segs[i], segs[i + 1])) segs.removeAt(i);
     }

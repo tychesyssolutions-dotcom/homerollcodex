@@ -607,7 +607,7 @@ class _VendorCard extends StatelessWidget {
         break;
       case VendorKind.staff:
         subtitle =
-            '${l('leavesOf').replaceAll('{n}', qtyText(bill.absences)).replaceAll('{m}', '${vendor.paidLeaves}')} · ${owed < 0 ? l('aheadBy').replaceAll('{x}', rupees(-owed)) : rupees(owed)}';
+            '${l('leavesOf').replaceAll('{n}', qtyText(bill.absences)).replaceAll('{m}', qtyText(bill.paidLeaves))} · ${owed < 0 ? l('aheadBy').replaceAll('{x}', rupees(-owed)) : rupees(owed)}';
         break;
       case VendorKind.fixed:
         subtitle = '${l('fixedAuto')} · ${rupees(vendor.rate)}';

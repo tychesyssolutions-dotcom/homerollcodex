@@ -1,12 +1,12 @@
 # Homeroll Privacy Policy
 
-*Last updated: 30 November 2026*
+*Last updated: 12 December 2026*
 
 Homeroll is an app for keeping a household's accounts: the helpers who come to your home (milk, maid, cook, water, newspaper, ironing and others), payments to them, grocery lists, daily expenses and monthly bills. This policy explains what happens to your information.
 
 ## The short version
 
-- **Everything stays on your phone.** Homeroll has no server and no account. We (Tychesys, the makers of Homeroll) cannot see your data.
+- **Nothing is sent to us.** Homeroll has no server and no account. We (Tychesys, the makers of Homeroll) cannot see your data. It is kept on your phone (and, if you turn it on, in your phone's own Google backup: see below).
 - **The app has no internet permission.** It cannot send anything anywhere by itself.
 - **Nothing is sold, shared or used for ads.** There are no ads and no tracking.
 
@@ -23,12 +23,12 @@ On your phone only, inside the app's private storage:
 - Photos of dhobi bundles, if you take them (kept inside the app until you delete them).
 - My home: appliances (name, brand, purchase date and price, warranty, service records), photos of their bills, and photos of documents you choose to keep (for example a gas book or an insurance paper), with renewal dates.
 - Contacts you add (name, what they do, phone number), to-dos with their dates, and the budgets you set.
-- Settings: language, your name for the greeting, Simple or Full, voice, reminders and appearance.
+- Settings: language, your name for the greeting, the household name you may type for shared month bills (for example "Sharma family"), Simple or Full, voice, reminders and appearance.
 
 ## When information leaves your phone (only when you choose)
 
 1. **Calling.** Tapping 📞 on a contact opens your phone's dialler with the number; the call is made by your phone, not by Homeroll.
-2. **Sharing.** When you tap Send or Share (a bill, a receipt, a grocery list or a backup), the app opens WhatsApp or your phone's share menu with that content. What happens next is up to you and the app you choose.
+2. **Sharing.** When you tap Send or Share (a bill, a receipt, a grocery list, a month's helper bills or a backup), the app opens WhatsApp or your phone's share menu with that content. A month's helper bills can be shared as a WhatsApp message, a PDF or an Excel file; you choose whether it includes days off, payments, and phone numbers and UPI IDs (off unless you switch them on), and it shows the household name if you typed one. What happens next is up to you and the app you choose.
 3. **UPI payments.** When you tap "Pay in a UPI app", your UPI app opens with the helper's UPI ID and the amount. Homeroll does not process or see the payment.
 4. **Speak to tell (microphone).** If you turn on voice input and agree on the first use, your spoken words are turned into text by your phone's speech service (usually Google's). That service may process the audio under its own privacy policy. Homeroll does not record or keep audio.
 5. **Read aloud.** Spoken replies use your phone's own text-to-speech voice.

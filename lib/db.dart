@@ -401,6 +401,24 @@ class AppDb {
 
   /// Photo files named in bin items deleted before [before] (or all), so
   /// they can be removed with them.
+  /// Dhobi entries in the bin (the clothes-given ones may have a photo,
+  /// named after the entry), deleted before [before] if given.
+  Future<List<int>> trashDhobiEntryIds([DateTime? before]) async {
+    final rows = before == null
+        ? await _db.query('trash')
+        : await _db.query('trash',
+            where: 'deleted_at < ?', whereArgs: [before.toIso8601String()]);
+    final out = <int>[];
+    for (final r in rows) {
+      final snap = jsonDecode(r['rows'] as String) as Map<String, dynamic>;
+      for (final row in (snap['entries'] as List?) ?? const []) {
+        final m = row as Map;
+        if (m['status'] == 'given' && m['id'] is int) out.add(m['id'] as int);
+      }
+    }
+    return out;
+  }
+
   Future<List<String>> trashPhotos([DateTime? before]) async {
     final rows = before == null
         ? await _db.query('trash')

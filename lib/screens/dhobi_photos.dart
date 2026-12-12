@@ -512,7 +512,7 @@ class DhobiHistory extends StatelessWidget {
                         if (e.items.isNotEmpty)
                           Text(
                               e.items.entries
-                                  .map((x) => '${dhobiItemPics[x.key]} ${qtyText(x.value)}')
+                                  .map((x) => '${dhobiItemPic(x.key)} ${qtyText(x.value)}')
                                   .join('  '),
                               style: TextStyle(fontSize: 13, color: AppColors.muted)),
                       ],

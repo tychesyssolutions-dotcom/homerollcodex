@@ -1100,7 +1100,9 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
     final before = _before.text.trim().isEmpty ? 0 : parseIntAny(_before.text) ?? -1;
     String? problem = amountError(s.lang, _amount.text);
     if ((parseNum(_amount.text.trim()) ?? 0) <= 0) problem ??= tr(s.lang, 'invalidNumber');
+    // "EMIs already paid" only means something with how many in all.
     if (total < 0 || before < 0 || (total > 0 && before > total)) problem ??= tr(s.lang, 'loanCountBad');
+    if (total == 0 && before > 0) problem ??= tr(s.lang, 'loanNeedTotal');
     if (cardEmi && _card == null) problem ??= tr(s.lang, 'loanNoCards');
     if (!cardEmi && _bank.text.trim().isEmpty) problem ??= tr(s.lang, 'loanNeedName');
     if (problem != null) {

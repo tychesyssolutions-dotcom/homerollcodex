@@ -101,7 +101,10 @@ class TodosScreen extends StatelessWidget {
               children: [
                 Checkbox(
                   value: x.done,
-                  onChanged: x.done ? null : (_) => completeTodoFlow(context, x),
+                  // Ticked by mistake, after Undo has gone: untick to reopen.
+                  onChanged: (_) => x.done
+                      ? context.read<AppState>().reopenTodo(x)
+                      : completeTodoFlow(context, x),
                 ),
                 const SizedBox(width: 4),
                 Expanded(

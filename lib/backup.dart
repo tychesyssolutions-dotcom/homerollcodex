@@ -100,6 +100,7 @@ const backupPrefKeys = <String, Type>{
   'reminderOn': bool,
   'reminderHour': int,
   'reminderMinute': int,
+  'alertHour': int,
 };
 
 String encodeBackup({

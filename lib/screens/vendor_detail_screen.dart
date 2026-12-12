@@ -121,6 +121,9 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
     final bill = s.billFor(v, _month);
     final current = s.currentPeriodMonth(v);
     final isCurrent = _month.year == current.year && _month.month == current.month;
+    // No bills before the helper started.
+    final first = periodMonthOf(v, DateTime.parse(v.startDate));
+    final isFirst = !_month.isAfter(DateTime(first.year, first.month));
 
     return Scaffold(
       appBar: AppBar(
@@ -239,7 +242,8 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
           Row(
             children: [
               IconButton(
-                  onPressed: () => _changeMonth(s, v, -1), icon: const Icon(Icons.chevron_left)),
+                  onPressed: isFirst ? null : () => _changeMonth(s, v, -1),
+                  icon: const Icon(Icons.chevron_left)),
               Expanded(
                 child: Text(
                   billTitle(bill, s.lang),

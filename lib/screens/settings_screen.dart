@@ -287,6 +287,13 @@ class SettingsScreen extends StatelessWidget {
               subtitle: Text(
                   '${s.bonusDate == null ? l('notSet') : shortDate(s.lang, s.bonusDate!)}\n${l('bonusDaySub')}'),
               isThreeLine: true,
+              trailing: s.bonusDate == null
+                  ? null
+                  : IconButton(
+                      key: const Key('clearBonus'),
+                      tooltip: l('clearDate'),
+                      icon: const Icon(Icons.close),
+                      onPressed: () => s.setBonusDate(null)),
               onTap: () async {
                 final t = s.now();
                 final today = DateTime(t.year, t.month, t.day);

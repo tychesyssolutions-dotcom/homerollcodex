@@ -592,6 +592,16 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                           decoration: InputDecoration(
                               prefixText: '₹ ', isDense: true, hintText: _rate.text),
+                          // Empty = the usual per-piece price; anything else
+                          // must be a price, not quietly dropped.
+                          validator: (x) {
+                            final t = (x ?? '').trim();
+                            if (t.isEmpty) return null;
+                            final n = parseNum(t);
+                            if (n == null || n <= 0) return l('invalidNumber');
+                            if (n > maxAmount) return l('tooBig');
+                            return null;
+                          },
                         ),
                       ),
                     ],

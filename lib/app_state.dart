@@ -1187,8 +1187,11 @@ class AppState extends ChangeNotifier {
   /// EMI (one each month since it was added).
   int emisPaid(RecurringBill b) {
     if (b.isCardEmi) {
+      // Whole months gone by: 28 Jan → 1 Feb is none yet, → 28 Feb is one.
       final from = DateTime.parse(b.since), t = now();
-      final months = (t.year - from.year) * 12 + t.month - from.month;
+      var months = (t.year - from.year) * 12 + t.month - from.month;
+      final lastDay = DateTime(t.year, t.month + 1, 0).day;
+      if (t.day < (from.day > lastDay ? lastDay : from.day)) months--;
       return b.emiBefore + (months < 0 ? 0 : months);
     }
     // One EMI per instalment paid in full: ₹5,000 + ₹5,000 is one ₹10,000 EMI.
@@ -1511,6 +1514,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> emptyBin() async {
     await _deleteFiles(await _db.trashPhotos());
+    await _deleteFiles(await _dhobiPhotoPaths(await _db.trashDhobiEntryIds()));
     await _db.purgeTrash();
     notifyListeners();
   }
@@ -1521,7 +1525,19 @@ class AppState extends ChangeNotifier {
     final t = now();
     final before = DateTime(t.year, t.month, t.day - binDays);
     await _deleteFiles(await _db.trashPhotos(before));
+    await _deleteFiles(await _dhobiPhotoPaths(await _db.trashDhobiEntryIds(before)));
     await _db.purgeTrash(before);
+  }
+
+  /// Where the photos of dhobi bundles [ids] are kept (see bundlePhotoFile).
+  Future<List<String>> _dhobiPhotoPaths(List<int> ids) async {
+    if (ids.isEmpty) return const [];
+    try {
+      final dir = (await getApplicationSupportDirectory()).path;
+      return [for (final id in ids) '$dir/dhobi/bundle_$id.jpg'];
+    } catch (_) {
+      return const []; // no app folder (tests)
+    }
   }
 
   Future<void> _deleteFiles(List<String> paths) async {
@@ -1568,6 +1584,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     unawaited(syncAlerts());
     return before;
+  }
+
+  /// A finished one-time to-do, open again.
+  Future<void> reopenTodo(Todo t) async {
+    t.doneAt = '';
+    await _db.saveTodo(t);
+    todos = await _db.todos();
+    notifyListeners();
+    unawaited(syncAlerts());
   }
 
   Future<void> restoreTodo(Todo before) async {
@@ -1838,6 +1863,19 @@ class AppState extends ChangeNotifier {
   Future<void> deleteLog(ApplianceLog g) async {
     if (g.expenseId != null) await _db.deleteExpense(g.expenseId!);
     await _db.deleteApplianceLog(g.id!);
+    // It set "last service": go back to the latest record left (none: blank).
+    final a = appliances.where((x) => x.id == g.applianceId).firstOrNull;
+    if (a != null && a.lastService == g.date) {
+      final left = applianceLogs
+          .where((x) => x.applianceId == a.id && x.id != g.id)
+          .map((x) => x.date)
+          .toList()
+        ..sort();
+      if (!left.contains(g.date)) {
+        a.lastService = left.isEmpty ? '' : left.last;
+        await _db.saveAppliance(a);
+      }
+    }
     expenses = await _db.expenses();
     await _reloadHome();
     notifyListeners();

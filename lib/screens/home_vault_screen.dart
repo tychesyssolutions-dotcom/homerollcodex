@@ -971,7 +971,7 @@ class _ApplianceFormState extends State<ApplianceForm> {
               final d = await _pickDate(context, DateTime.tryParse(_a.lastService) ?? s.now(),
                   last: s.now());
               if (d != null) setState(() => _a.lastService = ymd(d));
-            }),
+            }, clear: _a.lastService.isEmpty ? null : () => setState(() => _a.lastService = '')),
           const SizedBox(height: 8),
           SectionLabel(l('billPhoto')),
           Row(children: [

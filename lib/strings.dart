@@ -1081,6 +1081,8 @@ const Map<String, Map<String, String>> _t = {
   'changeQtyBtn': {'en': "Usual quantity {q} · Change", 'te': "రోజూ {q} · మార్చండి", 'hi': "रोज़ {q} · बदलें"},
   'qtyChanged': {'en': "Usual quantity is {q} from {d}", 'te': "{d} నుండి రోజూ {q}", 'hi': "{d} से रोज़ {q}"},
   'partTooMuch': {'en': "{x} is more than what's left ({y}). If the bill went up, change the bill amount:", 'te': "{x} మిగిలిన దానికంటే ({y}) ఎక్కువ. బిల్లు పెరిగితే బిల్లు మొత్తం మార్చండి:", 'hi': "{x} बाकी ({y}) से ज़्यादा है। बिल बढ़ा हो तो बिल की रक़म बदलें:"},
+  'loanNeedTotal': {'en': "Say how many EMIs in all, to count the ones already paid.", 'te': "కట్టినవి లెక్కించడానికి మొత్తం ఎన్ని EMIలో చెప్పండి.", 'hi': "भरी हुई गिनने के लिए कुल कितनी EMI हैं, बताएँ।"},
+  'clearDate': {'en': "Clear", 'te': "తీసేయండి", 'hi': "हटाएँ"},
   'pickDate': {'en': "Pick a date", 'te': "తేదీ ఎంచుకోండి", 'hi': "तारीख़ चुनें"},
   'noDate': {'en': "No date", 'te': "తేదీ వద్దు", 'hi': "कोई तारीख़ नहीं"},
   'remindAt': {'en': "Remind me at", 'te': "ఎప్పుడు గుర్తు చేయాలి", 'hi': "कब याद दिलाएँ"},

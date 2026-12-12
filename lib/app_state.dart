@@ -101,6 +101,14 @@ class AppState extends ChangeNotifier {
   }
 
   /// The user's own name, for the greeting ("శుభోదయం, లక్ష్మి").
+  /// The household's name on shared month bills ("Sharma family"), or ''.
+  String get homeName => _prefs.getString('homeName') ?? '';
+  Future<void> setHomeName(String n) async {
+    final t = n.trim();
+    await _prefs.setString('homeName', t.length > 60 ? t.substring(0, 60) : t);
+    notifyListeners();
+  }
+
   String get userName => _prefs.getString('userName') ?? '';
   Future<void> setUserName(String n) async {
     await _prefs.setString('userName', n.trim());

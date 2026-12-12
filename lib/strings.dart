@@ -1131,6 +1131,8 @@ const Map<String, Map<String, String>> _t = {
   'deleteCardEmisQ': {'en': "Delete this card and its {n} EMIs? You can get them back from Deleted items.", 'te': "ఈ కార్డ్, దాని {n} EMIలు తీసేయాలా? తీసేసినవి లో నుంచి తిరిగి తెచ్చుకోవచ్చు.", 'hi': "यह कार्ड और इसकी {n} EMI हटाएँ? हटाए गए में से वापस ला सकते हैं।"},
   'deleteCardEmiQ': {'en': "Delete this card and its EMI? You can get them back from Deleted items.", 'te': "ఈ కార్డ్, దాని EMI తీసేయాలా? తీసేసినవి లో నుంచి తిరిగి తెచ్చుకోవచ్చు.", 'hi': "यह कार्ड और इसकी EMI हटाएँ? हटाए गए में से वापस ला सकते हैं।"},
   'deleteLoanQ': {'en': "Delete this loan? You can get it back from Deleted items.", 'te': "ఈ లోన్ తీసేయాలా? తీసేసినవి లో నుంచి తిరిగి తెచ్చుకోవచ్చు.", 'hi': "यह लोन हटाएँ? हटाए गए में से वापस ला सकते हैं।"},
+  'homeNameLabel': {'en': "Household name (optional)", 'te': "ఇంటి పేరు (కావాలంటే)", 'hi': "घर का नाम (चाहें तो)"},
+  'homeNameHint': {'en': "e.g. Sharma family", 'te': "ఉదా. శర్మ గారి ఇల్లు", 'hi': "जैसे शर्मा परिवार"},
   'pickDate': {'en': "Pick a date", 'te': "తేదీ ఎంచుకోండి", 'hi': "तारीख़ चुनें"},
   'noDate': {'en': "No date", 'te': "తేదీ వద్దు", 'hi': "कोई तारीख़ नहीं"},
   'remindAt': {'en': "Remind me at", 'te': "ఎప్పుడు గుర్తు చేయాలి", 'hi': "कब याद दिलाएँ"},

@@ -11,6 +11,8 @@ import 'dart:io';
 import 'package:ghar_hisab/month_export.dart';
 import 'package:ghar_hisab/month_pdf.dart';
 import 'package:ghar_hisab/month_xlsx.dart';
+import 'package:ghar_hisab/backup.dart' show backupPrefKeys;
+import 'package:ghar_hisab/screens/share_month_sheet.dart';
 import 'package:archive/archive.dart';
 import 'package:pdf/pdf.dart' show TtfParser;
 import 'package:pdf/widgets.dart' as pw;
@@ -227,5 +229,44 @@ void main() {
     final sheet1 = String.fromCharCodes(zip.findFile('xl/worksheets/sheet1.xml')!.content);
     expect(sheet1, contains('<v>${e.amount}</v>'));
     File('build/month_export_test.xlsx').writeAsBytesSync(exportXlsx(e));
+  });
+
+  test('household name: first line of the text, in Excel; left off when empty', () async {
+    final s = await setup();
+    expect(exportText(buildMonthExport(s, nov), 'en'), startsWith('Helper bills'));
+    await s.setHomeName('  Sharma family ');
+    final e = buildMonthExport(s, nov);
+    expect(e.household, 'Sharma family');
+    expect(exportText(e, 'en'), startsWith('Sharma family\nHelper bills · '));
+    final sum = exportSheets(e).first.rows;
+    expect(sum[sum.length - 2], ['Sharma family']);
+    expect(sum.last, ['Made with Homeroll']);
+    final bytes = await exportPdf(e, testFonts(), made: dec1);
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    File('build/month_export_home.pdf').writeAsBytesSync(bytes);
+  });
+
+  test('household name is backed up with the other settings', () {
+    expect(backupPrefKeys['homeName'], String);
+  });
+
+  testWidgets('share sheet: the household name typed is saved for next time', (t) async {
+    late AppState s;
+    await t.runAsync(() async => s = await setup());
+    t.view.physicalSize = const Size(1080, 5000);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(
+            theme: buildTheme('en'),
+            home: Scaffold(body: ShareMonthSheet(month: nov)))));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('homeName')), 'Reddy home');
+    await t.pump();
+    expect(s.homeName, 'Reddy home');
+    expect(buildMonthExport(s, nov).household, 'Reddy home');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 2));
   });
 }

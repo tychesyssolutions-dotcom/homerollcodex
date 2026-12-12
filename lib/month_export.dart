@@ -57,7 +57,10 @@ class ExportHelper {
 }
 
 class MonthExport {
-  MonthExport(this.month, this.helpers);
+  MonthExport(this.month, this.helpers, {this.household = ''});
+
+  /// The household's name, printed on top ('' leaves it off).
+  final String household;
 
   /// The calendar month shown on Reports.
   final DateTime month;
@@ -94,7 +97,7 @@ MonthExport buildMonthExport(AppState s, DateTime month) {
       previous: previous,
     ));
   }
-  return MonthExport(DateTime(month.year, month.month), out);
+  return MonthExport(DateTime(month.year, month.month), out, household: s.homeName);
 }
 
 /// "28 days", "45 L", "42 pieces", or '' for a fixed amount.
@@ -120,6 +123,7 @@ String exportText(MonthExport e, String lang,
     {ExportOptions options = const ExportOptions()}) {
   String l(String k) => tr(lang, k);
   final lines = <String>[
+    if (e.household.isNotEmpty) e.household,
     l('exportHead').replaceAll(
         '{m}', '${monthNames[lang]![e.month.month - 1]} ${e.month.year}'),
     l('exportTotals')

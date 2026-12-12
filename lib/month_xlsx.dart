@@ -129,6 +129,7 @@ List<_Sheet> _sheets(MonthExport e, String lang, ExportOptions options) {
   }
   sum.head([l('total'), null, null, e.amount, e.paid, e.owed]);
   sum.rows.add([]);
+  if (e.household.isNotEmpty) sum.rows.add([e.household]);
   sum.rows.add([l('madeWith')]);
 
   final lines = _Sheet(_sheetName(l('xlLines')), [24, 40, 16]);

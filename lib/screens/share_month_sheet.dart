@@ -32,6 +32,13 @@ class ShareMonthSheet extends StatefulWidget {
 class _ShareMonthSheetState extends State<ShareMonthSheet> {
   bool days = true, payments = true, contacts = false;
   String? lang;
+  late final _home = TextEditingController(text: context.read<AppState>().homeName);
+
+  @override
+  void dispose() {
+    _home.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +58,16 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
+            // Saved as they type, so the next month's bills have it too.
+            TextField(
+              key: const Key('homeName'),
+              controller: _home,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                  labelText: l('homeNameLabel'), hintText: l('homeNameHint'), counterText: ''),
+              onChanged: s.setHomeName,
+            ),
             SwitchListTile(
               key: const Key('incDays'),
               contentPadding: EdgeInsets.zero,

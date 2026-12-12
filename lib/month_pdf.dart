@@ -172,13 +172,16 @@ Future<List<int>> exportPdf(MonthExport e, PdfFonts fonts,
   }
 
   // Drawn once, used on every page.
-  final runningHead = await w.text(title, size: 9, color: _muted);
+  final runningHead = await w.text(
+      e.household.isEmpty ? title : '${e.household} · $title', size: 9, color: _muted, width: inner);
   final madeWith = await w.text(l('madeWith'), size: 8, color: _muted);
 
   final body = <pw.Widget>[
     await w.text('HOMEROLL', size: 9, bold: true, color: _green, spacing: 2),
     pw.SizedBox(height: 4),
     await w.text(title, size: 20, bold: true, width: inner),
+    if (e.household.isNotEmpty)
+      await w.text(e.household, size: 12, bold: true, color: _muted, width: inner),
     await w.text(
         l('exportMade').replaceAll(
             '{d}', '${made.day} ${monthNames[lang]![made.month - 1]} ${made.year}'),

@@ -84,6 +84,7 @@ class BackupData {
 /// Settings carried in the backup, with their types.
 const backupPrefKeys = <String, Type>{
   'userName': String,
+  'homeName': String,
   'simpleMode': bool,
   'voiceOut': bool,
   'voiceIn': bool,

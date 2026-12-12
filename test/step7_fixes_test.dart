@@ -330,4 +330,35 @@ void main() {
       await t.pump(const Duration(seconds: 10));
     });
   }
+
+  group('projected month spend', () {
+    test('rent paid on the 5th counts once, not stretched to the month', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(RecurringBill(category: 'rent', amount: 18000, dueDay: 5, since: '2026-11-01'));
+      await s.payBill(s.bills.single, 18000, paidOn: DateTime(2026, 12, 5));
+      await s.saveExpense(Expense(date: '2026-12-06', category: 'petrol', amount: 1200));
+      // Rent as is; ₹1,200 of petrol in 12 days → ₹3,100 for 31 days.
+      expect(s.projectedSpend(DateTime(2026, 12, 12)), 18000 + 3100);
+    });
+
+    test('a bill still due later this month is counted; next month\'s is not', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(RecurringBill(category: 'electricity', amount: 1450, dueDay: 18, since: '2026-11-01'));
+      expect(s.projectedSpend(DateTime(2026, 12, 12)), 1450);
+      await s.payBill(s.bills.single, 1450, paidOn: DateTime(2026, 12, 12));
+      expect(s.projectedSpend(DateTime(2026, 12, 12)), 1450); // paid now, still counted once
+    });
+
+    test('helpers count at their whole month', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.addVendor(const Vendor(name: 'Maid', presetKey: 'maid', kind: VendorKind.staff,
+          salary: 5000, startDate: '2026-11-01'));
+      expect(s.projectedSpend(DateTime(2026, 12, 12)), 5000);
+    });
+
+    test('first week: no projection yet', () async {
+      final s = await fresh(DateTime(2026, 12, 3));
+      expect(s.projectedSpend(DateTime(2026, 12, 3)), isNull);
+    });
+  });
 }

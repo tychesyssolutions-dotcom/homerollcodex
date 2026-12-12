@@ -2641,6 +2641,36 @@ class AppState extends ChangeNotifier {
     return money(total < 0 ? 0 : total);
   }
 
+  /// How this month's spending is likely to end, as of [today]. Bills,
+  /// EMIs and rent are paid once (often early in the month), so they are
+  /// counted as they are, plus the ones still due this month; helpers at
+  /// their whole month; and only everyday spending (expenses and groceries)
+  /// is stretched to the month's end. Null in the first week: too little to
+  /// go on.
+  double? projectedSpend(DateTime today) {
+    if (today.day < 7) return null;
+    final month = DateTime(today.year, today.month);
+    final key = ymd(month).substring(0, 7);
+    double fixed = 0, everyday = grocerySpend(groceries, month);
+    for (final e in expenses) {
+      if (e.category == cardRepay || !e.date.startsWith(key)) continue;
+      if (e.billId != null) {
+        fixed += e.amount;
+      } else {
+        everyday += e.amount;
+      }
+    }
+    for (final b in bills) {
+      if (b.isCard || b.isCardEmi || loanDone(b)) continue;
+      final due = b.nextDue(today);
+      if (due.year == today.year && due.month == today.month) {
+        fixed += b.partTotal > 0 ? billLeft(b) : b.amount;
+      }
+    }
+    final days = daysInMonth(today.year, today.month);
+    return roundRupees(fixed + helpersMonth(month).expected + everyday / today.day * days);
+  }
+
   double totalSpend(DateTime month) {
     double sum = 0;
     for (final v in vendors) {

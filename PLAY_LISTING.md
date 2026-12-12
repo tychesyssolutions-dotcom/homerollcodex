@@ -104,7 +104,7 @@ Homeroll आपके घर का हिसाब रखता है: मह�
 |---|---|
 | App icon 512 × 512 | `store/icon-512.png` (full square; Play rounds the corners) |
 | Feature graphic 1024 × 500 | `store/feature-graphic-1024x500.png` |
-| Phone screenshots 1080 × 2400 | `store/1-today.png` · `2-simple-telugu.png` · `3-calendar.png` · `4-payments.png` · `5-reports.png` · `6-add-expense.png` · `7-groceries.png` |
+| Phone screenshots 1080 × 2400 | `store/1-today.png` · `2-simple-telugu.png` · `3-helpers.png` · `4-payments.png` · `5-reports.png` · `6-groceries.png` |
 
 To redraw the icon and feature graphic: `flutter test test/store_graphics.dart`.
 

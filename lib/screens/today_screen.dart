@@ -245,12 +245,11 @@ class _DueCard extends StatelessWidget {
     String? compare;
     if (s.isMonthLoaded(last)) {
       final lastSpend = s.totalSpend(last);
-      final thisSpend = s.totalSpend(today);
-      final daysIn = daysInMonth(today.year, today.month);
-      // Project this month to a full month so the comparison is fair.
-      final projected = thisSpend / today.day * daysIn;
-      final diff = roundRupees(projected - lastSpend);
-      if (lastSpend > 0 && diff.abs() >= 1) {
+      // Bills count once and helpers at their whole month; only everyday
+      // spending is stretched (rent paid on the 5th is not ×6).
+      final projected = s.projectedSpend(today);
+      final diff = projected == null ? 0.0 : roundRupees(projected - lastSpend);
+      if (projected != null && lastSpend > 0 && diff.abs() >= 1) {
         compare = tr(s.lang, diff < 0 ? 'vsLastMonthLess' : 'vsLastMonthMore')
             .replaceAll('{x}', rupees(diff.abs().roundToDouble()));
       }

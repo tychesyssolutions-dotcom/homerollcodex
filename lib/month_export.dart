@@ -139,6 +139,18 @@ String exportText(MonthExport e, String lang,
       '${l('paidCol')} ${rupees(h.paid)}',
       h.owed > 0 ? '${l('leftCol')} ${rupees(h.owed)}' : '✓ ${l('allPaid')}',
     ].join(' · '));
+    lines.addAll(exportDetailLines(h, lang, options));
+    lines.add('');
+  }
+  lines.add(l('madeWith'));
+  return lines.join('\n');
+}
+
+/// Days off, changed quantities, payments and contacts, as [options] asks.
+List<String> exportDetailLines(ExportHelper h, String lang, ExportOptions options) {
+  String l(String k) => tr(lang, k);
+  final v = h.vendor;
+  final lines = <String>[];
     if (options.days) {
       final b = h.bill;
       if (b.skippedDates.isNotEmpty) {
@@ -162,8 +174,5 @@ String exportText(MonthExport e, String lang,
       ];
       if (c.isNotEmpty) lines.add(c.join(' · '));
     }
-    lines.add('');
-  }
-  lines.add(l('madeWith'));
-  return lines.join('\n');
+  return lines;
 }

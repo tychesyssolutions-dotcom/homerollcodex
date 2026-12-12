@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app_state.dart';
 import '../month_export.dart';
+import '../month_pdf.dart';
 import '../strings.dart';
 
 /// The Reports month card's share sheet: what to include, which language,
@@ -95,6 +99,15 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
                   SharePlus.instance.share(ShareParams(text: text));
                 },
               ),
+            if (export.helpers.isNotEmpty && out == 'en') ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('sharePdf'),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(l('shareAsPdf')),
+                onPressed: () => _sharePdf(s, export, out),
+              ),
+            ],
             const SizedBox(height: 4),
             Text(l('shareAsTextSub'),
                 textAlign: TextAlign.center,
@@ -103,5 +116,18 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
         ),
       ),
     );
+  }
+
+  Future<void> _sharePdf(AppState s, MonthExport export, String out) async {
+    final bytes = await exportPdf(export, await loadPdfFonts(),
+        lang: out,
+        made: s.now(),
+        options: ExportOptions(days: days, payments: payments, contacts: contacts));
+    final m = export.month;
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/Homeroll-helpers-${m.year}-${m.month.toString().padLeft(2, '0')}.pdf');
+    await f.writeAsBytes(bytes, flush: true);
+    await SharePlus.instance.share(
+        ShareParams(files: [XFile(f.path, mimeType: 'application/pdf')]));
   }
 }

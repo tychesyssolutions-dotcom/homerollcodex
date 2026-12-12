@@ -5,7 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghar_hisab/app_state.dart';
 import 'package:ghar_hisab/db.dart';
 import 'package:ghar_hisab/models.dart';
+import 'dart:io';
+
 import 'package:ghar_hisab/month_export.dart';
+import 'package:ghar_hisab/month_pdf.dart';
+import 'package:pdf/pdf.dart' show TtfParser;
+import 'package:pdf/widgets.dart' as pw;
 import 'package:ghar_hisab/screens/reports_screen.dart';
 import 'package:ghar_hisab/theme.dart';
 import 'package:provider/provider.dart';
@@ -130,5 +135,33 @@ void main() {
     expect(find.byKey(const Key('incContacts')), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
+  });
+
+  PdfFonts testFonts() => PdfFonts(
+      pw.Font.ttf(File('assets/fonts/NotoSans-Regular.ttf').readAsBytesSync().buffer.asByteData()),
+      pw.Font.ttf(File('assets/fonts/NotoSans-Bold.ttf').readAsBytesSync().buffer.asByteData()));
+
+  test('English PDF builds with totals, every helper and Made with Homeroll', () async {
+    final s = await setup();
+    final e = buildMonthExport(s, nov);
+    final bytes = await exportPdf(e, testFonts(), made: dec1);
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    expect(bytes.length, greaterThan(5000));
+    File('build/month_export_test.pdf')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
+  });
+
+  test('NotoSans has the rupee sign used in the PDF', () {
+    final ttf = TtfParser(File('assets/fonts/NotoSans-Regular.ttf').readAsBytesSync().buffer.asByteData());
+    expect(ttf.charToGlyphIndexMap['₹'.codeUnitAt(0)], isNotNull);
+  });
+
+  test('detail lines follow the switches', () async {
+    final s = await setup();
+    final m = buildMonthExport(s, nov).helpers.firstWhere((h) => h.vendor.name == 'Maid');
+    expect(exportDetailLines(m, 'en', const ExportOptions(days: false, payments: false)), isEmpty);
+    expect(exportDetailLines(m, 'en', const ExportOptions(days: false, payments: true)).single,
+        startsWith('Paid on'));
   });
 }

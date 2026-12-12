@@ -322,15 +322,24 @@ class GroceryList {
 /// The WhatsApp text, e.g.
 ///   🛒 సరుకుల లిస్టు · 26 నవం
 ///   1. కందిపప్పు – 1 కేజీ
+/// The list as WhatsApp text: numbered, each with a box to tick (WhatsApp
+/// itself has no checkboxes), and how to answer back.
 String groceryMessage(GroceryList g, String lang, String title, String dateText) {
   final b = StringBuffer('🛒 $title · $dateText\n');
   var n = 1;
   for (final l in g.lines) {
-    b.writeln('${n++}. ${l.label(lang)} – ${l.qty}');
+    b.writeln('☐ ${n++}. ${l.label(lang)} – ${l.qty}');
   }
+  if (g.lines.isNotEmpty) b.write('\n${_tickHint[lang] ?? _tickHint['en']!}\n');
   b.write('\n– Homeroll');
   return b.toString();
 }
+
+const _tickHint = {
+  'en': 'Reply with the numbers you got (e.g. "done 1, 3") or change ☐ to ✅.',
+  'te': 'తెచ్చిన వాటి నంబర్లు పంపండి (ఉదా: "అయింది 1, 3") లేదా ☐ ని ✅ గా మార్చండి.',
+  'hi': 'जो ले लिया उनके नंबर भेजें (जैसे "हो गया 1, 3") या ☐ को ✅ कर दें।',
+};
 
 /// Items the user typed on earlier lists, newest first, so they show up
 /// again without typing.

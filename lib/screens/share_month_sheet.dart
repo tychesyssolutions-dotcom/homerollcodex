@@ -10,6 +10,7 @@ import '../month_export.dart';
 import '../month_pdf.dart';
 import '../month_xlsx.dart';
 import '../strings.dart';
+import 'month_card.dart';
 
 /// The Reports month card's share sheet: what to include, which language,
 /// then the WhatsApp message.
@@ -125,8 +126,24 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
             const SizedBox(height: 14),
             if (export.helpers.isEmpty)
               Text(l('nothingToShare'))
-            else
+            else ...[
               FilledButton.icon(
+                key: const Key('shareCard'),
+                icon: const Icon(Icons.image_outlined),
+                label: Text(l('shareAsCard')),
+                onPressed: () {
+                  final text = exportText(export, out,
+                      options: ExportOptions(
+                          days: days, payments: payments, contacts: contacts));
+                  Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              MonthCardScreen(month: widget.month, lang: out, caption: text)));
+                },
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
                 key: const Key('shareText'),
                 icon: const Icon(Icons.chat_outlined),
                 label: Text(l('shareAsText')),
@@ -137,6 +154,7 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
                   SharePlus.instance.share(ShareParams(text: text));
                 },
               ),
+            ],
             if (export.helpers.isNotEmpty) ...[
               const SizedBox(height: 8),
               if (_busy) const LinearProgressIndicator(key: Key('exportBusy')),

@@ -9,7 +9,7 @@ import '../models.dart';
 import '../expenses.dart';
 import '../strings.dart';
 import 'budgets_screen.dart';
-import 'cards_screen.dart' show payCardFlow;
+import 'cards_screen.dart' show CardNotCountedNote, payCardFlow;
 import 'expenses_screen.dart' show PaymentsScreen, payBillFlow;
 import 'grocery_screen.dart' show openGroceries;
 import 'share_month_sheet.dart' show showShareMonth;
@@ -507,6 +507,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             style: const TextStyle(
                                 fontFamily: amountFont, fontSize: 16, fontWeight: FontWeight.w700)),
                       ]),
+                      // Card bills paid but left out of spending (purchases
+                      // written one by one): say so, so the totals add up.
+                      for (final (card, amt) in s.cardBillsNotCounted(_month))
+                        CardNotCountedNote(card: card, amount: amt.roundToDouble()),
                       if (isCurrent && s.billsDueNow() > 0.5)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),

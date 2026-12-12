@@ -800,7 +800,7 @@ class AppState extends ChangeNotifier {
     return [
       for (final e in byCat.entries)
         if (e.value.length > 1 &&
-            {for (final b in e.value) b.name.trim().toLowerCase()}.length < e.value.length)
+            {for (final b in e.value) _billKey(b)}.length < e.value.length)
           Nudge(
               'name-bills-${e.key}-${e.value.length}',
               '🏷️',
@@ -810,6 +810,12 @@ class AppState extends ChangeNotifier {
               NudgeAction.nameBills),
     ];
   }
+
+  /// What tells two bills of a kind apart: a loan's kind and lender count
+  /// (a car loan and a home loan need no other name).
+  String _billKey(RecurringBill b) => b.isLoan
+      ? '${b.loanKind}|${b.bank.trim().toLowerCase()}|${b.name.trim().toLowerCase()}'
+      : b.name.trim().toLowerCase();
 
   /// "Your monthly payments are now bills that write themselves: Rent
   /// ₹15,000. Rent was in two places; kept the bill only."
@@ -970,6 +976,7 @@ class AppState extends ChangeNotifier {
   Future<void> saveBill(RecurringBill b) async {
     b.id = await _db.saveBill(b);
     bills = await _db.bills();
+    if (b.isCard) await _recountCard(b);
     await applyAutoBills(); // "write it for me" on a bill already due
     notifyListeners();
     unawaited(syncAlerts());
@@ -1057,7 +1064,99 @@ class AppState extends ChangeNotifier {
   /// The note on a bill's expense: the card, the lender, or its own name.
   String _billNote(RecurringBill b) => b.isCard
       ? b.cardTitle
-      : [if (b.isLoan) b.bank, b.name].where((x) => x.isNotEmpty).join(' · ');
+      : b.isLoan
+          ? b.fullTitle(lang)
+          : b.name;
+
+  /// A card's bill payments follow its setting: counted as spending, or not
+  /// (its purchases are written one by one). Changing it changes them all.
+  Future<void> _recountCard(RecurringBill card) async {
+    final cat = card.counts ? 'card' : cardRepay;
+    var changed = false;
+    for (final e in expenses.where((e) => e.billId == card.id && e.category != cat).toList()) {
+      if (e.category != 'card' && e.category != cardRepay) continue;
+      e.category = cat;
+      await _db.saveExpense(e);
+      changed = true;
+    }
+    if (changed) expenses = await _db.expenses();
+  }
+
+  /// "Count the bill": the card's bill payments become spending, this month's
+  /// and earlier ones too.
+  Future<void> setCardCounts(RecurringBill card, bool counts) async {
+    card.counts = counts;
+    await saveBill(card);
+  }
+
+  /// Card bills paid in [month] that are not in spending (the card is set
+  /// to "I record every card purchase myself"), with how much.
+  List<(RecurringBill, double)> cardBillsNotCounted(DateTime month) {
+    final key = ymd(DateTime(month.year, month.month)).substring(0, 7);
+    return [
+      for (final c in cards)
+        if (!c.counts)
+          if (expenses
+                  .where((e) => e.billId == c.id && e.category == cardRepay && e.date.startsWith(key))
+                  .fold(0.0, (a, e) => a + e.amount)
+              case final x when x > 0)
+            (c, x),
+    ];
+  }
+
+  /// A monthly bill or loan just added whose day this month has already
+  /// come: that due date, when nothing is written for it yet. Null otherwise.
+  DateTime? dueEarlierThisMonth(RecurringBill b) {
+    if (b.id == null || b.isCard || b.isCardEmi || b.everyDays > 0 || b.dueDay <= 0) return null;
+    final t = now();
+    final last = DateTime(t.year, t.month + 1, 0).day;
+    final due = DateTime(t.year, t.month, b.dueDay > last ? last : b.dueDay);
+    if (due.isAfter(DateTime(t.year, t.month, t.day))) return null;
+    // Something already paid for it (or after it) this month.
+    final key = ymd(due).substring(0, 7);
+    if (expenses.any((e) => e.billId == b.id && (e.billDue.isNotEmpty ? e.billDue : e.date).startsWith(key))) return null;
+    return due;
+  }
+
+  /// "Yes, paid this month already": writes this month's payment, dated
+  /// its due day, so this month's reports count it.
+  Future<void> recordEarlierThisMonth(RecurringBill b) async {
+    final due = dueEarlierThisMonth(b);
+    if (due == null) return;
+    await _db.saveExpense(Expense(
+        date: ymd(due), category: b.category, amount: b.amount, note: _billNote(b),
+        method: b.method, billId: b.id, billDue: ymd(due), billTotal: b.amount));
+    final pd = DateTime.tryParse(b.paidDue);
+    if (pd == null || pd.isBefore(due)) {
+      b
+        ..paidDue = ymd(due)
+        ..lastPaid = ymd(due)
+        ..partTotal = 0;
+      await _db.saveBill(b);
+    }
+    expenses = await _db.expenses();
+    bills = await _db.bills();
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
+
+  /// "Not yet": this month's payment is still owed, so the bill stays due
+  /// (late) from its day this month until it is paid. A bill that writes
+  /// itself (auto-debit) is left to start next month: the bank's debit for
+  /// this month, if any, happened before it was added.
+  Future<void> keepDueThisMonth(RecurringBill b) async {
+    final due = dueEarlierThisMonth(b);
+    if (due == null || b.writesItself) return;
+    b
+      ..since = ymd(due)
+      ..lastPaid = ''
+      ..paidDue = ''
+      ..partTotal = 0;
+    await _db.saveBill(b);
+    bills = await _db.bills();
+    notifyListeners();
+    unawaited(syncAlerts());
+  }
 
   final _undoBill = <int, (String, double, String)>{};
 

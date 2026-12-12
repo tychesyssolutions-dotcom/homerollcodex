@@ -204,7 +204,8 @@ void main() {
       await t.pump();
       await t.tap(find.text('Add'));
       await t.pumpAndSettle();
-      expect(find.text('+₹500'), findsNWidgets(2)); // every month, and helpers
+      expect(find.text('+₹500'), findsOneWidget); // every month
+      expect(find.text('▲ ₹500'), findsNWidgets(2)); // the maid's line and the total
       expect(find.textContaining('+₹6,000 in a year'), findsOneWidget);
     });
   });

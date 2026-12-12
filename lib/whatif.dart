@@ -7,7 +7,7 @@ import 'dart:math' as math;
 import 'billing.dart' show roundRupees;
 import 'models.dart';
 
-enum WiKind { salary, qty, hire, monthly, purchase, grocery, bill, letGo }
+enum WiKind { salary, qty, hire, monthly, purchase, grocery, bill, letGo, loan }
 
 /// One change being tried.
 class WiChange {
@@ -16,8 +16,9 @@ class WiChange {
   final WiKind kind;
 
   /// New salary / price (salary), litres a day (qty), ₹ a month (hire,
-  /// monthly), ₹ once (purchase), % less (grocery), a bill's new amount
-  /// (bill: 0 = stopped), unused (letGo).
+  /// monthly, loan: a new EMI), ₹ once (purchase), % less (grocery; below 0
+  /// = prices up that much), a bill's new amount (bill: 0 = stopped),
+  /// unused (letGo).
   final double value;
   final int? vendorId;
 
@@ -107,12 +108,12 @@ WiResult whatIf(WiMonth base, List<WiChange> changes, List<Vendor> vendors, Date
         if (v.id != null) curQty[v.id!] = c.value;
       case WiKind.hire:
         helpers += c.value;
-      case WiKind.monthly:
+      case WiKind.monthly || WiKind.loan:
         expenses += c.value;
       case WiKind.purchase:
         once += c.value;
       case WiKind.grocery:
-        groceries -= base.groceries * c.value.clamp(0, 100) / 100;
+        groceries -= base.groceries * c.value.clamp(-1000, 100) / 100;
       case WiKind.bill:
         expenses += c.value - c.was;
       case WiKind.letGo:
@@ -130,6 +131,113 @@ WiResult whatIf(WiMonth base, List<WiChange> changes, List<Vendor> vendors, Date
     ),
     roundRupees(once),
   );
+}
+
+// ───────────────────────── The month, line by line ─────────────────────────
+
+/// One line of the month: a helper, a bill or EMI, groceries, other spending,
+/// or something new from a change.
+class WiLine {
+  const WiLine(this.key, this.emoji, this.label, this.now, this.after, {this.pct = 0});
+
+  /// 'v:<id>' a helper, 'b:<id>' a bill or EMI, 'groceries', 'other', or
+  /// 'new:<n>' something the changes add.
+  final String key;
+  final String emoji;
+  final String label;
+  final double now;
+  final double after;
+
+  /// Groceries: % up (+) or down (−) the changes make.
+  final double pct;
+  double get diff => roundRupees(after - now);
+}
+
+class WiBill {
+  const WiBill(this.lines, this.oneTime);
+  final List<WiLine> lines;
+
+  /// One-time purchases (not in the monthly lines).
+  final double oneTime;
+  double get now => roundRupees(lines.fold(0.0, (a, x) => a + x.now));
+  double get after => roundRupees(lines.fold(0.0, (a, x) => a + x.after));
+  double get perMonth => roundRupees(after - now);
+  double get perYear => roundRupees(perMonth * 12 + oneTime);
+}
+
+/// The month [base] (each helper, bill and EMI, groceries, other spending)
+/// with [changes] made, line by line. A helper's changes add up in order,
+/// as in [whatIf]; something new gets its own line.
+WiBill whatIfBill(List<WiLine> base, List<WiChange> changes, List<Vendor> vendors, DateTime today) {
+  final after = {for (final x in base) x.key: x.after};
+  final extra = <WiLine>[];
+  var once = 0.0, groceryPct = 0.0;
+  final curPrice = <int, double>{};
+  final curQty = <int, double>{};
+  final removed = <int>{};
+  double priceFor(Vendor v) => curPrice[v.id] ?? priceOn(v, today);
+  double qtyFor(Vendor v) => curQty[v.id] ?? v.defaultQty;
+  double monthlyFor(Vendor v) => switch (v.kind) {
+        VendorKind.staff || VendorKind.fixed => priceFor(v),
+        VendorKind.delivery => priceFor(v) * qtyFor(v) * daysPerMonth(v),
+        VendorKind.dhobi => 0,
+      };
+  void helper(Vendor v, String emoji) {
+    final key = 'v:${v.id}';
+    final m = removed.contains(v.id) ? 0.0 : monthlyFor(v);
+    if (after.containsKey(key)) {
+      after[key] = m;
+    } else {
+      extra.add(WiLine(key, emoji, v.fullName('en'), 0, m));
+    }
+  }
+
+  for (final c in changes) {
+    final v = vendors.where((x) => x.id == c.vendorId).firstOrNull;
+    switch (c.kind) {
+      case WiKind.salary:
+        if (v == null || removed.contains(v.id) || v.id == null) break;
+        curPrice[v.id!] = c.value;
+        helper(v, '');
+      case WiKind.qty:
+        if (v == null || v.kind != VendorKind.delivery || removed.contains(v.id) || v.id == null) break;
+        curQty[v.id!] = c.value;
+        helper(v, '');
+      case WiKind.letGo:
+        if (v == null || removed.contains(v.id) || v.id == null) break;
+        removed.add(v.id!);
+        helper(v, '');
+      case WiKind.hire:
+        extra.add(WiLine('new:${extra.length}', '👤', c.label, 0, c.value));
+      case WiKind.monthly:
+        extra.add(WiLine('new:${extra.length}', '🔁', c.label, 0, c.value));
+      case WiKind.loan:
+        extra.add(WiLine('new:${extra.length}', '🏦', c.label, 0, c.value));
+      case WiKind.purchase:
+        once += c.value;
+      case WiKind.grocery:
+        groceryPct -= c.value;
+      case WiKind.bill:
+        final key = 'b:${c.billId}';
+        if (after.containsKey(key)) {
+          after[key] = c.value;
+        } else {
+          extra.add(WiLine(key, '⚡', c.label, c.was, c.value));
+        }
+    }
+  }
+  if (groceryPct < -100) groceryPct = -100;
+  // Whole rupees: a month's estimate in paise only looks precise.
+  return WiBill([
+    for (final x in base)
+      x.key == 'groceries'
+          ? WiLine(x.key, x.emoji, x.label, x.now.roundToDouble(),
+              (x.now * (1 + groceryPct / 100)).roundToDouble(),
+              pct: groceryPct)
+          : WiLine(x.key, x.emoji, x.label, x.now.roundToDouble(), after[x.key]!.roundToDouble()),
+    for (final x in extra)
+      WiLine(x.key, x.emoji, x.label, x.now.roundToDouble(), x.after.roundToDouble()),
+  ], once.roundToDouble());
 }
 
 // ─────────────────────────── Loans and cards ───────────────────────────

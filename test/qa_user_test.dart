@@ -510,7 +510,7 @@ void main() {
       expect(s.expenses.map((e) => e.date), unorderedEquals(['2026-11-10', '2026-12-10']));
       expect(s.loanDone(s.loans.single), isTrue);
       expect(s.billsDue, isEmpty);
-      expect(s.expenses.first.note, 'HDFC');
+      expect(s.expenses.first.note, 'Car loan · HDFC');
     });
 
     test('loan app paid by hand: reminded, Paid counts it', () async {

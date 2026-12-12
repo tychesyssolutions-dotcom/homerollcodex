@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../app_state.dart';
+import '../expenses.dart' show RecurringBill;
 import '../strings.dart';
 import '../theme.dart';
 import '../numbers.dart';
@@ -498,4 +500,37 @@ class PayDateTile extends StatelessWidget {
           if (picked != null) onChanged(picked);
         },
       );
+}
+
+/// After adding a monthly bill or loan whose day this month has passed:
+/// "Already paid this month's ₹12,400 (due 5 Dec)?" Yes writes it, so this
+/// month's reports count it.
+Future<void> askPaidThisMonth(BuildContext context, AppState s, RecurringBill b) async {
+  final due = s.dueEarlierThisMonth(b);
+  if (due == null) return;
+  String l(String k) => tr(s.lang, k);
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l('paidThisMonthQ')
+          .replaceAll('{a}', rupees(b.amount))
+          .replaceAll('{d}', shortDate(s.lang, due))),
+      content: Text(l('paidThisMonthSub')),
+      actions: [
+        TextButton(
+            key: const Key('paidThisMonthNo'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l('paidThisMonthNo'))),
+        FilledButton(
+            key: const Key('paidThisMonthYes'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l('paidThisMonthYes'))),
+      ],
+    ),
+  );
+  if (yes == true) {
+    await s.recordEarlierThisMonth(b);
+  } else if (yes == false) {
+    await s.keepDueThisMonth(b);
+  }
 }

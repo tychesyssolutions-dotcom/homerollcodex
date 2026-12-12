@@ -760,6 +760,7 @@ class _PayCardSheetState extends State<_PayCardSheet> {
             Text(l('cardHowMuch'),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             Text(b.cardTitle, style: TextStyle(fontSize: 14, color: AppColors.muted)),
+            if (!b.counts) CardNotCountedNote(card: b, amount: 0),
             const SizedBox(height: 8),
             option(0, l('cardFull'), l('cardFullSub'), rupees(full)),
             if (min > 0 && min < full)
@@ -1131,7 +1132,10 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
       ..method = 'upi'
       ..emiTotal = total
       ..emiBefore = before;
+    final isNew = widget.edit == null;
     await s.saveBill(b);
+    if (!mounted) return;
+    if (isNew) await askPaidThisMonth(context, s, b);
     if (!mounted) return;
     setState(() => _leaving = true);
     showSaved(context, s.lang);
@@ -1332,4 +1336,46 @@ Future<bool> confirmDeleteBill(BuildContext context, String lang, String questio
     ),
   );
   return ok == true;
+}
+
+
+/// "This card bill isn't in your spending: you record card purchases one by
+/// one · Count the bill". On the pay sheet ([amount] 0) and in Reports.
+class CardNotCountedNote extends StatelessWidget {
+  const CardNotCountedNote({super.key, required this.card, required this.amount});
+  final RecurringBill card;
+  final double amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    String l(String k) => tr(s.lang, k);
+    return Container(
+      key: Key('cardNotCounted-${card.id}'),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 6),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+            amount > 0
+                ? _f(l('cardNotCountedReport'), {'c': card.cardTitle, 'x': rupees(amount)})
+                : l('cardNotCountedPay'),
+            style: const TextStyle(fontSize: 14, height: 1.35)),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () async {
+              await s.setCardCounts(card, true);
+              if (context.mounted) showSaved(context, s.lang, text: l('cardNowCounted'));
+            },
+            child: Text(l('cardCountIt'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ]),
+    );
+  }
 }

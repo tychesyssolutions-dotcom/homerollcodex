@@ -3,10 +3,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../app_state.dart';
 import '../billing.dart' show roundRupees;
-import '../expenses.dart' show RecurringBill, expenseCat, expenseSpend;
+import '../expenses.dart' show RecurringBill, cardRepay, expenseCat, expenseSpend;
 import '../grocery.dart' show grocerySpend;
 import '../models.dart';
 import '../numbers.dart';
@@ -32,7 +33,7 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
     super.initState();
     final s = context.read<AppState>();
     final t = s.now();
-    s.ensureMonths([DateTime(t.year, t.month - 1)]);
+    s.ensureMonths([for (var i = 1; i <= 3; i++) DateTime(t.year, t.month - i)]);
   }
 
   /// The last full calendar month; when it has nothing yet (a new
@@ -61,6 +62,54 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
     );
   }
 
+  /// The month line by line: each helper's usual pay, each bill and EMI,
+  /// groceries (the average of the last 3 months that had any) and other
+  /// spending last month (not bills or card payments).
+  List<WiLine> _baseLines(AppState s) {
+    final t = s.now();
+    String l(String k) => tr(s.lang, k);
+    final last = DateTime(t.year, t.month - 1);
+    final key = ymd(last).substring(0, 7);
+    var grocery = [
+      for (var i = 1; i <= 3; i++) grocerySpend(s.groceries, DateTime(t.year, t.month - i))
+    ].where((x) => x > 0).toList();
+    // New to the app: this month's lists so far.
+    if (grocery.isEmpty) {
+      grocery = [grocerySpend(s.groceries, DateTime(t.year, t.month))].where((x) => x > 0).toList();
+    }
+    final groceries =
+        grocery.isEmpty ? 0.0 : roundRupees(grocery.reduce((a, b) => a + b) / grocery.length);
+    final other = roundRupees(s.expenses
+        .where((e) => e.billId == null && e.category != cardRepay && e.date.startsWith(key))
+        .fold(0.0, (a, e) => a + e.amount));
+    return [
+      for (final v in s.activeVendors)
+        if (roundRupees(usualMonthly(v, t)) case final m when m > 0)
+          WiLine('v:${v.id}', workPicture(v.presetKey, v.kind), v.fullName(s.lang), m, m),
+      for (final b in s.bills)
+        if (!b.isCard && !s.loanDone(b) && b.amount > 0)
+          if (roundRupees(b.everyDays > 0 ? b.amount * 30 / b.everyDays : b.amount) case final m)
+            WiLine('b:${b.id}', b.isCardEmi ? '💳' : expenseCat(b.category).emoji,
+                b.fullTitle(s.lang), m, m),
+      WiLine('groceries', '🛒', l('wiGroceries'), groceries, groceries),
+      WiLine('other', '🧾', l('wiOtherSpend'), other, other),
+    ];
+  }
+
+  /// The bill as text, to share.
+  String _billText(AppState s, WiBill b) {
+    String l(String k) => tr(s.lang, k);
+    String sign(double d) => d > 0 ? '+${rupees(d)}' : '−${rupees(d.abs())}';
+    return [
+      l('wiBillTitle'),
+      for (final x in b.lines)
+        if (x.now > 0 || x.after > 0)
+          '${x.emoji} ${x.label}: ${x.diff == 0 ? rupees(x.now) : '${rupees(x.now)} → ${rupees(x.after)} (${sign(x.diff)})'}',
+      '${l('wiTotal')}: ${rupees(b.now)} → ${rupees(b.after)}',
+      l('wiYear').replaceAll('{x}', b.perYear == 0 ? rupees(0) : sign(b.perYear)),
+    ].join('\n');
+  }
+
   String _describe(AppState s, WiChange c) {
     String l(String k) => tr(s.lang, k);
     final v = s.vendors.where((x) => x.id == c.vendorId).firstOrNull;
@@ -74,7 +123,10 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
       WiKind.hire => '👤 ${c.label.isEmpty ? l('wiHire') : c.label}: ${rupees(c.value)}',
       WiKind.monthly => '🔁 ${c.label.isEmpty ? l('wiMonthly') : c.label}: ${rupees(c.value)}',
       WiKind.purchase => '🛍️ ${c.label.isEmpty ? l('wiPurchase') : c.label}: ${rupees(c.value)}',
-      WiKind.grocery => '🛒 ${l('wiPct').replaceAll('{p}', qtyText(c.value))}',
+      WiKind.grocery => c.value < 0
+          ? '🛒 ${l('wiPctUp').replaceAll('{p}', qtyText(-c.value))}'
+          : '🛒 ${l('wiPct').replaceAll('{p}', qtyText(c.value))}',
+      WiKind.loan => '🏦 ${c.label}: ${rupees(c.value)}',
       WiKind.bill => c.value == 0
           ? '⚡ ${c.label}: ${l('wiBillStop')}'
           : '⚡ ${c.label}: ${rupees(c.was)} → ${rupees(c.value)}',
@@ -91,7 +143,13 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
     );
     if (c != null) {
       setState(() => _changes.add(c));
-      // The result is below the tiles: bring it into view.
+      _showResult();
+    }
+  }
+
+  /// The result is below the tiles: bring it into view.
+  void _showResult() {
+    {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final ctx = _resultKey.currentContext;
         if (ctx != null && ctx.mounted) {
@@ -107,8 +165,8 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     String l(String k) => tr(s.lang, k);
-    final (base, monthName) = _base(s);
-    final r = whatIf(base, _changes, s.vendors, s.now());
+    final (_, monthName) = _base(s);
+    final r = whatIfBill(_baseLines(s), _changes, s.vendors, s.now());
     final budget = s.monthlyBudget;
 
     Widget tile(WiKind k, String emoji, String key) => _Tile(emoji, l(key), () => _add(s, k));
@@ -124,18 +182,24 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
           childAspectRatio: ratio, // taller with large text
           children: tiles,
         );
-    Widget kindRow(String label, double a, double b) {
+    Widget lineRow(String label, double a, double b, {bool bold = false}) {
       final d = roundRupees(b - a);
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Row(
           children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
+            Expanded(
+                child: Text(label,
+                    style: TextStyle(fontSize: 15, fontWeight: bold ? FontWeight.w800 : null))),
             Text(d == 0 ? rupees(a) : '${rupees(a)} → ${rupees(b)}',
                 style: TextStyle(fontFamily: amountFont, fontSize: 13.5, color: AppColors.muted)),
             SizedBox(
-              width: 76,
-              child: Text(d == 0 ? '0' : '${d > 0 ? '+' : '−'}${rupees(d.abs())}',
+              width: 104,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(d == 0 ? '' : '${d > 0 ? '▲' : '▼'} ${rupees(d.abs())}',
+                  maxLines: 1,
                   textAlign: TextAlign.end,
                   style: TextStyle(
                       fontFamily: amountFont,
@@ -144,14 +208,14 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
                           ? AppColors.warn
                           : d < 0
                               ? AppColors.success
-                              : AppColors.ink)),
+                              : AppColors.ink))),
             ),
           ],
         ),
       );
     }
 
-    final left = budget - r.after.total;
+    final left = budget - r.after;
     return Scaffold(
       appBar: AppBar(title: Text(l('whatIf'))),
       body: ListView(
@@ -162,7 +226,14 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
           // Loans and cards: each its own page, with the real numbers.
           SectionLabel(l('wiGroupLoans')),
           grid([
-            go('🏦', 'wiLoan', const LoanCalcScreen()),
+            _Tile('🏦', l('wiLoan'), () async {
+              final c = await Navigator.push<WiChange>(
+                  context, MaterialPageRoute(builder: (_) => const LoanCalcScreen()));
+              if (c != null && mounted) {
+                setState(() => _changes.add(c));
+                _showResult();
+              }
+            }),
             go('⏩', 'wiPrepay', const PrepayScreen()),
             go('💳', 'wiCardMin', const CardMinScreen()),
           ]),
@@ -174,10 +245,10 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
             tile(WiKind.qty, '🥛', 'wiQty'),
             tile(WiKind.hire, '👩‍🍳', 'wiHire'),
             tile(WiKind.letGo, '👋', 'wiLetGo'),
-            tile(WiKind.bill, '⚡', 'wiBill'),
+            tile(WiKind.bill, '⚡', 'wiBillEmi'),
             tile(WiKind.monthly, '🔁', 'wiMonthly'),
             tile(WiKind.purchase, '📺', 'wiPurchase'),
-            tile(WiKind.grocery, '🛒', 'wiGrocery'),
+            tile(WiKind.grocery, '🛒', 'wiGroceryPrices'),
           ]),
           const SizedBox(height: 14),
           SectionLabel(l('wiGroupAhead')),
@@ -261,14 +332,14 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
                 children: [
                   _BarRow(
                       label: l('wiMonthNow'),
-                      amount: base.total,
-                      max: [base.total, r.after.total, budget].reduce((a, b) => a > b ? a : b),
+                      amount: r.now,
+                      max: [r.now, r.after, budget].reduce((a, b) => a > b ? a : b),
                       color: AppColors.line),
                   const SizedBox(height: 10),
                   _BarRow(
                       label: l('wiWithChanges'),
-                      amount: r.after.total,
-                      max: [base.total, r.after.total, budget].reduce((a, b) => a > b ? a : b),
+                      amount: r.after,
+                      max: [r.now, r.after, budget].reduce((a, b) => a > b ? a : b),
                       color: AppColors.primary),
                   if (budget > 0) ...[
                     const SizedBox(height: 10),
@@ -293,20 +364,35 @@ class _WhatIfScreenState extends State<WhatIfScreen> {
             ),
             const SizedBox(height: 14),
             Container(
+              key: const Key('wiBill'),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
               decoration: AppDecor.card(radius: 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SectionLabel(l('wiByKind')),
-                  kindRow('👥 ${l('wiHelpers')}', base.helpers, r.after.helpers),
-                  kindRow('🛒 ${l('wiGroceries')}', base.groceries, r.after.groceries),
-                  kindRow('🧾 ${l('wiExpenses')}', base.expenses, r.after.expenses),
+                  Row(children: [
+                    Expanded(child: SectionLabel(l('wiBillTitle'))),
+                    IconButton(
+                      tooltip: l('share'),
+                      icon: const Icon(Icons.share_outlined),
+                      onPressed: () =>
+                          SharePlus.instance.share(ShareParams(text: _billText(s, r))),
+                    ),
+                  ]),
+                  for (final x in r.lines)
+                    if (x.now > 0 || x.after > 0)
+                      lineRow(
+                          '${x.emoji.isEmpty ? '' : '${x.emoji} '}${x.label}'
+                          '${x.pct != 0 && x.now > 0 ? ' (${x.pct > 0 ? '+' : '−'}${qtyText(x.pct.abs())}%)' : ''}',
+                          x.now,
+                          x.after),
+                  Divider(height: 20, color: AppColors.divider),
+                  lineRow(l('wiTotal'), r.now, r.after, bold: true),
                 ],
               ),
             ),
             const SizedBox(height: 10),
-            Text(monthName == null ? l('wiBasisEst') : l('wiBasis').replaceAll('{m}', monthName),
+            Text(l('wiBillBasis').replaceAll('{m}', monthName ?? '—'),
                 style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
           ],
         ],
@@ -367,12 +453,15 @@ class _ChangeSheetState extends State<_ChangeSheet> {
   RecurringBill? _bill;
   bool _stop = false;
   double _qty = 0;
-  double _pct = 10;
+  bool _ownUp = true;
+  double _pct = 10; // + prices up, − spend less
+  final _ownPct = TextEditingController();
 
   @override
   void dispose() {
     _amount.dispose();
     _label.dispose();
+    _ownPct.dispose();
     super.dispose();
   }
 
@@ -416,7 +505,11 @@ class _ChangeSheetState extends State<_ChangeSheet> {
         case WiKind.qty:
           return v == null ? null : WiChange(k, _qty, vendorId: v.id);
         case WiKind.grocery:
-          return WiChange(k, _pct);
+          final own = _ownPct.text.trim();
+          final p = own.isEmpty ? _pct : parseAmount(own.replaceAll('%', ''));
+          if (p == null || p == 0 || p > 500) return null;
+          final signed = own.isEmpty ? p : (_ownUp ? p : -p);
+          return signed < -100 ? null : WiChange(k, -signed); // value: % less
         case WiKind.letGo:
           return v == null ? null : WiChange(k, 0, vendorId: v.id);
         case WiKind.bill:
@@ -426,7 +519,7 @@ class _ChangeSheetState extends State<_ChangeSheet> {
           return n == null
               ? null
               : WiChange(k, n, billId: b.id, was: b.amount, label: b.fullTitle(s.lang));
-        case WiKind.hire || WiKind.monthly || WiKind.purchase:
+        case WiKind.hire || WiKind.monthly || WiKind.purchase || WiKind.loan:
           final n = parseAmount(_amount.text);
           return n == null || n <= 0 ? null : WiChange(k, n, label: _label.text.trim());
       }
@@ -438,9 +531,10 @@ class _ChangeSheetState extends State<_ChangeSheet> {
       WiKind.hire => 'wiHire',
       WiKind.monthly => 'wiMonthly',
       WiKind.purchase => 'wiPurchase',
-      WiKind.grocery => 'wiGrocery',
-      WiKind.bill => 'wiBill',
+      WiKind.grocery => 'wiGroceryPrices',
+      WiKind.bill => 'wiBillEmi',
       WiKind.letGo => 'wiLetGo',
+      WiKind.loan => 'wiLoan',
     };
 
     return Padding(
@@ -590,20 +684,50 @@ class _ChangeSheetState extends State<_ChangeSheet> {
                 ],
               ],
             ],
-            if (k == WiKind.grocery)
+            if (k == WiKind.grocery) ...[
+              Text(l('wiGroceryNow'), style: TextStyle(fontSize: 15, color: AppColors.muted)),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
-                  for (final p in [10.0, 20.0, 30.0])
+                  for (final p in [-20.0, -10.0, 10.0, 20.0, 30.0])
                     ChoiceChip(
-                      label: Text(l('wiPct').replaceAll('{p}', qtyText(p)),
+                      label: Text(
+                          l(p > 0 ? 'wiPctUp' : 'wiPct').replaceAll('{p}', qtyText(p.abs())),
                           style: const TextStyle(fontSize: 15)),
-                      selected: _pct == p,
+                      selected: _ownPct.text.trim().isEmpty && _pct == p,
                       showCheckmark: false,
-                      onSelected: (_) => setState(() => _pct = p),
+                      onSelected: (_) => setState(() {
+                        _pct = p;
+                        _ownPct.clear();
+                      }),
                     ),
                 ],
               ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('wiOwnPct'),
+                    controller: _ownPct,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: l('wiOwnPct'), suffixText: '%'),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SegmentedButton<bool>(
+                  segments: [
+                    ButtonSegment(value: true, label: Text(l('wiUp'))),
+                    ButtonSegment(value: false, label: Text(l('wiDown'))),
+                  ],
+                  selected: {_ownUp},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => setState(() => _ownUp = v.first),
+                ),
+              ]),
+            ],
             const SizedBox(height: 18),
             ListenableBuilder(
               listenable: _amount, // and setState for the chips

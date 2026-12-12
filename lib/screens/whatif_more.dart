@@ -167,20 +167,36 @@ class _LoanCalcScreenState extends State<LoanCalcScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white),
-            onPressed: emi <= 0
-                ? null
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => AddLoanScreen(startEmi: emi, startMonths: n))),
-            child: Text('✓ ${l('wiMakeLoan')}',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // Try it in the month bill on What if (nothing saved).
+            OutlinedButton(
+              key: const Key('wiLoanToMonth'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: emi <= 0
+                  ? null
+                  : () => Navigator.pop(
+                      context,
+                      WiChange(WiKind.loan, emi,
+                          label: _f(l('wiNewLoanLine'), {'x': rupees(p), 'y': '$_years'}))),
+              child: Text(l('wiLoanToMonth'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white),
+              onPressed: emi <= 0
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => AddLoanScreen(startEmi: emi, startMonths: n))),
+              child: Text('✓ ${l('wiMakeLoan')}',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            ),
+          ]),
         ),
       ),
       body: ListView(

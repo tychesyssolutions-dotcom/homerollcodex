@@ -361,4 +361,124 @@ void main() {
       expect(s.projectedSpend(DateTime(2026, 12, 3)), isNull);
     });
   });
+
+  group('tester round: loans, this month, auto bills', () {
+    RecurringBill loan(String kind, {String name = '', bool auto = true}) => RecurringBill(
+        category: 'emi', loanKind: kind, bank: 'HDFC', name: name, amount: 12400,
+        dueDay: 5, since: '2026-12-12', autoPay: auto, method: 'upi');
+
+    test('a car loan and a home loan from one bank need no names', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(loan('car'));
+      await s.saveBill(loan('home'));
+      expect(s.nudges.where((n) => n.id.startsWith('name-bills')), isEmpty);
+      expect(s.attentionCount, 0);
+      // Two of the same kind and lender still ask.
+      await s.saveBill(loan('car'));
+      expect(s.nudges.where((n) => n.id.startsWith('name-bills')), isNotEmpty);
+    });
+
+    test('loan added after its day this month: asked, and yes counts this month', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(loan('car'));
+      final b = s.bills.single;
+      expect(s.dueEarlierThisMonth(b), DateTime(2026, 12, 5));
+      expect(s.expenses, isEmpty); // nothing written behind the user's back
+      await s.recordEarlierThisMonth(b);
+      final e = s.expenses.single;
+      expect((e.date, e.amount, e.billId), ('2026-12-05', 12400.0, b.id));
+      expect(e.note, contains('HDFC'));
+      expect(s.dueEarlierThisMonth(s.bills.single), isNull); // asked once
+      await s.recordEarlierThisMonth(s.bills.single);
+      expect(s.expenses, hasLength(1)); // never twice
+      expect(s.bills.single.nextDue(DateTime(2026, 12, 12)), DateTime(2027, 1, 5));
+    });
+
+    test('a bill due later this month is not asked about', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(RecurringBill(category: 'phone', name: 'Internet', amount: 799,
+          dueDay: 22, since: '2026-12-22'));
+      expect(s.dueEarlierThisMonth(s.bills.single), isNull);
+    });
+
+    test('internet bill due on the 3rd, added on the 12th: yes puts it in December', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(RecurringBill(category: 'phone', name: 'Internet', amount: 799,
+          dueDay: 3, since: '2027-01-03'));
+      await s.recordEarlierThisMonth(s.bills.single);
+      expect(s.expenses.single.date, '2026-12-03');
+      expect(s.bills.single.nextDue(DateTime(2026, 12, 12)), DateTime(2027, 1, 3));
+    });
+  });
+
+  group('"Not yet": this month stays owed', () {
+    test('a remind-me bill stays due (late) until paid, then moves to next month', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(RecurringBill(category: 'phone', name: 'Internet', amount: 799,
+          dueDay: 3, since: '2027-01-03'));
+      await s.keepDueThisMonth(s.bills.single);
+      final b = s.bills.single;
+      expect(b.nextDue(DateTime(2026, 12, 12)), DateTime(2026, 12, 3));
+      expect(s.billsDue.map((x) => x.id), [b.id]); // in Needs attention / Still to pay
+      await s.payBill(b, 799, paidOn: DateTime(2026, 12, 14));
+      expect(s.expenses.single.billDue, '2026-12-03'); // this month's bill
+      expect(s.bills.single.nextDue(DateTime(2026, 12, 14)), DateTime(2027, 1, 3));
+    });
+
+    test('a loan the user pays themselves: same', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(RecurringBill(category: 'emi', loanKind: 'car', bank: 'HDFC',
+          amount: 12400, dueDay: 5, since: '2026-12-12', method: 'upi'));
+      await s.keepDueThisMonth(s.bills.single);
+      expect(s.bills.single.nextDue(DateTime(2026, 12, 12)), DateTime(2026, 12, 5));
+      expect(s.billsDue, hasLength(1));
+    });
+
+    test('an auto-debit bill is not written behind the user\'s back', () async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(RecurringBill(category: 'rent', amount: 18000, dueDay: 1,
+          since: '2027-01-01', autoPay: true));
+      await s.keepDueThisMonth(s.bills.single);
+      await s.applyAutoBills();
+      expect(s.expenses, isEmpty);
+      expect(s.bills.single.nextDue(DateTime(2026, 12, 12)), DateTime(2027, 1, 1));
+    });
+  });
+
+  group('card bill left out of spending: said, and fixable', () {
+    Future<AppState> withCard({required bool counts}) async {
+      final s = await fresh(DateTime(2026, 12, 12));
+      await s.saveBill(RecurringBill(category: 'card', bank: 'HDFC', ref: '4821', amount: 0,
+          stmtDay: 14, dueDay: 3, since: '2026-10-01', counts: counts));
+      await s.payCard(s.cards.single, 30966, paidOn: DateTime(2026, 12, 3));
+      return s;
+    }
+
+    test('"I record every purchase" card: the report says what was left out', () async {
+      final s = await withCard(counts: false);
+      final dec = DateTime(2026, 12);
+      expect(s.totalSpend(dec), 0);
+      expect(s.paidOutIn(dec), 30966);
+      final out = s.cardBillsNotCounted(dec);
+      expect(out.single.$2, 30966);
+      expect(out.single.$1.ref, '4821');
+    });
+
+    test('"Count the bill instead": this month\'s payment becomes spending', () async {
+      final s = await withCard(counts: false);
+      await s.setCardCounts(s.cards.single, true);
+      final dec = DateTime(2026, 12);
+      expect(s.totalSpend(dec), 30966);
+      expect(s.cardBillsNotCounted(dec), isEmpty);
+      // And back: no double counting either way.
+      await s.setCardCounts(s.cards.single, false);
+      expect(s.totalSpend(dec), 0);
+    });
+
+    test('a card that counts its bill (the default) has nothing to explain', () async {
+      final s = await withCard(counts: true);
+      expect(s.totalSpend(DateTime(2026, 12)), 30966);
+      expect(s.cardBillsNotCounted(DateTime(2026, 12)), isEmpty);
+    });
+  });
 }

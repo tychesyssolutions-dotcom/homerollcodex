@@ -286,15 +286,17 @@ void main() {
     await tap(t, find.text('1st of the month'));
     await tap(t, find.text('🔔 Remind me')); // society writes itself unless asked
     await tap(t, saveAction());
+    await notYet(t);
     final b = s.bills.single;
     expect(b.category, 'society');
     expect(b.autoPay, isFalse);
-    expect(b.nextDue(today), DateTime(2026, 12, 1));
+    // Added on 30 Nov, due on the 1st, "Not yet": November's is still owed.
+    expect(b.nextDue(today), DateTime(2026, 11, 1));
     await tap(t, find.text('Paid'));
     await tap(t, saveAction());
     expect(s.expenses.single.amount, 3500);
-    expect(s.bills.single.nextDue(today), DateTime(2027, 1, 1));
-    expect(find.text('Paid'), findsNothing); // shows the next date now
+    expect(s.bills.single.nextDue(today), DateTime(2026, 12, 1));
+    expect(find.text('Paid'), findsOneWidget); // December's, due tomorrow
     await finish(t);
   });
 
@@ -324,8 +326,8 @@ void main() {
     await tap(t, find.text('✍️ Record expense automatically'));
     await t.drag(find.byType(Scrollable).first, const Offset(0, -400));
     await t.pumpAndSettle();
-    await tap(t, find.byType(Checkbox));
     await tap(t, saveAction());
+    await notYet(t);
     expect(s.bills.single.writesItself, isTrue);
     expect(find.text('Writes itself'), findsOneWidget);
     expect(find.text('Paid'), findsNothing);
@@ -374,6 +376,7 @@ void main() {
     await tap(t, find.text('Shop').first);
     await tap(t, find.text('Home').last); // the first one's name
     await tap(t, saveAction());
+    await notYet(t);
     expect(s.bills.map((b) => b.name), unorderedEquals(['Home', 'Shop']));
     expect(find.text('Electricity · 2 bills'), findsOneWidget);
     await finish(t);
@@ -466,6 +469,8 @@ void main() {
     await t.enterText(find.byType(TextField).at(3), '60');
     await t.enterText(find.byType(TextField).at(4), '18');
     await tap(t, saveAction());
+    expect(find.textContaining("Already paid this month's ₹8,400"), findsOneWidget);
+    await notYet(t);
     final b = s.loans.single;
     expect((b.loanKind, b.bank, b.amount, b.emiTotal, b.emiBefore, b.writesItself),
         ('car', 'HDFC', 8400.0, 60, 18, true));
@@ -590,4 +595,13 @@ void main() {
     expect(find.byType(NavigationDestination), findsNWidgets(5));
     await finish(t);
   });
+}
+
+/// "Already paid this month's …?" after adding a bill whose day has passed.
+Future<void> notYet(WidgetTester t) async {
+  final no = find.byKey(const Key('paidThisMonthNo'));
+  if (no.evaluate().isNotEmpty) {
+    await t.tap(no);
+    await t.pumpAndSettle();
+  }
 }

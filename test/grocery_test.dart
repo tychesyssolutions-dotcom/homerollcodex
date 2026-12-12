@@ -45,6 +45,9 @@ void main() {
     expect(m, contains('1. కందిపప్పు – 1 కేజీ'));
     expect(m, contains('2. సన్‌ఫ్లవర్ నూనె – 1 ప్యాకెట్'));
     expect(m, contains('3. పూజ పూలు – 2 మూరలు'));
+    // A box to tick on each line, and how to answer back.
+    expect(m, contains('☐ 1. కందిపప్పు – 1 కేజీ'));
+    expect(m, contains('☐ ని ✅'));
   });
 
   test('amount: the total wins; otherwise item prices add up', () {

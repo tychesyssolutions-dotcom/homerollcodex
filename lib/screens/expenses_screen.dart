@@ -1075,7 +1075,6 @@ class _AddBillScreenState extends State<AddBillScreen> {
   bool _monthly = true;
   int _dueDay = 5;
   DateTime? _firstDue;
-  bool _autoConsent = false;
   bool _auto = false;
   String _method = 'cash';
   late final TextEditingController _ref;
@@ -1131,7 +1130,6 @@ class _AddBillScreenState extends State<AddBillScreen> {
       if (b.dueDay > 0) _dueDay = b.dueDay;
       _auto = b.autoPay;
       _method = b.method;
-      _autoConsent = b.autoPay;
       _firstDue = b.nextDue(context.read<AppState>().now());
     }
   }
@@ -1166,7 +1164,6 @@ class _AddBillScreenState extends State<AddBillScreen> {
     if (!_monthly && (every < 1 || every > 366)) problem = 'expEveryBad';
     if (_amount.text.trim().isNotEmpty && parseAmount(_amount.text) == null) problem = 'invalidNumber';
     if (_monthly && _auto && (parseAmount(_amount.text) ?? 0) <= 0) problem = 'invalidNumber';
-    if (_monthly && _auto && !_autoConsent) problem = 'autoConsent';
 
     // Two of a kind must be told apart: a name, not one already used.
     final others = _siblings(s);
@@ -1216,7 +1213,10 @@ class _AddBillScreenState extends State<AddBillScreen> {
       b.lastPaid = '';
       b.paidDue = '';
     }
+    final isNew = widget.edit == null;
     await s.saveBill(b);
+    if (!mounted) return;
+    if (isNew) await askPaidThisMonth(context, s, b);
     if (!mounted) return;
     showSaved(context, s.lang);
     Navigator.pop(context);
@@ -1470,9 +1470,6 @@ class _AddBillScreenState extends State<AddBillScreen> {
               Card(child: Padding(padding: const EdgeInsets.all(16),
                 child: Text('${l(_auto ? 'billAuto' : 'billRemind')} · ${shortDate(s.lang, _firstDue!)}\n${rupees(parseAmount(_amount.text) ?? 0)}',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)))),
-            if (_auto)
-              CheckboxListTile(value: _autoConsent, title: Text(l('autoConsent')),
-                onChanged: (v) => setState(() => _autoConsent = v ?? false)),
             if (_auto)
               PayMethodChips(lang: s.lang, value: _method, onChanged: (m) => setState(() => _method = m)),
           ],

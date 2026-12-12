@@ -278,7 +278,12 @@ class RecurringBill {
       : isCardEmi
           ? [if (name.isNotEmpty) name, 'EMI'].join(' ')
       : isLoan
-          ? [tr(lang, 'loan_$loanKind'), bank, name].where((x) => x.isNotEmpty).join(' · ')
+          ? [
+              tr(lang, 'loan_$loanKind'),
+              bank,
+              // "For what" that only repeats the kind ("Car loan") adds nothing.
+              if (name.trim().toLowerCase() != tr(lang, 'loan_$loanKind').toLowerCase()) name,
+            ].where((x) => x.isNotEmpty).join(' · ')
           : name.isEmpty
               ? expenseCat(category).name(lang)
               : '${expenseCat(category).name(lang)} · $name';

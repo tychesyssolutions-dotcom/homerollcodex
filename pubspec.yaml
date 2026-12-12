@@ -1,7 +1,7 @@
 name: ghar_hisab
 description: Homeroll - track home helpers, groceries and dues offline.
 publish_to: 'none'
-version: 1.0.0+3
+version: 1.0.0+6
 
 environment:
   sdk: '>=3.6.0 <4.0.0'

@@ -37,7 +37,7 @@ Every day counts as "came" by default. Tap only when something is different: the
 • "I paid": record cash or pay in your UPI app, then send a receipt card on WhatsApp
 • Signature on the receipt for cash payments
 • Dhobi: count clothes given and returned, prices for shirt, pant, saree and bedsheet, and a photo of each bundle
-• Share the whole month's helper bills: a WhatsApp message, a PDF to print or keep, or an Excel sheet, in English, Telugu or Hindi, with your household's name on top
+• Share the whole month: a WhatsApp card, a message, a PDF to print or keep, or an Excel sheet, in English, Telugu or Hindi, with your household's name on top
 
 **Expenses and monthly bills**
 • Write any expense in seconds: type it, say "petrol 500", or take a photo of the bill
@@ -48,6 +48,7 @@ Every day counts as "came" by default. Tap only when something is different: the
 • Credit cards: bill date, pay-by date, total and minimum, with reminders. Only the last 4 digits, never the full number
 • EMIs and loans (home, car, personal, gold, loan apps, card EMIs): how many paid, when they end
 • Reports show where all the money went: helpers, groceries and expenses
+• What if: a raise for the maid, a new car loan, grocery prices up 10%? See your whole month, line by line, before you decide
 
 **My home**
 • Appliances with warranty, bill photo, service schedule and repair costs
@@ -59,7 +60,7 @@ Every day counts as "came" by default. Tap only when something is different: the
 **Groceries**
 • About 140 items and a separate vegetable list, in Telugu, Hindi and English
 • Search in any language, or just say "kandipappu one kilo"
-• Share the list on WhatsApp, then add the bill amount or scan the shop's bill
+• Share the list on WhatsApp with a box to tick for each item, then add the bill amount or scan the shop's bill
 • It remembers what each item cost last time
 
 **Made for elders**
@@ -104,7 +105,7 @@ Homeroll आपके घर का हिसाब रखता है: मह�
 |---|---|
 | App icon 512 × 512 | `store/icon-512.png` (full square; Play rounds the corners) |
 | Feature graphic 1024 × 500 | `store/feature-graphic-1024x500.png` |
-| Phone screenshots 1080 × 2400 | `store/1-today.png` · `2-simple-telugu.png` · `3-helpers.png` · `4-payments.png` · `5-reports.png` · `6-groceries.png` |
+| Phone screenshots 1080 × 2400 | `store/1-today.png` · `2-simple-telugu.png` · `3-helpers.png` · `4-payments.png` · `5-reports.png` · `6-groceries.png` · `7-whatif.png` · `8-month-card.png` |
 
 To redraw the icon and feature graphic: `flutter test test/store_graphics.dart`.
 

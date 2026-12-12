@@ -2553,7 +2553,9 @@ class AppState extends ChangeNotifier {
     final key = ym(month);
     final extras = _months.values.expand((m) => m.payments).where((p) =>
         p.vendorId == v.id && p.kind == PaymentKind.extra && p.date.startsWith(key));
-    return roundRupees(charges + extras.fold(0.0, (sum, p) => sum + p.amount));
+    // Rounded like the bills (whole rupees when that's on), so Reports and
+    // budgets show the same ₹4,833 as the bill, not ₹4,833.33.
+    return money(charges + extras.fold(0.0, (sum, p) => sum + p.amount));
   }
 
   double totalSpend(DateTime month) {

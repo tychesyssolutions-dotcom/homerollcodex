@@ -10,6 +10,7 @@ import 'package:ghar_hisab/models.dart';
 import 'package:ghar_hisab/screens/today_screen.dart';
 import 'package:ghar_hisab/screens/vendor_detail_screen.dart';
 import 'package:ghar_hisab/theme.dart';
+import 'package:ghar_hisab/whatif.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -165,5 +166,39 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Save'), findsOneWidget);
     expect(s.paymentsFor(s.vendors.single, DateTime(2026, 11)).single.amount, 1000);
+  });
+
+  group('Reports and bills round the same way', () {
+    Future<AppState> maid() async {
+      final s = await fresh(DateTime(2026, 11, 30));
+      await s.addVendor(const Vendor(name: 'Maid', presetKey: 'maid', kind: VendorKind.staff,
+          salary: 5000, startDate: '2026-11-01'));
+      await s.setDay(s.vendors.single, DateTime(2026, 11, 10), DayStatus.skipped);
+      return s;
+    }
+
+    test('whole rupees: ₹4,833 on both', () async {
+      final s = await maid();
+      final v = s.vendors.single;
+      expect(s.billFor(v, DateTime(2026, 11)).gross, 4833);
+      expect(s.helperSpend(v, DateTime(2026, 11)), 4833);
+    });
+
+    test('paise: ₹4,833.33 on both', () async {
+      final s = await maid();
+      await s.setWholeRupees(false);
+      final v = s.vendors.single;
+      expect(s.billFor(v, DateTime(2026, 11)).gross, 4833.33);
+      expect(s.helperSpend(v, DateTime(2026, 11)), 4833.33);
+    });
+  });
+
+  test('What-if days a month: working days less a weekly off', () {
+    const milk = Vendor(id: 1, name: 'Milk', kind: VendorKind.delivery, rate: 60,
+        startDate: '2026-01-01', workDays: 127, weeklyOff: 7);
+    expect(daysPerMonth(milk), closeTo(30 * 6 / 7, 0.001));
+    // Mon–Fri with Friday also marked off: 4 days a week.
+    expect(daysPerMonth(milk.copyWith(workDays: 0x1F, weeklyOff: 5)), closeTo(30 * 4 / 7, 0.001));
+    expect(daysPerMonth(milk.copyWith(workDays: 0, weeklyOff: 0)), 30);
   });
 }

@@ -52,10 +52,11 @@ class WiResult {
 
 /// Days a helper comes in an average month (30 days, minus days off).
 double daysPerMonth(Vendor v) {
-  if (v.workDays == 0) return v.weeklyOff > 0 ? 30 * 6 / 7 : 30;
+  // Same days as [Vendor.isOffDay]: their working days, less a weekly off.
   var n = 0;
   for (var i = 0; i < 7; i++) {
-    if (v.workDays & (1 << i) != 0) n++;
+    final works = v.workDays == 0 || v.workDays & (1 << i) != 0;
+    if (works && v.weeklyOff != i + 1) n++;
   }
   return 30 * n / 7;
 }

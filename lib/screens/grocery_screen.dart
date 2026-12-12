@@ -81,6 +81,7 @@ class GroceryHomeScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                       builder: (_) => GroceryPickScreen(
+                          fromHome: true,
                           list: GroceryList(kind: kind, date: ymd(s.now()), lines: [])))),
               icon: Text(kind == 'veg' ? '🥕' : '🛒', style: const TextStyle(fontSize: 26)),
               label: Text(l(kind == 'veg' ? 'grNewVeg' : 'grNew'),
@@ -99,7 +100,7 @@ class GroceryHomeScreen extends StatelessWidget {
                 onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                        builder: (_) => GroceryPickScreen(list: prev.copyFor(s.now())))),
+                        builder: (_) => GroceryPickScreen(list: prev.copyFor(s.now()), fromHome: true))),
                 icon: const Icon(Icons.replay),
                 label: Text('${l('grSame')} (${listTitle(s.lang, prev)})',
                     style: const TextStyle(fontSize: 17)),
@@ -236,11 +237,16 @@ Future<String?> askGroceryQty(
 /// Tap an item for its quantity, search in any language or in English
 /// letters, or say it: "కందిపప్పు ఒక కేజీ, నూనె రెండు ప్యాకెట్లు".
 class GroceryPickScreen extends StatefulWidget {
-  const GroceryPickScreen({super.key, required this.list, this.fromList = false});
+  const GroceryPickScreen(
+      {super.key, required this.list, this.fromList = false, this.fromHome = false});
   final GroceryList list;
 
   /// Opened from the list screen ("add more"): just go back to it.
   final bool fromList;
+
+  /// Opened from the groceries home: "Earlier lists" goes back to it
+  /// instead of opening a second one.
+  final bool fromHome;
 
   @override
   State<GroceryPickScreen> createState() => _GroceryPickScreenState();
@@ -447,8 +453,12 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
     final List<Widget> rows;
     if (query.isNotEmpty) {
       final hits = groceryCatalogue.where((i) => _inList(i) && groceryMatches(i, query)).toList();
+      // "maggi" is the "Maggi" already there: no "Add maggi" next to it.
+      final q = query.trim().toLowerCase();
+      final exact = mine.any((n) => n.trim().toLowerCase() == q) ||
+          hits.any((i) => i.names.values.any((n) => n.toLowerCase() == q));
       rows = [
-        if (hits.isEmpty && mine.every((n) => n != query))
+        if (hits.isEmpty && !exact)
           _row(
             emoji: '➕',
             name: l('grAddNew').replaceAll('{x}', query),
@@ -458,7 +468,7 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
         for (final i in hits) item(i),
         for (final n in mine)
           _row(emoji: '🛒', name: n, line: _lineFor(name: n), onTap: () => _ask(s.lang, name: n)),
-        if (hits.isNotEmpty)
+        if (hits.isNotEmpty && !exact)
           _row(
             emoji: '➕',
             name: l('grAddNew').replaceAll('{x}', query),
@@ -497,8 +507,10 @@ class _GroceryPickScreenState extends State<GroceryPickScreen> {
             actions: [
               if (s.groceries.any((x) => x.id != g.id) && !widget.fromList)
                 TextButton.icon(
-                  onPressed: () => Navigator.pushReplacement(
-                      context, MaterialPageRoute(builder: (_) => const GroceryHomeScreen())),
+                  onPressed: () => widget.fromHome
+                      ? Navigator.pop(context)
+                      : Navigator.pushReplacement(
+                          context, MaterialPageRoute(builder: (_) => const GroceryHomeScreen())),
                   icon: const Icon(Icons.history),
                   label: Text(l('grOld')),
                 ),

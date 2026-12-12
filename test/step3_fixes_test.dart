@@ -108,4 +108,45 @@ void main() {
     await t.pump();
     expect(save().onPressed, isNotNull);
   });
+
+  testWidgets('raising the bill: the box stays while typing past the lowest amount', (t) async {
+    late AppState s;
+    await t.runAsync(() async {
+      s = await fresh(DateTime(2026, 4, 5));
+      await s.saveBill(RecurringBill(category: 'gas', amount: 1000, everyDays: 45, since: '2026-02-15'));
+      await s.payBill(s.bills.single, 500, billTotal: 1000);
+    });
+    await t.pumpWidget(app(s, Builder(builder: (c) => Scaffold(
+        body: TextButton(onPressed: () => payBillFlow(c, s.bills.single), child: const Text('open'))))));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, '600'); // ₹500 left
+    await t.pump();
+    expect(find.byType(TextField), findsNWidgets(2));
+    for (final typed in ['1', '11', '110', '1100', '1200']) {
+      await t.enterText(find.byType(TextField).last, typed);
+      await t.pump();
+      expect(find.byType(TextField), findsNWidgets(2), reason: typed);
+    }
+    expect(find.byKey(const Key('partTooMuch')), findsNothing);
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed, isNotNull);
+  });
+
+  testWidgets('paying some of a new bill: more than the bill says why Save is off', (t) async {
+    late AppState s;
+    await t.runAsync(() async {
+      s = await fresh(DateTime(2026, 4, 5));
+      await s.saveBill(RecurringBill(category: 'gas', amount: 900, everyDays: 45, since: '2026-02-15'));
+    });
+    await t.pumpWidget(app(s, Builder(builder: (c) => Scaffold(
+        body: TextButton(onPressed: () => payBillFlow(c, s.bills.single), child: const Text('open'))))));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Paid part'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '1000');
+    await t.pump();
+    expect(find.byKey(const Key('partTooMuch')), findsOneWidget);
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed, isNull);
+  });
 }

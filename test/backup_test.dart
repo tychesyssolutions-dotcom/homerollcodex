@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghar_hisab/backup.dart';
 import 'package:ghar_hisab/db.dart';
 import 'package:ghar_hisab/models.dart';
+import 'package:ghar_hisab/expenses.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// A snapshot of every table, for comparing databases.
@@ -159,5 +160,37 @@ void main() {
     expect(await db.paymentCount(ids[1]), 1); // maid: one advance
     expect(await db.paymentCount(999), 0);
     await db.close();
+  });
+
+  test('a card EMI (no due day of its own) backs up and restores', () async {
+    final a = await freshDb();
+    await seed(a);
+    final card = await a.saveBill(RecurringBill(
+        category: 'card', bank: 'HDFC', stmtDay: 15, dueDay: 5, since: '2026-04-01'));
+    await a.saveBill(RecurringBill(category: 'card_emi', since: '2026-04-01')
+      ..parentId = card
+      ..name = 'Phone'
+      ..amount = 2500
+      ..dueDay = 0
+      ..everyDays = 0
+      ..emiTotal = 12);
+    final text = await exportBackup(a, lang: 'en', now: now);
+    final data = parseBackup(text);
+    final b = await freshDb();
+    await restoreBackup(b, data);
+    final bills = await b.bills();
+    final emi = bills.singleWhere((x) => x.category == 'card_emi');
+    expect(emi.parentId, card);
+    expect(emi.amount, 2500);
+    expect(await exportBackup(b, lang: 'en', now: now), text);
+  });
+
+  test('a card EMI without its card is still refused', () async {
+    final a = await freshDb();
+    await a.saveBill(RecurringBill(category: 'card_emi', since: '2026-04-01')
+      ..name = 'Phone'
+      ..amount = 2500);
+    final text = await exportBackup(a, lang: 'en', now: now);
+    expect(() => parseBackup(text), throwsA(isA<BackupException>()));
   });
 }

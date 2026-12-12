@@ -157,7 +157,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             Row(
               children: [
                 IconButton(
-                    tooltip: '<',
+                    tooltip: l('previous'),
                     iconSize: 28,
                     onPressed: () => _change(s, -1),
                     icon: const Icon(Icons.chevron_left)),
@@ -172,9 +172,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
                 IconButton(
-                    tooltip: '>',
+                    tooltip: l('next'),
                     iconSize: 28,
-                    onPressed: () => _change(s, 1),
+                    // Up to a year ahead, as _change allows.
+                    onPressed: DateTime(_month.year, _month.month + 1)
+                            .isAfter(DateTime(s.now().year + 1, s.now().month))
+                        ? null
+                        : () => _change(s, 1),
                     icon: const Icon(Icons.chevron_right)),
               ],
             ),

@@ -218,6 +218,10 @@ class _PayBillSheetState extends State<_PayBillSheet> {
   late final TextEditingController _total;
   late final TextEditingController _now;
   bool _part = false;
+
+  /// The bill-amount box, once shown for paying too much, stays while they
+  /// type a bigger bill (it would vanish at ₹1,100 on the way to ₹1,200).
+  bool _raising = false;
   String _method = 'cash';
   DateTime? _date;
 
@@ -285,6 +289,16 @@ class _PayBillSheetState extends State<_PayBillSheet> {
             final left = total - paidSoFar - (inParts || _part ? now : total);
             // More than what's left: say so, and let them raise the bill.
             final over = inParts && now > 0 && now + paidSoFar > total + 0.005;
+            if (over) _raising = true;
+            // Paying part of a new bill, but more than the whole bill.
+            final partOver = !inParts && _part && now > 0 && total > 0 && now > total + 0.005;
+            Widget tooMuch(double left) => Text(
+                _fill(l('partTooMuch'), {
+                  'x': rupees(now),
+                  'y': rupees(roundRupees(left < 0 ? 0 : left)),
+                }),
+                key: const Key('partTooMuch'),
+                style: TextStyle(fontSize: 15, color: AppColors.warn, fontWeight: FontWeight.w600));
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -298,13 +312,9 @@ class _PayBillSheetState extends State<_PayBillSheet> {
                   AmountBox(question: l('partHowMuchNow'), controller: _now),
                   if (over) ...[
                     const SizedBox(height: 10),
-                    Text(
-                        _fill(l('partTooMuch'), {
-                          'x': rupees(now),
-                          'y': rupees(roundRupees(total - paidSoFar < 0 ? 0 : total - paidSoFar)),
-                        }),
-                        key: const Key('partTooMuch'),
-                        style: TextStyle(fontSize: 15, color: AppColors.warn, fontWeight: FontWeight.w600)),
+                    tooMuch(total - paidSoFar),
+                  ],
+                  if (_raising) ...[
                     const SizedBox(height: 10),
                     AmountBox(question: l('partBillAmount'), controller: _total),
                   ],
@@ -319,6 +329,7 @@ class _PayBillSheetState extends State<_PayBillSheet> {
                   if (_part) ...[
                     const SizedBox(height: 12),
                     AmountBox(question: l('partHowMuchNow'), controller: _now),
+                    if (partOver) ...[const SizedBox(height: 10), tooMuch(total)],
                   ],
                 ],
                 if ((inParts || _part) && r != null) ...[

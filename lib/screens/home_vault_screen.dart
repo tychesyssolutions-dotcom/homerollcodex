@@ -455,7 +455,7 @@ class ApplianceScreen extends StatelessWidget {
                               final d = DateTime.tryParse(pw.until);
                               final left = pw.daysLeft(today);
                               return Text(
-                                '${pw.part}: ${d == null ? l('notSet') : shortDate(s.lang, d)}'
+                                '${pw.part}: ${d == null ? l('notSet') : dateYear(s.lang, d, today)}'
                                 '${left != null && left >= 0 ? ' (${left}d)' : ''}',
                                 style: TextStyle(fontSize: 12.5, color: AppColors.muted),
                               );
@@ -931,7 +931,7 @@ class _ApplianceFormState extends State<ApplianceForm> {
                       final pw = _a.partWarranties[i];
                       final d = DateTime.tryParse(pw.until);
                       return Text(
-                          '${pw.part} · ${d == null ? l('notSet') : shortDate(s.lang, d)}');
+                          '${pw.part} · ${d == null ? l('notSet') : dateYear(s.lang, d, s.now())}');
                     }),
                     onDeleted: () => setState(() => _a.partWarranties.removeAt(i)),
                   ),
@@ -1259,7 +1259,7 @@ class _DocFormState extends State<DocForm> {
             subtitle: Text(
                 _d.renewDate.isEmpty
                     ? l('notSet')
-                    : shortDate(s.lang, DateTime.parse(_d.renewDate)),
+                    : dateYear(s.lang, DateTime.parse(_d.renewDate), s.now()),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               if (_d.renewDate.isNotEmpty)

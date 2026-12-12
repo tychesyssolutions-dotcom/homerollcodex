@@ -203,12 +203,21 @@ class AppState extends ChangeNotifier {
   /// Clock, replaceable in tests.
   DateTime Function() now = DateTime.now;
 
+  /// Loads what's saved: the start of [load], without reminders and
+  /// backups (tests open old databases with it).
+  static Future<AppState> openWith(AppDb db, SharedPreferences prefs,
+      {DateTime Function()? now}) async {
+    final s = AppState(db, prefs);
+    if (now != null) s.now = now;
+    await s._reloadVendors();
+    await s.ensureMonth(s.now());
+    return s;
+  }
+
   static Future<AppState> load() async {
     final db = await AppDb.open();
     final prefs = await SharedPreferences.getInstance();
-    final s = AppState(db, prefs);
-    await s._reloadVendors();
-    await s.ensureMonth(s.now());
+    final s = await openWith(db, prefs);
     // Re-schedule on every launch so the text follows the current language.
     // Re-schedule on every launch so the text follows the current language
     // and the time follows the current timezone.
@@ -831,6 +840,9 @@ class AppState extends ChangeNotifier {
       old.billDue = targetDue;
       old.billTotal = priorTotal;
       e.billTotal = priorTotal;
+      // A refill moved later than it was: judge it by its new date, so a
+      // payment moved past the last one becomes the last one.
+      if (updated.everyDays > 0 && e.date.compareTo(old.date) > 0) old.date = e.date;
       _reconcilePayment(updated, old, [for (final row in stored) if (row.id != e.id) row, e]);
       await _db.recordBillPayment(updated, e);
       bills = await _db.bills();
@@ -2616,7 +2628,9 @@ class AppState extends ChangeNotifier {
         p.vendorId == v.id && p.kind == PaymentKind.extra && p.date.startsWith(key));
     // Rounded like the bills (whole rupees when that's on), so Reports and
     // budgets show the same ₹4,833 as the bill, not ₹4,833.33.
-    return money(charges + extras.fold(0.0, (sum, p) => sum + p.amount));
+    // A discount bigger than the month's charges is ₹0 spent, not less.
+    final total = charges + extras.fold(0.0, (sum, p) => sum + p.amount);
+    return money(total < 0 ? 0 : total);
   }
 
   double totalSpend(DateTime month) {

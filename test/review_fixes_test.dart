@@ -166,6 +166,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Save'), findsOneWidget);
     expect(s.paymentsFor(s.vendors.single, DateTime(2026, 11)).single.amount, 1000);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 2));
   });
 
   group('Reports and bills round the same way', () {
@@ -201,4 +203,45 @@ void main() {
     expect(daysPerMonth(milk.copyWith(workDays: 0x1F, weeklyOff: 5)), closeTo(30 * 4 / 7, 0.001));
     expect(daysPerMonth(milk.copyWith(workDays: 0, weeklyOff: 0)), 30);
   });
+
+  for (final (note, chips) in [('Card', true), ('for Diwali', false)]) {
+    testWidgets('edit payment saved as "$note", app now in Hindi: chips ${chips ? 'work' : 'hidden'}', (t) async {
+      late AppState s;
+      late Payment p;
+      await t.runAsync(() async {
+        s = await fresh(DateTime(2026, 11, 20));
+        await s.addVendor(const Vendor(name: 'Maid', presetKey: 'maid', kind: VendorKind.staff,
+            salary: 3000, startDate: '2026-11-01'));
+        final v = s.vendors.single;
+        await s.addPayment(v, DateTime(2026, 11), 1000, PaymentKind.advance, note: note);
+        p = s.paymentsFor(v, DateTime(2026, 11)).single;
+        await s.setLang('hi');
+      });
+      await t.pumpWidget(ChangeNotifierProvider.value(
+          value: s,
+          child: MaterialApp(
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              supportedLocales: const [Locale('en'), Locale('te'), Locale('hi')],
+              theme: buildTheme('hi'),
+              home: Builder(
+                  builder: (c) => Scaffold(
+                      body: TextButton(
+                          onPressed: () => editPaymentSheet(c, s, p), child: const Text('open')))))));
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      expect(find.byType(ChoiceChip), chips ? findsWidgets : findsNothing);
+      if (chips) {
+        final card = t.widget<ChoiceChip>(find.byType(ChoiceChip).at(2));
+        expect(card.selected, isTrue); // English "Card" is still card
+        await t.tap(find.byType(ChoiceChip).at(1)); // UPI
+        await t.pump();
+      }
+      await t.tap(find.byType(FilledButton).last);
+      await t.pumpAndSettle();
+      expect(s.paymentsFor(s.vendors.single, DateTime(2026, 11)).single.note,
+          chips ? 'UPI' : 'for Diwali');
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 2));
+    });
+  }
 }

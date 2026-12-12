@@ -692,15 +692,20 @@ Future<void> editPaymentSheet(BuildContext context, AppState s, Payment p) async
   final amount = TextEditingController(text: qtyText(p.amount));
   final form = GlobalKey<FormState>();
   var date = DateTime.parse(p.date);
-  var method = switch (p.note) {
-    'UPI' => 'upi',
-    _ when p.note == payMethodLabel(s.lang, 'card', emoji: false) => 'card',
-    _ when p.note == payMethodLabel(s.lang, 'bank', emoji: false) => 'bank',
-    _ => 'cash',
-  };
-  final known = p.note.isEmpty || const ['UPI'].contains(p.note) ||
-      p.note == payMethodLabel(s.lang, 'card', emoji: false) ||
-      p.note == payMethodLabel(s.lang, 'bank', emoji: false);
+  // The method as saved, in any of the app's languages (it may have been
+  // saved before the language was changed).
+  String? methodOf(String note) {
+    if (note.isEmpty) return 'cash';
+    for (final lang in const ['en', 'te', 'hi']) {
+      for (final m in const ['upi', 'card', 'bank', 'cash']) {
+        if (note == payMethodLabel(lang, m, emoji: false)) return m;
+      }
+    }
+    return null;
+  }
+  // A note of their own ("for Diwali") is kept as it is, so no method chips.
+  final known = methodOf(p.note) != null;
+  var method = methodOf(p.note) ?? 'cash';
   final r = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -726,7 +731,7 @@ Future<void> editPaymentSheet(BuildContext context, AppState s, Payment p) async
                 },
               ),
             ),
-            if (p.kind != PaymentKind.extra) ...[
+            if (p.kind != PaymentKind.extra && known) ...[
               const SizedBox(height: 12),
               Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -755,7 +760,8 @@ Future<void> editPaymentSheet(BuildContext context, AppState s, Payment p) async
     ),
   );
   final value = parseAmount(amount.text.trim());
-  amount.dispose();
+  // The sheet is still sliding away and drawing the box: let go of it after.
+  Future.delayed(const Duration(seconds: 1), amount.dispose);
   if (!context.mounted || r == null) return;
   if (r == 'delete') {
     await s.deletePayment(p);

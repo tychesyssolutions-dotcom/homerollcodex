@@ -405,6 +405,12 @@ class _AddCardScreenState extends State<AddCardScreen> {
   }
 
   Future<void> _delete(AppState s) async {
+    final emis = s.cardEmis.where((b) => b.parentId == widget.edit!.id).length;
+    if (!await confirmDeleteBill(context, s.lang,
+        tr(s.lang, emis == 0 ? 'deleteCardQ' : emis == 1 ? 'deleteCardEmiQ' : 'deleteCardEmisQ').replaceAll('{n}', '$emis'))) {
+      return;
+    }
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final binId = await s.deleteBill(widget.edit!);
     if (mounted) Navigator.pop(context);
@@ -1136,6 +1142,8 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
   }
 
   Future<void> _delete(AppState s) async {
+    if (!await confirmDeleteBill(context, s.lang, tr(s.lang, 'deleteLoanQ'))) return;
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final binId = await s.deleteBill(widget.edit!);
     if (mounted) Navigator.pop(context);
@@ -1306,4 +1314,22 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
       ),
     ));
   }
+}
+
+/// "Delete this card?" before a card or loan goes to Deleted items.
+Future<bool> confirmDeleteBill(BuildContext context, String lang, String question) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      content: Text(question),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(lang, 'cancel'))),
+        FilledButton(
+            key: const Key('confirmDelete'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr(lang, 'delete'))),
+      ],
+    ),
+  );
+  return ok == true;
 }

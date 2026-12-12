@@ -131,7 +131,7 @@ List<Nudge> computeNudges(NudgeInput i) {
         final salary = priceOn(v, today);
         if (salary <= 0) continue;
         out.add(Nudge('bonus-${v.id}-${bd.year}', '🪔',
-            l('nudgeBonus')
+            l(days == 0 ? 'nudgeBonusToday' : days == 1 ? 'nudgeBonusTomorrow' : 'nudgeBonus')
                 .replaceAll('{name}', who(v))
                 .replaceAll('{n}', '$days')
                 .replaceAll('{x}', rupees(salary)),

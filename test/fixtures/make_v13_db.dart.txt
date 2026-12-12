@@ -1,0 +1,41 @@
+// Makes homeroll_v13.db: run as a test from a checkout of 62c8916 (the first release).
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghar_hisab/db.dart';
+import 'package:ghar_hisab/expenses.dart';
+import 'package:ghar_hisab/grocery.dart';
+import 'package:ghar_hisab/models.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  sqfliteFfiInit();
+  test('make', () async {
+    final path = 'homeroll_v13.db';
+    if (File(path).existsSync()) File(path).deleteSync();
+    final db = await AppDb.openAt(path, databaseFactoryFfiNoIsolate);
+    final milk = await db.insertVendor(const Vendor(name: 'Milk', kind: VendorKind.delivery, rate: 60,
+        defaultQty: 1, unit: 'L', startDate: '2026-10-01'));
+    final maid = await db.insertVendor(const Vendor(name: 'Maid', kind: VendorKind.staff, salary: 3000,
+        paidLeaves: 2, weeklyOff: 7, startDate: '2026-10-01', phone: '9848012345'));
+    final dhobi = await db.insertVendor(const Vendor(name: 'Dhobi', kind: VendorKind.dhobi, rate: 10,
+        startDate: '2026-10-01'));
+    await db.setDay(DayEntry(vendorId: milk, date: '2026-11-07', status: DayStatus.skipped));
+    await db.setDay(DayEntry(vendorId: milk, date: '2026-11-14', status: DayStatus.came, qty: 2));
+    await db.setDay(DayEntry(vendorId: maid, date: '2026-11-03', status: DayStatus.skipped));
+    await db.setDay(DayEntry(vendorId: dhobi, date: '2026-11-05', status: DayStatus.given, qty: 12));
+    await db.addPayment(Payment(vendorId: maid, date: '2026-11-12', amount: 1000,
+        kind: PaymentKind.advance, month: '2026-11'));
+    await db.addPayment(Payment(vendorId: milk, date: '2026-11-01', amount: 1860,
+        kind: PaymentKind.settlement, month: '2026-10'));
+    await db.setRateFrom(milk, '2026-11-15', 64);
+    final rent = await db.saveBill(RecurringBill(category: 'rent', amount: 15000, dueDay: 5,
+        since: '2026-10-01', lastPaid: '2026-11-05'));
+    await db.saveBill(RecurringBill(category: 'gas', amount: 900, everyDays: 45, since: '2026-09-01'));
+    await db.saveExpense(Expense(date: '2026-11-05', category: 'rent', amount: 15000, billId: rent));
+    await db.saveExpense(Expense(date: '2026-11-09', category: 'petrol', amount: 500, note: 'scooter'));
+    await db.saveGroceryList(GroceryList(date: '2026-11-10', lines: [
+      GroceryLine(key: 'toor', qty: '1 kg', price: 160),
+      GroceryLine(name: 'Maggi', qty: '2', price: 30),
+    ]));
+  });
+}

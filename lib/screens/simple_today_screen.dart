@@ -301,7 +301,13 @@ class _SimpleCard extends StatelessWidget {
                     !came && !off,
                     AppColors.warn,
                     AppColors.softRed,
-                    () => off ? s.clearDay(v, today) : mark(DayStatus.skipped)),
+                    // Not their day anyway: say so instead of doing nothing.
+                    () => off
+                        ? (ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(SnackBar(
+                              key: const Key('offDayNote'), content: Text(l('notTheirDay')))))
+                        : mark(DayStatus.skipped)),
               ],
             ),
             // Milk / water that came: how much today, with big − and +.
@@ -375,7 +381,7 @@ class _SimpleCard extends StatelessWidget {
                 ],
               ),
               if (twoButtons != null) twoButtons,
-              if (!noPrice && v.kind == VendorKind.dhobi)
+              if (!noPrice && !waiting && v.kind == VendorKind.dhobi)
                 Padding(padding: const EdgeInsets.only(top: 12), child: DhobiButtons(vendor: v)),
               if (noPrice) NotNeededButton(vendor: v, big: true),
             ],

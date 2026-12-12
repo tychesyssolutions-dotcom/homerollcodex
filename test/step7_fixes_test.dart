@@ -1,0 +1,293 @@
+// Third reviewer list: the fixes that were real.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghar_hisab/screens/days_flow_screen.dart';
+import 'package:ghar_hisab/screens/calendar_screen.dart';
+import 'package:ghar_hisab/screens/grocery_screen.dart';
+import 'package:ghar_hisab/grocery.dart';
+import 'package:ghar_hisab/screens/home_vault_screen.dart';
+import 'package:ghar_hisab/vault.dart';
+import 'package:ghar_hisab/screens/cards_screen.dart';
+import 'package:ghar_hisab/screens/simple_today_screen.dart';
+import 'package:ghar_hisab/screens/dhobi_photos.dart' show DhobiButtons;
+import 'package:ghar_hisab/screens/vendor_form_screen.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:ghar_hisab/theme.dart';
+import 'package:provider/provider.dart';
+import 'package:ghar_hisab/app_state.dart';
+import 'package:ghar_hisab/db.dart';
+import 'package:ghar_hisab/expenses.dart';
+import 'package:ghar_hisab/models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+Future<AppState> fresh(DateTime t) async {
+  SharedPreferences.setMockInitialValues({'onboarded': true, 'lang': 'en'});
+  final db = await AppDb.openAt(inMemoryDatabasePath, databaseFactoryFfiNoIsolate,
+      singleInstance: false);
+  final s = AppState(db, await SharedPreferences.getInstance());
+  s.now = () => t;
+  await s.ensureMonth(t);
+  return s;
+}
+
+void main() {
+  sqfliteFfiInit();
+
+  test('refill bill: moving an older payment past the last one updates last paid', () async {
+    final s = await fresh(DateTime(2026, 4, 12));
+    await s.saveBill(RecurringBill(category: 'gas', amount: 900, everyDays: 45, since: '2026-02-01'));
+    final first = await s.payBill(s.bills.single, 900, paidOn: DateTime(2026, 2, 20));
+    await s.payBill(s.bills.single, 900, paidOn: DateTime(2026, 4, 3));
+    expect(s.bills.single.lastPaid, '2026-04-03');
+    final moved = s.expenses.firstWhere((e) => e.id == first.id)..date = '2026-04-10';
+    await s.saveExpense(moved);
+    expect(s.bills.single.lastPaid, '2026-04-10');
+  });
+
+  test('refill bill: moving an older payment to another older date leaves last paid', () async {
+    final s = await fresh(DateTime(2026, 4, 12));
+    await s.saveBill(RecurringBill(category: 'gas', amount: 900, everyDays: 45, since: '2026-02-01'));
+    final first = await s.payBill(s.bills.single, 900, paidOn: DateTime(2026, 2, 20));
+    await s.payBill(s.bills.single, 900, paidOn: DateTime(2026, 4, 3));
+    final moved = s.expenses.firstWhere((e) => e.id == first.id)..date = '2026-02-22';
+    await s.saveExpense(moved);
+    expect(s.bills.single.lastPaid, '2026-04-03');
+  });
+
+  test('helper spend never goes below zero after a big discount', () async {
+    final s = await fresh(DateTime(2026, 11, 3));
+    await s.addVendor(const Vendor(name: 'Milk', presetKey: 'milk', kind: VendorKind.delivery,
+        rate: 60, defaultQty: 1, unit: 'L', startDate: '2026-11-01'));
+    final v = s.vendors.single;
+    await s.addPayment(v, DateTime(2026, 11), -1000, PaymentKind.extra);
+    expect(s.helperSpend(v, DateTime(2026, 11)), 0);
+  });
+
+  testWidgets('days flow: Back steps back and keeps the picked days', (t) async {
+    t.view.physicalSize = const Size(1080, 3000);
+    t.view.devicePixelRatio = 2.5;
+    addTearDown(t.view.reset);
+    late AppState s;
+    late Vendor maid;
+    await t.runAsync(() async {
+      s = await fresh(DateTime(2026, 11, 20));
+      await s.addVendor(const Vendor(name: 'Maid', presetKey: 'maid', kind: VendorKind.staff, salary: 3000,
+          startDate: '2026-11-01'));
+      maid = s.vendors.single;
+    });
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(
+            theme: buildTheme('en'),
+            home: Builder(builder: (c) => Scaffold(body: TextButton(
+                onPressed: () => Navigator.push(c,
+                    MaterialPageRoute(builder: (_) => DaysFlowScreen(vendorId: maid.id))),
+                child: const Text('open')))))));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('3').last);
+    await t.pump();
+    await t.tap(find.text('9').last);
+    await t.pump();
+    await t.tap(find.textContaining('Next'));
+    await t.pumpAndSettle();
+    expect(find.text('Absent'), findsOneWidget);
+    await t.binding.handlePopRoute(); // Android Back
+    await t.pumpAndSettle();
+    expect(find.byType(DaysFlowScreen), findsOneWidget); // still open
+    expect(find.textContaining('2 days: 3, 9 Nov'), findsOneWidget); // days kept
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(DaysFlowScreen), findsNothing); // from the first step, Back leaves
+  });
+
+  testWidgets('dhobi add-item dialog in Telugu; a bad price is caught in the dialog', (t) async {
+    t.view.physicalSize = const Size(1080, 6000);
+    t.view.devicePixelRatio = 2.5;
+    addTearDown(t.view.reset);
+    late AppState s;
+    await t.runAsync(() async {
+      s = await fresh(DateTime(2026, 11, 20));
+      await s.addVendor(const Vendor(name: 'Dhobi', presetKey: 'dhobi', kind: VendorKind.dhobi,
+          rate: 10, startDate: '2026-11-01'));
+      await s.setLang('te');
+    });
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('en'), Locale('te'), Locale('hi')],
+            locale: const Locale('te'),
+            theme: buildTheme('te'),
+            home: VendorFormScreen(vendor: s.vendors.single))));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Add item'), findsNothing);
+    await t.tap(find.textContaining('బట్ట / పని చేర్చండి'));
+    await t.pumpAndSettle();
+    expect(find.text('ధోబీ బట్ట చేర్చండి'), findsOneWidget);
+    expect(find.text('Dress'), findsNothing);
+    await t.tap(find.widgetWithText(ActionChip, 'చీర'));
+    await t.enterText(find.byKey(const Key('dhItemRate')), 'abc');
+    await t.tap(find.widgetWithText(FilledButton, 'యాడ్ చేయండి').last);
+    await t.pumpAndSettle();
+    expect(find.text('ధోబీ బట్ట చేర్చండి'), findsOneWidget); // still open, with the error
+    await t.enterText(find.byKey(const Key('dhItemRate')), '40');
+    await t.tap(find.widgetWithText(FilledButton, 'యాడ్ చేయండి').last);
+    await t.pumpAndSettle();
+    expect(find.text('ధోబీ బట్ట చేర్చండి'), findsNothing);
+    expect(find.text('చీర · ఇస్త్రీ'), findsOneWidget);
+  });
+
+  testWidgets('Simple Today: Absent on a weekly off says it is not their day', (t) async {
+    t.view.physicalSize = const Size(1080, 4000);
+    t.view.devicePixelRatio = 2.5;
+    addTearDown(t.view.reset);
+    late AppState s;
+    final fri = DateTime(2026, 11, 20); // a Friday
+    await t.runAsync(() async {
+      s = await fresh(fri);
+      await s.addVendor(Vendor(name: 'Maid', presetKey: 'maid', kind: VendorKind.staff,
+          salary: 3000, weeklyOff: fri.weekday, startDate: '2026-11-01'));
+      await s.addVendor(const Vendor(name: 'Dhobi', presetKey: 'dhobi', kind: VendorKind.dhobi,
+          rate: 10, startDate: '2026-12-01'));
+    });
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(theme: buildTheme('en'), home: const SimpleTodayScreen())));
+    await t.pumpAndSettle();
+    // The dhobi hasn't started: no buttons to note clothes yet.
+    expect(find.byType(DhobiButtons), findsNothing);
+    await t.tap(find.text('Absent'));
+    await t.pump();
+    expect(find.byKey(const Key('offDayNote')), findsOneWidget);
+    expect(s.entryFor(s.vendors.firstWhere((v) => v.name == 'Maid'), fri), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('deleting a card asks first, naming its EMIs; Cancel keeps it', (t) async {
+    late AppState s;
+    await t.runAsync(() async {
+      s = await fresh(DateTime(2026, 4, 20));
+      await s.saveBill(RecurringBill(category: 'card', bank: 'HDFC', stmtDay: 15, dueDay: 5, since: '2026-04-01'));
+      await s.saveBill(RecurringBill(category: 'card_emi', since: '2026-04-01')
+        ..parentId = s.cards.single.id
+        ..name = 'Phone'
+        ..amount = 2500
+        ..emiTotal = 12);
+    });
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(
+            theme: buildTheme('en'),
+            home: Builder(builder: (c) => Scaffold(body: TextButton(
+                onPressed: () => Navigator.push(c,
+                    MaterialPageRoute(builder: (_) => AddCardScreen(edit: s.cards.single))),
+                child: const Text('open')))))));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Delete'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('this card and its EMI?'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(s.cards, hasLength(1));
+    expect(find.byType(AddCardScreen), findsOneWidget);
+    await t.tap(find.byTooltip('Delete'));
+    await t.pumpAndSettle();
+    await t.runAsync(() async {
+      await t.tap(find.byKey(const Key('confirmDelete')));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await t.pumpAndSettle();
+    expect(s.cards, isEmpty);
+    expect(s.cardEmis, isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('document renewal in another year shows the year', (t) async {
+    t.view.physicalSize = const Size(1080, 5000);
+    t.view.devicePixelRatio = 2.5;
+    addTearDown(t.view.reset);
+    late AppState s;
+    await t.runAsync(() async => s = await fresh(DateTime(2026, 11, 20)));
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(
+            theme: buildTheme('en'),
+            home: DocForm(edit: HomeDoc(id: 1, title: 'Car insurance', renewDate: '2028-03-15')))));
+    await t.pumpAndSettle();
+    expect(find.text('15 Mar 2028'), findsOneWidget);
+  });
+
+  Future<AppState> withMaggi() async {
+    final s = await fresh(DateTime(2026, 11, 20));
+    await s.saveGroceryList(GroceryList(date: '2026-11-10', lines: [
+      GroceryLine(name: 'Maggi', qty: '2'),
+    ]));
+    return s;
+  }
+
+  testWidgets('grocery search: "maggi" finds Maggi without a second "Add maggi"', (t) async {
+    late AppState s;
+    await t.runAsync(() async => s = await withMaggi());
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(
+            theme: buildTheme('en'),
+            home: GroceryPickScreen(list: GroceryList(date: '2026-11-20', lines: [])))));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'maggi');
+    await t.pumpAndSettle();
+    expect(find.text('Maggi'), findsOneWidget);
+    expect(find.textContaining('maggi'), findsOneWidget); // only the search box
+  });
+
+  testWidgets('grocery: Earlier lists from the home screen goes back, no second home', (t) async {
+    late AppState s;
+    await t.runAsync(() async => s = await withMaggi());
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s, child: MaterialApp(theme: buildTheme('en'), home: const GroceryHomeScreen())));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(FilledButton).first); // a new list
+    await t.pumpAndSettle();
+    expect(find.byType(GroceryPickScreen), findsOneWidget);
+    await t.tap(find.byIcon(Icons.history));
+    await t.pumpAndSettle();
+    expect(find.byType(GroceryPickScreen), findsNothing);
+    expect(find.byType(GroceryHomeScreen, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('calendar: Next stops at a year ahead and has a real tooltip', (t) async {
+    late AppState s;
+    await t.runAsync(() async => s = await fresh(DateTime(2026, 11, 20)));
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s, child: MaterialApp(theme: buildTheme('en'), home: const CalendarScreen())));
+    await t.pumpAndSettle();
+    IconButton next() => t.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_right));
+    expect(next().tooltip, 'Next');
+    for (var i = 0; i < 12; i++) {
+      expect(next().onPressed, isNotNull, reason: 'step $i');
+      await t.runAsync(() async {
+        await t.tap(find.byTooltip('Next'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await t.pumpAndSettle();
+    }
+    expect(find.textContaining('November 2027'), findsOneWidget);
+    expect(next().onPressed, isNull);
+  });
+
+  for (final (day, words) in [(20, 'Festival today'), (21, 'Festival tomorrow'), (25, 'Festival in 5 days')]) {
+    test('bonus nudge on Nov $day says "$words"', () async {
+      final s = await fresh(DateTime(2026, 11, 20));
+      await s.addVendor(const Vendor(name: 'Maid', presetKey: 'maid', kind: VendorKind.staff,
+          salary: 3000, startDate: '2026-11-01'));
+      await s.setBonusDate(DateTime(2026, 11, day));
+      final n = s.nudges.firstWhere((x) => x.id.startsWith('bonus-'));
+      expect(n.text, startsWith('$words.'));
+    });
+  }
+}

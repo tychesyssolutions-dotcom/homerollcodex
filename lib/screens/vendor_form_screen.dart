@@ -613,10 +613,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                   onPressed: () async {
                     final res = await showDialog<({String name, String rate})>(
                       context: context,
-                      builder: (_) => _DhobiItemDialog(
-                        cancelLabel: l('cancel'),
-                        addLabel: l('add'),
-                      ),
+                      builder: (_) => _DhobiItemDialog(lang: s.lang),
                     );
                     if (res != null && mounted) {
                       setState(() {
@@ -626,7 +623,7 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                     }
                   },
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add item / service (e.g. Dress, Dry clean)'),
+                  label: Text(l('dhAddItemBtn')),
                 ),
               ),
               const SizedBox(height: 12),
@@ -661,7 +658,11 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
                   child: Text(
-                    'First partial bill: ${shortDate(s.lang, _start)} – ${shortDate(s.lang, end)} ($days days), then full months from ${dayNth(s.lang, _billStartDay)}.',
+                    l('firstPartial')
+                        .replaceAll('{a}', shortDate(s.lang, _start))
+                        .replaceAll('{b}', shortDate(s.lang, end))
+                        .replaceAll('{n}', '$days')
+                        .replaceAll('{d}', dayNth(s.lang, _billStartDay)),
                     style: TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
                 );
@@ -1013,9 +1014,8 @@ class _VendorFormScreenState extends State<VendorFormScreen> {
 }
 
 class _DhobiItemDialog extends StatefulWidget {
-  const _DhobiItemDialog({required this.cancelLabel, required this.addLabel});
-  final String cancelLabel;
-  final String addLabel;
+  const _DhobiItemDialog({required this.lang});
+  final String lang;
 
   @override
   State<_DhobiItemDialog> createState() => _DhobiItemDialogState();
@@ -1024,8 +1024,8 @@ class _DhobiItemDialog extends StatefulWidget {
 class _DhobiItemDialogState extends State<_DhobiItemDialog> {
   final _item = TextEditingController();
   final _rate = TextEditingController();
-  String _service = 'Iron';
-  String? _error;
+  String _service = 'dhIron';
+  String? _error, _rateError;
 
   @override
   void dispose() {
@@ -1036,8 +1036,9 @@ class _DhobiItemDialogState extends State<_DhobiItemDialog> {
 
   @override
   Widget build(BuildContext context) {
+    String l(String k) => tr(widget.lang, k);
     return AlertDialog(
-      title: const Text('Add Dhobi item'),
+      title: Text(l('dhAddItemTitle')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1047,11 +1048,11 @@ class _DhobiItemDialogState extends State<_DhobiItemDialog> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final p in ['Dress', 'Saree', 'Kurta', 'Blazer', 'Blanket', 'Jeans'])
+                for (final p in ['dhDress', 'dhSaree', 'dhKurta', 'dhBlazer', 'dhBlanket', 'dhJeans'])
                   ActionChip(
-                    label: Text(p),
+                    label: Text(l(p)),
                     onPressed: () => setState(() {
-                      _item.text = p;
+                      _item.text = l(p);
                       _error = null;
                     }),
                   ),
@@ -1059,20 +1060,21 @@ class _DhobiItemDialogState extends State<_DhobiItemDialog> {
             ),
             const SizedBox(height: 8),
             TextField(
+              key: const Key('dhItemName'),
               controller: _item,
               onChanged: (_) {
                 if (_error != null) setState(() => _error = null);
               },
-              decoration: InputDecoration(labelText: 'Item name', errorText: _error),
+              decoration: InputDecoration(labelText: l('dhItemName'), errorText: _error),
             ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final svc in ['Iron', 'Wash & Iron', 'Dry clean'])
+                for (final svc in ['dhIron', 'dhWashIron', 'dhDryClean'])
                   ChoiceChip(
-                    label: Text(svc),
+                    label: Text(l(svc)),
                     selected: _service == svc,
                     onSelected: (_) => setState(() => _service = svc),
                   ),
@@ -1080,25 +1082,43 @@ class _DhobiItemDialogState extends State<_DhobiItemDialog> {
             ),
             const SizedBox(height: 10),
             TextField(
+              key: const Key('dhItemRate'),
               controller: _rate,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Price per piece', prefixText: '₹ '),
+              onChanged: (_) {
+                if (_rateError != null) setState(() => _rateError = null);
+              },
+              decoration: InputDecoration(
+                  labelText: l('dhPricePiece'), prefixText: '₹ ', errorText: _rateError),
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(widget.cancelLabel)),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l('cancel'))),
         FilledButton(
           onPressed: () {
             final name = _item.text.trim();
-            if (name.isEmpty) {
-              setState(() => _error = 'Enter an item name');
+            // Empty price = the usual per-piece price; anything else must be one.
+            final t = _rate.text.trim();
+            final n = parseNum(t);
+            final rateError = t.isEmpty
+                ? null
+                : n == null || n <= 0
+                    ? l('invalidNumber')
+                    : n > maxAmount
+                        ? l('tooBig')
+                        : null;
+            if (name.isEmpty || rateError != null) {
+              setState(() {
+                _error = name.isEmpty ? l('dhEnterName') : null;
+                _rateError = rateError;
+              });
               return;
             }
-            Navigator.pop(context, (name: '$name · $_service', rate: _rate.text.trim()));
+            Navigator.pop(context, (name: '$name · ${l(_service)}', rate: t));
           },
-          child: Text(widget.addLabel),
+          child: Text(l('add')),
         ),
       ],
     );

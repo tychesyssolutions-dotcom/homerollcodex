@@ -288,7 +288,10 @@ BackupData parseBackup(String text) {
       }
       final monthly = b.everyDays == 0 && b.dueDay >= 1 && b.dueDay <= 31;
       final everyN = b.dueDay == 0 && b.everyDays >= 1 && b.everyDays <= 366;
-      if (!monthly && !everyN) throw BackupException('bad bill due day');
+      // A card EMI has no day of its own: it is paid with its card's bill.
+      final onCard = b.category == 'card_emi' && b.dueDay == 0 && b.everyDays == 0 &&
+          b.parentId != null;
+      if (!monthly && !everyN && !onCard) throw BackupException('bad bill due day');
       if (b.amount < 0 || b.amount > maxAmount) throw BackupException('bad bill amount');
     }
   }

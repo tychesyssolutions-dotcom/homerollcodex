@@ -341,13 +341,26 @@ class _DaysFlowScreenState extends State<DaysFlowScreen> {
         );
     }
 
-    return Scaffold(
+    // Back steps back through the questions instead of losing the picked days.
+    final previous = switch (_step) {
+      'who' => 'pick',
+      'what' => widget.vendorId == null ? 'who' : 'pick',
+      'confirm' => 'what',
+      _ => null,
+    };
+    return PopScope(
+      canPop: previous == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && previous != null) setState(() => _step = previous);
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(v == null || widget.vendorId == null
             ? l('severalDays')
             : '${v.displayName(s.lang)} · ${l('severalDays')}'),
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [body]),
+    ),
     );
   }
 

@@ -900,6 +900,12 @@ class AppState extends ChangeNotifier {
         : (bill.lastPaid.isNotEmpty ? bill.coveredDueForDate(bill.lastPaid) : '');
     // Earlier statement corrections must not reopen a later settled statement.
     if (bill.everyDays == 0 && settled.isNotEmpty && target.compareTo(settled) < 0) return;
+    // A card with a newer statement: that statement carries on from the
+    // older one, so a change to an older payment leaves it as it is.
+    if (bill.isCard && bill.stmtDate.isNotEmpty &&
+        target.compareTo(ymd(bill.dueAfter(DateTime.parse(bill.stmtDate)))) < 0) {
+      return;
+    }
     // An earlier refill must not reopen a later one; a part of the refill
     // paid last (₹500 then ₹400) does.
     if (bill.everyDays > 0 &&
@@ -930,6 +936,13 @@ class AppState extends ChangeNotifier {
       bill.paidDue = previous.isEmpty
           ? ''
           : (bill.everyDays > 0 ? '' : _expenseDue(bill, previous.last));
+      // A card with nothing paid before: settled up to the statement before
+      // this one, so this statement shows as due again (not "note amount").
+      if (previous.isEmpty && bill.isCard && bill.stmtDate.isNotEmpty) {
+        final stmt = bill.statementFor(DateTime.parse(target));
+        bill.paidDue =
+            ymd(bill.dueAfter(bill.lastStatement(DateTime(stmt.year, stmt.month, stmt.day - 1))));
+      }
       bill.partTotal = paid > 0 ? total : 0;
     }
   }
@@ -1690,6 +1703,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// What was spent on [key] in [month].
+  /// Spending that isn't helpers or groceries: the "Other" row, so the
+  /// three rows add up to [totalSpend].
+  double spentOther(DateTime month) {
+    final m = DateTime(month.year, month.month);
+    return roundRupees(expenseSpend(expenses, m) - (spendByCategory(expenses, m)['groceries'] ?? 0));
+  }
+
   double spentOn(String key, DateTime month) {
     final m = DateTime(month.year, month.month);
     // Grocery lists and purchases written as Groceries: one budget.

@@ -4,12 +4,12 @@ import 'package:provider/provider.dart';
 import 'dhobi_photos.dart';
 import 'calendar_screen.dart';
 import 'grocery_screen.dart';
-import 'bills_screen.dart' show BillsScreen;
 import 'cards_screen.dart' show CardsScreen;
 import 'money_screen.dart' show dueWords;
 import 'checkin_screen.dart' show CheckInButton;
 import 'attention_cards.dart' show NeedsAttentionCard, UpcomingCard;
-import 'expenses_screen.dart' show ExpenseActionsRow;
+import '../expenses.dart' show RecurringBill;
+import 'expenses_screen.dart' show ExpenseActionsRow, payBillFlow;
 
 import '../app_state.dart';
 import '../billing.dart';
@@ -189,7 +189,8 @@ class _TodayScreenState extends State<TodayScreen> {
 }
 
 Future<void> showDues(BuildContext context, AppState s) async {
-  final route = await showModalBottomSheet<Widget>(context: context, showDragHandle: true,
+  // A screen to open, or a household bill to pay (as Reports does).
+  final route = await showModalBottomSheet<Object>(context: context, showDragHandle: true,
     builder: (ctx) => SafeArea(child: ListView(shrinkWrap: true, children: [
       ListTile(title: Text(tr(s.lang, 'allDueTitle'), style: const TextStyle(fontWeight: FontWeight.w700)),
           trailing: Text(rupees(s.allDueNow()), style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -208,7 +209,7 @@ Future<void> showDues(BuildContext context, AppState s) async {
         ListTile(leading: const Text('🧾'), title: Text(b.fullTitle(s.lang)),
             subtitle: Text(dueWords(s, b.nextDue(s.now()))),
             trailing: Text(rupees(b.partTotal > 0 ? s.billLeft(b) : b.amount)),
-            onTap: () => Navigator.pop(ctx, const BillsScreen())),
+            onTap: () => Navigator.pop(ctx, b)),
       for (final c in s.unpaidCards)
         ListTile(leading: const Text('💳'), title: Text(c.cardTitle),
             subtitle: Text(dueWords(s, s.cardNow(c).due, payBy: true)),
@@ -221,7 +222,10 @@ Future<void> showDues(BuildContext context, AppState s) async {
               style: TextStyle(color: AppColors.muted, fontSize: 15)),
         ),
     ])));
-  if (context.mounted && route != null) {
+  if (!context.mounted || route == null) return;
+  if (route is RecurringBill) {
+    await payBillFlow(context, route);
+  } else if (route is Widget) {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => route));
   }
 }

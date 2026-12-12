@@ -96,7 +96,8 @@ class _MoneyScreenState extends State<MoneyScreen> {
             for (final row in [
               (l('splitHelpers'), s.spentOn('helpers', month)),
               (l('splitGroceries'), s.spentOn('groceries', month)),
-              (l('splitOther'), expenseSpend(s.expenses, month)),
+              // Purchases written as Groceries are in the Groceries row.
+              (l('splitOther'), s.spentOther(month)),
             ])
               InkWell(
                   onTap: () => open(const ReportsScreen()),

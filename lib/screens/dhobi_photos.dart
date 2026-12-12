@@ -100,7 +100,7 @@ Future<void> offerBundlePhoto(BuildContext context, AppState s, int entryId, dou
       ],
     ),
   );
-  if (ok != true) return;
+  if (ok != true || !context.mounted) return;
   await captureBundlePhoto(s, entryId, ImageSource.camera, context: context);
 }
 
@@ -206,7 +206,7 @@ class BundlePhotoStrip extends StatelessWidget {
       await _confirmDelete(context, s, f);
     } else if (action == 'change') {
       final src = await askPhotoSource(context, s.lang);
-      if (src != null) await captureBundlePhoto(s, e.id!, src, context: context);
+      if (src != null && context.mounted) await captureBundlePhoto(s, e.id!, src, context: context);
     }
   }
 
@@ -231,7 +231,7 @@ class BundlePhotoStrip extends StatelessWidget {
 
   Future<void> _add(BuildContext context, AppState s, DayEntry e) async {
     final src = await askPhotoSource(context, s.lang);
-    if (src != null) await captureBundlePhoto(s, e.id!, src, context: context);
+    if (src != null && context.mounted) await captureBundlePhoto(s, e.id!, src, context: context);
   }
 
   @override

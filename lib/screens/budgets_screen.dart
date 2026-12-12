@@ -135,11 +135,17 @@ class BudgetsScreen extends StatelessWidget {
                                     child: Text(s.budgetName(e.key),
                                         style: const TextStyle(
                                             fontSize: 15.5, fontWeight: FontWeight.w700))),
-                                Text('${rupees(spent.roundToDouble())} / ${rupees(e.value)}',
-                                    style: TextStyle(
-                                        fontFamily: amountFont,
-                                        fontWeight: FontWeight.w700,
-                                        color: used >= 0.8 ? AppColors.warn : AppColors.ink)),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text('${rupees(spent.roundToDouble())} / ${rupees(e.value)}',
+                                        style: TextStyle(
+                                            fontFamily: amountFont,
+                                            fontWeight: FontWeight.w700,
+                                            color: used >= 0.8 ? AppColors.warn : AppColors.ink)),
+                                  ),
+                                ),
                               ]),
                               const SizedBox(height: 6),
                               ClipRRect(

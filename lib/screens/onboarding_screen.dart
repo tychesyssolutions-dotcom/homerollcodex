@@ -108,6 +108,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _language(AppState s) {
     String l(String k) => tr(s.lang, k);
+    // Scrolls when large text on a small phone doesn't fit; otherwise the
+    // buttons stay at the bottom as before.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: IntrinsicHeight(child: _languageColumn(s, l)),
+        ),
+      ),
+    );
+  }
+
+  Widget _languageColumn(AppState s, String Function(String) l) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

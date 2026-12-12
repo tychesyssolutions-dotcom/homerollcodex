@@ -30,7 +30,7 @@ String _f(String s, Map<String, String> v) {
 /// Takes or picks a photo and keeps a copy inside the app. Returns its path.
 Future<String?> takeHomePhoto(BuildContext context, String lang) async {
   final src = await askPhotoSource(context, lang);
-  if (src == null) return null;
+  if (src == null || !context.mounted) return null;
   final shot = await pickHouseholdPhoto(context, src);
   if (shot == null) return null;
   try {
@@ -165,7 +165,8 @@ class MyHomeScreen extends StatelessWidget {
               crossAxisCount: 2,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              mainAxisExtent: 146 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+              // Padding and picture stay the same; the two lines of text grow.
+              mainAxisExtent: 50 + 104 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
             ),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -1074,7 +1075,7 @@ class DocumentsScreen extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 0.95 /
+              childAspectRatio: 0.9 /
                   MediaQuery.textScalerOf(context)
                       .scale(1)
                       .clamp(1.0, 2.0), // taller with large text

@@ -483,7 +483,10 @@ class _DayCell extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(border: border, borderRadius: BorderRadius.circular(12)),
           alignment: Alignment.center,
-          child: Column(
+          // A small day box: large text shrinks to fit instead of spilling.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text('$day', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
@@ -495,6 +498,7 @@ class _DayCell extends StatelessWidget {
                     overflow: TextOverflow.clip,
                     style: TextStyle(fontSize: 8, color: fg)),
             ],
+          ),
           ),
         ),
       ),
@@ -666,7 +670,11 @@ class _HelperHeader extends StatelessWidget {
               ],
             ),
           ),
-          Column(
+          Flexible(
+            child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(owed > 0 ? l('billLeft') : owed < -0.5 ? l('paidAheadLabel') : l('payAllDone'),
@@ -678,6 +686,8 @@ class _HelperHeader extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       color: owed > 0 ? AppColors.primary : AppColors.success)),
             ],
+          ),
+          ),
           ),
         ],
       ),

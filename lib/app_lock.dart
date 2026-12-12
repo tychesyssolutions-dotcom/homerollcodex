@@ -13,8 +13,15 @@ class AppLock {
   /// How long the app may sit in the background before it locks again.
   static const relockAfter = Duration(minutes: 1);
 
+  /// Stand-ins for the phone's lock in tests.
+  @visibleForTesting
+  static Future<bool> Function()? debugAvailable;
+  @visibleForTesting
+  static Future<bool> Function()? debugUnlock;
+
   /// True if the phone has a fingerprint, face or screen lock set up.
   static Future<bool> available() async {
+    if (debugAvailable != null) return debugAvailable!();
     try {
       return await _auth.isDeviceSupported();
     } catch (e) {
@@ -25,6 +32,7 @@ class AppLock {
 
   /// Shows the phone's unlock prompt. True if the user unlocked.
   static Future<bool> unlock(String reason) async {
+    if (debugUnlock != null) return debugUnlock!();
     try {
       return await _auth.authenticate(
         localizedReason: reason,

@@ -17,7 +17,6 @@ import '../models.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../voice.dart';
-import 'quick_setup_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart' show SettingsScreen, askUserName, runBackup;
 import 'voice_screen.dart';
@@ -854,14 +853,18 @@ class _VendorCard extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             if (qty > 0)
-              OutlinedButton(
-                onPressed: () => record(DayStatus.skipped, qty: 0),
-                child: Text(l('skip')),
+              Flexible(
+                child: OutlinedButton(
+                  onPressed: () => record(DayStatus.skipped, qty: 0),
+                  child: Text(l('skip')),
+                ),
               )
             else
-              FilledButton(
-                onPressed: () => record(DayStatus.came, qty: vendor.defaultQty),
-                child: Text(l('came')),
+              Flexible(
+                child: FilledButton(
+                  onPressed: () => record(DayStatus.came, qty: vendor.defaultQty),
+                  child: Text(l('came')),
+                ),
               ),
           ],
         );

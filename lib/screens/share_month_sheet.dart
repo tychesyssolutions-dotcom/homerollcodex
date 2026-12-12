@@ -32,6 +32,26 @@ class ShareMonthSheet extends StatefulWidget {
 class _ShareMonthSheetState extends State<ShareMonthSheet> {
   bool days = true, payments = true, contacts = false;
   String? lang;
+
+  /// Making a file: the buttons wait (a Telugu PDF takes a moment).
+  bool _busy = false;
+
+  Future<void> _making(AppState s, Future<void> Function() make) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await make();
+    } catch (e) {
+      debugPrint('Share month failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(tr(s.lang, 'exportFailed'))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
   late final _home = TextEditingController(text: context.read<AppState>().homeName);
 
   @override
@@ -119,18 +139,19 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
               ),
             if (export.helpers.isNotEmpty) ...[
               const SizedBox(height: 8),
+              if (_busy) const LinearProgressIndicator(key: Key('exportBusy')),
               OutlinedButton.icon(
                 key: const Key('sharePdf'),
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 label: Text(l('shareAsPdf')),
-                onPressed: () => _sharePdf(s, export, out),
+                onPressed: _busy ? null : () => _making(s, () => _sharePdf(s, export, out)),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 key: const Key('shareXlsx'),
                 icon: const Icon(Icons.table_chart_outlined),
                 label: Text(l('shareAsXlsx')),
-                onPressed: () => _shareXlsx(export, out),
+                onPressed: _busy ? null : () => _making(s, () => _shareXlsx(export, out)),
               ),
             ],
             const SizedBox(height: 4),

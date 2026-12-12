@@ -287,8 +287,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Wraps to two lines when large text doesn't fit both side by side.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
             children: [
               TextButton(onPressed: _skip, child: Text(l('ciSkipQ'))),
               if (_useMic)
@@ -305,7 +306,16 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l('ciTitle'))),
-      body: Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: body),
+      // Scrolls when large text on a small phone doesn't fit.
+      body: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight - 24),
+            child: IntrinsicHeight(child: body),
+          ),
+        ),
+      ),
     );
   }
 }

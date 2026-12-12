@@ -113,8 +113,9 @@ double? parseNumber(String text) {
     num? mult = _multipliers[tok];
     final frac = RegExp(r'^(\d+)/(\d+)$').firstMatch(tok);
     final digits = RegExp(r'^\D{0,2}(\d+(?:\.\d+)?)\D{0,3}$').firstMatch(tok);
-    if (frac != null && int.parse(frac.group(2)!) != 0) {
-      unit = int.parse(frac.group(1)!) / int.parse(frac.group(2)!);
+    // Read as decimals: a long number can't overflow (and crash) like an int.
+    if (frac != null && double.parse(frac.group(2)!) != 0) {
+      unit = double.parse(frac.group(1)!) / double.parse(frac.group(2)!);
     } else if (digits != null && unit == null && mult == null) {
       unit = double.parse(digits.group(1)!);
     }

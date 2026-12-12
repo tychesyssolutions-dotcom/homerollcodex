@@ -30,7 +30,15 @@ class _LockScreenState extends State<LockScreen> {
     if (_asking) return;
     setState(() => _asking = true);
     final s = context.read<AppState>();
-    final ok = await AppLock.unlock(tr(s.lang, 'unlockReason'));
+    var ok = await AppLock.unlock(tr(s.lang, 'unlockReason'));
+    // The phone's own screen lock was removed since: there is nothing to
+    // unlock with, so asking again would shut them out of their accounts
+    // for good. The phone is open anyway, so let them in and switch the
+    // app lock off (they can turn it on again after setting a phone lock).
+    if (!ok && !await AppLock.available()) {
+      await s.setLockEnabled(false);
+      ok = true;
+    }
     if (!mounted) return;
     setState(() { _asking = false; _failed = !ok; });
     if (ok) widget.onUnlocked();

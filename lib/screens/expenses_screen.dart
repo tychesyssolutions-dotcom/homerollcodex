@@ -1289,7 +1289,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
         ],
       ),
     );
-    if (yes != true) return;
+    if (yes != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final binId = await s.deleteBill(widget.edit!);
     if (mounted) Navigator.pop(context);
@@ -1506,7 +1506,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
         title:
             Text(l('payments'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(60),
+          // Taller with large text, so the tabs aren't cut off.
+          preferredSize:
+              Size.fromHeight(66 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: SizedBox(
@@ -1643,8 +1645,11 @@ class MonthlyBillsList extends StatelessWidget {
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
             if (total > 0)
-              Text(_fill(l('billsGroupDue'), {'x': rupees(total)}),
-                  style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              Flexible(
+                child: Text(_fill(l('billsGroupDue'), {'x': rupees(total)}),
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              ),
           ]),
         ));
       }

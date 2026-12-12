@@ -1,6 +1,9 @@
 // Third reviewer list: the fixes that were real.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghar_hisab/app_lock.dart';
+import 'package:ghar_hisab/screens/lock_screen.dart';
+import 'package:ghar_hisab/main.dart' show textScaleFor, maxTextScale;
 import 'package:ghar_hisab/screens/days_flow_screen.dart';
 import 'package:ghar_hisab/screens/calendar_screen.dart';
 import 'package:ghar_hisab/screens/grocery_screen.dart';
@@ -288,6 +291,43 @@ void main() {
       await s.setBonusDate(DateTime(2026, 11, day));
       final n = s.nudges.firstWhere((x) => x.id.startsWith('bonus-'));
       expect(n.text, startsWith('$words.'));
+    });
+  }
+
+  test('text size: the phone × Large text × script, never above the cap', () {
+    expect(textScaleFor(1.0, 1.0), 1.0);
+    expect(textScaleFor(1.0, 1.25 * 1.08), closeTo(1.35, 0.001));
+    expect(textScaleFor(1.3, 1.25 * 1.08), maxTextScale); // Large phone + Large text, Telugu
+    expect(textScaleFor(2.0, 1.0), maxTextScale); // Largest on the phone
+    expect(textScaleFor(0.85, 1.0), 0.85); // Small on the phone stays small
+  });
+
+  for (final (phoneLock, letIn) in [(true, false), (false, true)]) {
+    testWidgets('app lock, unlock fails, phone lock ${phoneLock ? 'still set: stays locked' : 'removed: lets them in'}',
+        (t) async {
+      late AppState s;
+      await t.runAsync(() async {
+        s = await fresh(DateTime(2026, 11, 20));
+        await s.setLockEnabled(true);
+      });
+      AppLock.debugUnlock = () async => false;
+      AppLock.debugAvailable = () async => phoneLock;
+      addTearDown(() {
+        AppLock.debugUnlock = null;
+        AppLock.debugAvailable = null;
+      });
+      var unlocked = false;
+      await t.pumpWidget(ChangeNotifierProvider.value(
+          value: s,
+          child: MaterialApp(
+              theme: buildTheme('en'), home: LockScreen(onUnlocked: () => unlocked = true))));
+      await t.pump();
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await t.pumpAndSettle();
+      expect(unlocked, letIn);
+      expect(s.lockEnabled, !letIn);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 10));
     });
   }
 }

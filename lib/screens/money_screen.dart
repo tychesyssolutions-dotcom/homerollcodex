@@ -7,7 +7,6 @@ import '../strings.dart';
 import '../theme.dart';
 import 'add_sheet.dart';
 import 'all_payments_screen.dart';
-import 'settings_screen.dart' show SettingsScreen;
 import 'budgets_screen.dart';
 import 'cards_screen.dart';
 import 'expenses_screen.dart';

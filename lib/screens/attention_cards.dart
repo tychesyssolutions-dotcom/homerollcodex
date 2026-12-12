@@ -580,7 +580,7 @@ class _NeedsAttentionCardState extends State<NeedsAttentionCard> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    button(shown[i]),
+                    Flexible(child: button(shown[i])),
                     if (shown[i].onDismiss != null)
                       IconButton(
                         tooltip: l('cancel'),

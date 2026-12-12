@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../billing.dart' show periodMonthOf;
-import '../models.dart' show ymd;
 import '../vault.dart' show Todo;
 import 'todos_screen.dart' show editTodo, todoLine;
 import '../models.dart';

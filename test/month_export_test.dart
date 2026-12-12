@@ -269,4 +269,26 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 2));
   });
+
+  testWidgets('share sheet: a failed file says so and the buttons come back', (t) async {
+    late AppState s;
+    await t.runAsync(() async => s = await setup());
+    t.view.physicalSize = const Size(1080, 5000);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(theme: buildTheme('en'), home: Scaffold(body: ShareMonthSheet(month: nov)))));
+    await t.pumpAndSettle();
+    // No fonts or temp folder in a widget test: making the PDF fails.
+    await t.tap(find.byKey(const Key('sharePdf')));
+    await t.pump();
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't make the file. Please try again."), findsOneWidget);
+    expect(find.byKey(const Key('exportBusy')), findsNothing);
+    expect(t.widget<OutlinedButton>(find.byKey(const Key('sharePdf'))).onPressed, isNotNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
+  });
 }

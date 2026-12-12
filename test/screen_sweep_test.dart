@@ -41,6 +41,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:ghar_hisab/screens/cards_screen.dart';
 import 'package:ghar_hisab/screens/whatif_more.dart';
+import 'package:ghar_hisab/screens/all_payments_screen.dart';
+import 'package:ghar_hisab/screens/bills_screen.dart';
+import 'package:ghar_hisab/screens/checkin_screen.dart';
+import 'package:ghar_hisab/screens/lock_screen.dart';
+import 'package:ghar_hisab/screens/onboarding_screen.dart';
+import 'package:ghar_hisab/screens/quick_setup_screen.dart';
+import 'package:ghar_hisab/screens/signature_screen.dart';
+import 'package:ghar_hisab/screens/voice_add_helper_screen.dart';
+import 'package:ghar_hisab/screens/voice_screen.dart';
+
+
+/// Text sizes to test at: normal, Large text, and the app's cap
+/// (maxTextScale). --dart-define=SCALE=1.25 tests one.
+final _scales = const String.fromEnvironment('SCALE').isEmpty
+    ? const [1.0, 1.25, 1.5]
+    : [double.parse(const String.fromEnvironment('SCALE'))];
 
 void main() {
   sqfliteFfiInit();
@@ -148,14 +164,27 @@ void main() {
         'Deleted items': (_) => const BinScreen(),
         'Needs attention': (_) => const NeedsAttentionScreen(),
         'Next 7 days': (_) => const UpcomingScreen(),
+        'All payments': (_) => const AllPaymentsScreen(),
+        'Bills': (_) => const BillsScreen(),
+        'Check-in': (_) => const CheckInScreen(),
+        'Lock': (_) => LockScreen(onUnlocked: () {}),
+        'Onboarding': (_) => const OnboardingScreen(),
+        'Pay all': (_) => const PayAllScreen(),
+        'Quick setup': (s) => QuickSetupScreen(vendorId: s.vendors.first.id!),
+        'Restore': (_) => const RestoreScreen(),
+        'Signature': (s) => SignatureScreen(paymentId: 1, who: s.vendors.first.name, amount: '₹3,000'),
+        'Voice add helper': (_) => const VoiceAddHelperScreen(),
+        'Voice': (_) => const VoiceScreen(),
+        'Grocery pick': (s) => GroceryPickScreen(list: s.groceries.first),
       };
 
   for (final lang in ['te', 'hi']) {
     for (final dark in [false, true]) {
+     for (final scale in _scales) {
       for (final e in screens().entries) {
         const only = String.fromEnvironment('SCREEN');
         if (only.isNotEmpty && e.key != only) continue;
-        testWidgets('${e.key} fits: $lang, ${dark ? 'dark' : 'light'}, large text, small phone',
+        testWidgets('${e.key} fits: $lang, ${dark ? 'dark' : 'light'}, text ×$scale, small phone',
             timeout: const Timeout(Duration(seconds: 60)), (t) async {
           t.view.physicalSize = const Size(720, 1280); // 360 × 640 dp
           t.view.devicePixelRatio = 2;
@@ -178,7 +207,7 @@ void main() {
               builder: (context, child) {
                 AppColors.dark = dark;
                 return MediaQuery(
-                  data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.25)),
+                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
                   child: child!,
                 );
               },
@@ -199,6 +228,7 @@ void main() {
           expect(problems.toSet().toList(), isEmpty);
         });
       }
+     }
     }
   }
 }

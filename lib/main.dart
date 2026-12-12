@@ -142,10 +142,14 @@ class _GharHisabAppState extends State<GharHisabApp> with WidgetsBindingObserver
         }
         final scriptBoost = switch (state.lang) { 'te' => 1.08, 'hi' => 1.04, _ => 1.0 };
         final mult = (state.largeText ? 1.25 : 1.0) * scriptBoost;
-        if (mult == 1.0) return page;
         final mq = MediaQuery.of(context);
+        // The phone's font size × Large text × the script boost, up to
+        // [maxTextScale]: "Largest" on the phone with Large text on would
+        // otherwise be about 2.7× and break the screens.
+        final scale = textScaleFor(mq.textScaler.scale(1), mult);
+        if (scale == mq.textScaler.scale(1)) return page;
         return MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(1) * mult)),
+          data: mq.copyWith(textScaler: TextScaler.linear(scale)),
           child: page,
         );
       },
@@ -163,4 +167,13 @@ class _GharHisabAppState extends State<GharHisabApp> with WidgetsBindingObserver
               : const OnboardingScreen(),
     );
   }
+}
+
+/// The largest text size the screens are built and tested for.
+const maxTextScale = 1.5;
+
+/// The phone's text size times the app's own, capped at [maxTextScale].
+double textScaleFor(double phone, double app) {
+  final want = phone * app;
+  return want > maxTextScale ? maxTextScale : want;
 }

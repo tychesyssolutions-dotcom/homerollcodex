@@ -19,7 +19,6 @@ import 'today_screen.dart'
 import 'voice_screen.dart';
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
-import 'quick_setup_screen.dart';
 import 'settings_screen.dart' show SettingsScreen;
 import 'widgets.dart';
 

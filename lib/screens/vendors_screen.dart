@@ -9,7 +9,6 @@ import 'days_flow_screen.dart';
 import 'today_screen.dart' show KindIcon, vendorNeedsRate;
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
-import 'settings_screen.dart' show SettingsScreen;
 
 class VendorsScreen extends StatelessWidget {
   const VendorsScreen({super.key});

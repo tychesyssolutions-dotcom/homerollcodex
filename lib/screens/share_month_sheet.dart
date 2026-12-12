@@ -99,7 +99,7 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
                   SharePlus.instance.share(ShareParams(text: text));
                 },
               ),
-            if (export.helpers.isNotEmpty && out == 'en') ...[
+            if (export.helpers.isNotEmpty) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 key: const Key('sharePdf'),

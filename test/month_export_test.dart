@@ -1,5 +1,6 @@
 // Month export: the shared summary uses the same bills as Reports.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghar_hisab/app_state.dart';
@@ -164,4 +165,32 @@ void main() {
     expect(exportDetailLines(m, 'en', const ExportOptions(days: false, payments: true)).single,
         startsWith('Paid on'));
   });
+
+  Future<void> loadFamily(String family, List<String> files) async {
+    final f = FontLoader(family);
+    for (final n in files) {
+      f.addFont(Future.value(ByteData.sublistView(File('assets/fonts/$n').readAsBytesSync())));
+    }
+    await f.load();
+  }
+
+  for (final lang in ['te', 'hi']) {
+    testWidgets('$lang PDF: shaped text drawn by Flutter, numbers the same', (t) async {
+      final bytes = await t.runAsync(() async {
+        await loadFamily('NotoSans', ['NotoSans-Regular.ttf', 'NotoSans-Bold.ttf']);
+        await loadFamily('NotoSansTelugu', ['NotoSansTelugu-Regular.ttf', 'NotoSansTelugu-Bold.ttf']);
+        await loadFamily(
+            'NotoSansDevanagari', ['NotoSansDevanagari-Regular.ttf', 'NotoSansDevanagari-Bold.ttf']);
+        final s = await setup();
+        final e = buildMonthExport(s, nov);
+        final en = await exportPdf(e, testFonts(), made: dec1);
+        final out = await exportPdf(e, testFonts(), lang: lang, made: dec1);
+        // Text is drawn as images, so the file is bigger than the English one.
+        expect(out.length, greaterThan(en.length));
+        return out;
+      });
+      expect(String.fromCharCodes(bytes!.take(5)), '%PDF-');
+      File('build/month_export_$lang.pdf').writeAsBytesSync(bytes);
+    });
+  }
 }

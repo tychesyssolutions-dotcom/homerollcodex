@@ -686,6 +686,7 @@ class _HelperHeader extends StatelessWidget {
 Future<void> editPaymentSheet(BuildContext context, AppState s, Payment p) async {
   String l(String k) => tr(s.lang, k);
   final amount = TextEditingController(text: qtyText(p.amount));
+  final form = GlobalKey<FormState>();
   var date = DateTime.parse(p.date);
   var method = switch (p.note) {
     'UPI' => 'upi',
@@ -707,7 +708,20 @@ Future<void> editPaymentSheet(BuildContext context, AppState s, Payment p) async
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(l('editPaymentTitle'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
-            AmountBox(question: l('amountLabel'), controller: amount),
+            // Empty, 0 or a minus amount: say so, don't close as if saved.
+            Form(
+              key: form,
+              child: AmountBox(
+                question: l('amountLabel'),
+                controller: amount,
+                validator: (x) {
+                  final n = parseAmount((x ?? '').trim());
+                  if (n == null || n <= 0) return l('invalidNumber');
+                  if (n > maxAmount) return l('tooBig');
+                  return null;
+                },
+              ),
+            ),
             if (p.kind != PaymentKind.extra) ...[
               const SizedBox(height: 12),
               Text(l('howPaid'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
@@ -718,7 +732,9 @@ Future<void> editPaymentSheet(BuildContext context, AppState s, Payment p) async
             const SizedBox(height: 8),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              onPressed: () => Navigator.pop(ctx, 'save'),
+              onPressed: () {
+                if (form.currentState!.validate()) Navigator.pop(ctx, 'save');
+              },
               child: Text(l('save'), style: const TextStyle(fontSize: 18)),
             ),
             const SizedBox(height: 8),

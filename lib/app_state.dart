@@ -900,9 +900,16 @@ class AppState extends ChangeNotifier {
         : (bill.lastPaid.isNotEmpty ? bill.coveredDueForDate(bill.lastPaid) : '');
     // Earlier statement corrections must not reopen a later settled statement.
     if (bill.everyDays == 0 && settled.isNotEmpty && target.compareTo(settled) < 0) return;
+    // An earlier refill must not reopen a later one; a part of the refill
+    // paid last (₹500 then ₹400) does.
     if (bill.everyDays > 0 &&
         bill.lastPaid.isNotEmpty &&
-        affected.date.compareTo(bill.lastPaid) < 0) return;
+        affected.date.compareTo(bill.lastPaid) < 0 &&
+        !all.any((e) => e.billId == bill.id &&
+            e.date == bill.lastPaid &&
+            _sameBillCycle(bill, e, target))) {
+      return;
+    }
     final linked = all.where((e) => e.billId == bill.id).toList();
     bool inCycle(Expense e) => _sameBillCycle(bill, e, target);
     final cycle = linked.where(inCycle).toList();
@@ -1168,7 +1175,16 @@ class AppState extends ChangeNotifier {
       final months = (t.year - from.year) * 12 + t.month - from.month;
       return b.emiBefore + (months < 0 ? 0 : months);
     }
-    return b.emiBefore + expenses.where((e) => e.billId == b.id).length;
+    // One EMI per instalment paid in full: ₹5,000 + ₹5,000 is one ₹10,000 EMI.
+    final byDue = <String, double>{};
+    final need = <String, double>{};
+    for (final e in expenses.where((e) => e.billId == b.id)) {
+      final due = _expenseDue(b, e);
+      byDue[due] = (byDue[due] ?? 0) + e.amount;
+      if (e.billTotal > 0) need[due] = e.billTotal;
+    }
+    final full = byDue.entries.where((x) => x.value >= (need[x.key] ?? b.amount) - 0.005).length;
+    return b.emiBefore + full;
   }
 
   /// A loan or card EMI with every EMI paid: no more reminders.
@@ -1239,7 +1255,8 @@ class AppState extends ChangeNotifier {
           .where((e) => e.billId == b.id && _sameBillCycle(b, e, ymd(due)))
           .fold(0.0, (a, e) => a + e.amount));
       if (paidSoFar < total - 0.005) {
-        b.paidDue = '';
+        // Due again with the rest: settled up to the bill before this one.
+        b.paidDue = ymd(b.dueAfter(b.lastStatement(DateTime(stmt.year, stmt.month, stmt.day - 1))));
         b.partTotal = paidSoFar > 0 ? total : 0;
       }
     }
@@ -2557,7 +2574,12 @@ class AppState extends ChangeNotifier {
         .expand((m) => m.payments)
         .where((p) => p.kind != PaymentKind.extra && p.date.startsWith(key))
         .fold(0.0, (a, p) => a + p.amount);
-    return roundRupees(sum);
+    // Paid on delivery: no payment is written, the bill knows what was paid.
+    double daily = 0;
+    for (final v in vendors.where((v) => v.paysDaily)) {
+      daily += billFor(v, periodMonthInView(v, month)).paidDaily;
+    }
+    return roundRupees(sum + daily);
   }
 
   /// All money that actually left your hands in [month]: helper payments,

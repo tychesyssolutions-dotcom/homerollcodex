@@ -87,8 +87,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         valueListenable: Voice.speaking,
                         builder: (_, on, __) =>
                             Icon(on ? Icons.stop_circle_outlined : Icons.volume_up_outlined)),
-                    onPressed: () => Voice.toggle(
-                        l('voiceTotal').replaceAll('{x}', rupees(s.totalDueNow())), s.lang),
+                    onPressed: () => Voice.toggle(voiceTotalText(s), s.lang),
                   ),
                 IconButton(tooltip: l('calendar'), icon: const Icon(Icons.calendar_month_outlined),
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarScreen()))),
@@ -1153,3 +1152,8 @@ class BudgetBar extends StatelessWidget {
     );
   }
 }
+
+/// What Read aloud says: the same "still to pay" total the screen shows
+/// (helpers, groceries, household bills and cards).
+String voiceTotalText(AppState s) =>
+    tr(s.lang, 'voiceTotal').replaceAll('{x}', rupees(s.allDueNow()));

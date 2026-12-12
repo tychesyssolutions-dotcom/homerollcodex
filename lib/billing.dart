@@ -210,7 +210,7 @@ class MonthBill {
   double get due =>
       roundRupees(gross + extrasTotal - advances - settled - paidDaily);
 
-  bool get isPaid => due <= 0 && gross > 0;
+  bool get isPaid => due <= 0 && gross + extrasTotal > 0;
 }
 
 /// A stretch of a bill at one price.

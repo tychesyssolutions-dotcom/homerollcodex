@@ -15,7 +15,7 @@ import '../theme.dart';
 import '../widget_sync.dart' show todayStatus;
 import '../voice.dart';
 import 'today_screen.dart'
-    show showDues, BackupNudge, BudgetBar, KindIcon, ModeToggle, NameNudge, NotNeededButton;
+    show showDues, BackupNudge, BudgetBar, KindIcon, ModeToggle, NameNudge, NotNeededButton, voiceTotalText;
 import 'voice_screen.dart';
 import 'vendor_detail_screen.dart';
 import 'vendor_form_screen.dart';
@@ -175,7 +175,7 @@ String _summary(AppState s) {
   String l(String k) => tr(s.lang, k);
   final today = s.now();
   final parts = <String>[
-    l('voiceTotal').replaceAll('{x}', rupees(s.totalDueNow())),
+    voiceTotalText(s),
   ];
   for (final v in s.activeVendors) {
     if (v.kind != VendorKind.delivery && v.kind != VendorKind.staff) continue;

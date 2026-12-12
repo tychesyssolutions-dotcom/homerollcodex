@@ -47,6 +47,9 @@ String _norm(String s) =>
 
 bool _has(String text, List<String> words) => words.any((w) => text.contains(w));
 
+/// "can" as the water can, a whole word, and not "can you…", "can I…".
+final _waterCan = RegExp(r'(^|\s)cans?(?=\s|$)(?!\s+(you|i|we|u|he|she|they|it)\b)');
+
 /// The helper mentioned in [text] (the longest matching name wins, so
 /// "Milk 2" beats "Milk"), or null.
 Vendor? matchVendor(String text, List<Vendor> vendors) {
@@ -60,6 +63,7 @@ Vendor? matchVendor(String text, List<Vendor> vendors) {
       ...?_synonyms[v.presetKey],
     };
     for (final n in names) {
+      if (n == 'can' && !_waterCan.hasMatch(t)) continue;
       if (n.isNotEmpty && t.contains(n) && n.length > bestLen) {
         best = v;
         bestLen = n.length;
@@ -100,24 +104,20 @@ const _multipliers = {
 /// "दो", "two hundred"). Null if none.
 double? parseNumber(String text) {
   final t = _norm(text).replaceAll(',', '');
-  final digits = RegExp(r'\d+(\.\d+)?').firstMatch(t);
-  if (digits != null) {
-    var n = double.parse(digits.group(0)!);
-    // "5 వందలు" / "5 सौ" / "5 hundred"
-    final after = t.substring(digits.end).trim();
-    for (final m in _multipliers.entries) {
-      if (after.startsWith(m.key)) {
-        n *= m.value; // "వందలు" before "వంద": apply once
-        break;
-      }
-    }
-    return n;
-  }
+  // One connected run: "1 thousand 5 hundred", "ఐదు వందలు", "1/2", "2.5".
+  // The first run wins, so "milk 2 … 500" reads 2.
   double total = 0, current = 0;
   var found = false;
   for (final tok in t.split(' ')) {
     num? unit = _units[tok];
     num? mult = _multipliers[tok];
+    final frac = RegExp(r'^(\d+)/(\d+)$').firstMatch(tok);
+    final digits = RegExp(r'^\D{0,2}(\d+(?:\.\d+)?)\D{0,3}$').firstMatch(tok);
+    if (frac != null && int.parse(frac.group(2)!) != 0) {
+      unit = int.parse(frac.group(1)!) / int.parse(frac.group(2)!);
+    } else if (digits != null && unit == null && mult == null) {
+      unit = double.parse(digits.group(1)!);
+    }
     if (unit == null && mult == null) {
       // Joined words like "ఐదువందలు": a unit followed by a multiplier.
       for (final m in _multipliers.entries) {
@@ -138,9 +138,14 @@ double? parseNumber(String text) {
       total += current;
       current = 0;
       found = true;
+    } else if (found) {
+      break; // the number has ended
     }
   }
-  return found ? total + current : null;
+  if (found) return total + current;
+  // Digits inside a word ("₹500/-").
+  final d = RegExp(r'\d+(\.\d+)?').firstMatch(t);
+  return d == null ? null : double.parse(d.group(0)!);
 }
 
 const _askSpend = ['spend', 'spent', 'spending', 'expense', 'ఖర్చు', 'ख़र्च', 'खर्च'];
@@ -177,7 +182,7 @@ VoiceIntent parseVoice(String text, List<Vendor> vendors, {DateTime? today}) {
     return VoiceIntent(VoiceAction.askDue, vendor: v);
   }
   if (_has(t, _paid) && n != null && n > 0 && v != null) {
-    return VoiceIntent(VoiceAction.paid, vendor: v, number: n);
+    return VoiceIntent(VoiceAction.paid, vendor: v, number: n, daysAgo: ago);
   }
   if (v == null) return const VoiceIntent(VoiceAction.unknown);
   if (_has(t, _absent)) {
@@ -224,6 +229,10 @@ bool? parseYesNo(String text) {
 
 // ---- "Remind me to…" ----
 
+final _qtyAfter = RegExp(
+    r'^\s*(litres?|liters?|ltrs?|l|kgs?|kilos?|g|grams?|ml|packets?|packs?|bottles?|cans?|pieces?|pcs|dozen|rupees|rs|'
+    r'లీటర్|లీటర్లు|కిలో|ప్యాకెట్|लीटर|किलो|पैकेट|दर्जन)(?=\s|$)');
+
 const _remindWords = [
   'remind me to', 'remind me about', 'remind me', 'reminder to', 'set a reminder to', 'set a reminder',
   'గుర్తు చెయ్యి', 'గుర్తు చేయి', 'గుర్తు చేయండి', 'గుర్తుచెయ్యి', 'గుర్తు పెట్టు',
@@ -253,6 +262,9 @@ const _weekdays = {
   var date = day0;
   void cut(String w) => t = t.replaceAll(RegExp('(^|\\s)${RegExp.escape(w)}(?=\\s|\$)'), ' ');
 
+  // "in the evening", "this morning": the words go with the time of day.
+  t = t.replaceAllMapped(
+      RegExp(r'(^|\s)(in the|in|this)\s+(evening|night|afternoon|morning)(?=\s|$)'), (m) => ' ${m[3]}');
   // The time first ("at 6:30 pm", "సాయంత్రం 6", "शाम 6 बजे").
   var minutes = 9 * 60;
   var pm = false, am = false;
@@ -277,6 +289,8 @@ const _weekdays = {
           t.substring(0, m.start).trimRight().endsWith('at') ||
           pm || am)
       .where((m) => !RegExp(r'^\s*(st|nd|rd|th|వ|తేదీ|తారీఖు|तारीख)').hasMatch(t.substring(m.end)))
+      // "2 litres", "1 kg", "3 packets": a quantity, not a time.
+      .where((m) => m.group(3) != null || !_qtyAfter.hasMatch(t.substring(m.end)))
       .toList();
   final tm = matches
           .where((m) =>

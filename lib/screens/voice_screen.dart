@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../billing.dart' show periodMonthOf;
 import '../models.dart' show ymd;
 import '../vault.dart' show Todo;
 import 'todos_screen.dart' show editTodo, todoLine;
@@ -184,11 +185,12 @@ class _VoiceScreenState extends State<VoiceScreen> {
     final when = i.daysAgo == 1 ? l('yesterday') : l('today');
     switch (i.action) {
       case VoiceAction.paid:
-        return l('paySentence')
+        final paid = l('paySentence')
             .split('\n')
             .first
             .replaceAll('{name}', name)
             .replaceAll('{x}', rupees(i.number!));
+        return i.daysAgo == 1 ? '$paid · $when' : paid;
       case VoiceAction.qty:
         return '$name · $when · ${qtyText(i.number!)} ${v.unitText(s.lang)}';
       default:
@@ -207,7 +209,9 @@ class _VoiceScreenState extends State<VoiceScreen> {
     final day = _day(s);
     String l(String k) => tr(s.lang, k);
     if (i.action == VoiceAction.paid) {
-      _payment = await s.recordPaid(v, i.number!);
+      // "paid maid 500 yesterday": dated yesterday, in that day's bill.
+      _payment = await s.recordPaid(v, i.number!,
+          paidOn: day, periodMonth: periodMonthOf(v, day));
     } else {
       if (day.isBefore(DateTime.parse(v.startDate)) || !v.worksOn(day)) {
         setState(() {

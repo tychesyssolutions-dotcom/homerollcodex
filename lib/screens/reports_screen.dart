@@ -12,6 +12,7 @@ import 'budgets_screen.dart';
 import 'cards_screen.dart' show payCardFlow;
 import 'expenses_screen.dart' show PaymentsScreen, payBillFlow;
 import 'grocery_screen.dart' show openGroceries;
+import 'share_month_sheet.dart' show showShareMonth;
 import 'money_screen.dart' show dueWords;
 import 'today_screen.dart' show showDues, vendorNeedsRate;
 import 'vendor_detail_screen.dart' show VendorDetailScreen;
@@ -686,8 +687,20 @@ class _MonthTable extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l('monthTable'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l('monthTable'),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                TextButton.icon(
+                  key: const Key('shareMonth'),
+                  onPressed: () => showShareMonth(context, month),
+                  icon: const Icon(Icons.ios_share, size: 18),
+                  label: Text(l('shareMonth')),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
             if (sum.expected > 0) _HelpersSummary(sum: sum),
             ...rows,

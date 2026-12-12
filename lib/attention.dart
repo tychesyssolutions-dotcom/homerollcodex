@@ -18,11 +18,13 @@ DateTime nextPayDay(Vendor v, DateTime after) {
 }
 
 /// Helpers who are paid at the start of each bill (not daily, still coming).
+/// Their last day still counts, whatever the time of day.
 bool paidMonthly(Vendor v, DateTime today) =>
     v.active &&
     !v.paysDaily &&
     v.kind != VendorKind.dhobi &&
-    (v.endDate.isEmpty || !DateTime.parse(v.endDate).isBefore(today));
+    (v.endDate.isEmpty ||
+        !DateTime.parse(v.endDate).isBefore(DateTime(today.year, today.month, today.day)));
 
 /// Something coming up in the next days.
 class Upcoming {

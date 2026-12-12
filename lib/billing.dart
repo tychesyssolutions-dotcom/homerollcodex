@@ -553,6 +553,10 @@ class DayItem {
   /// dhobi activity). The calendar shows a dot for these.
   final bool unusual;
 
+  /// Paid on delivery: the part of [amount] paid on the spot that day (not
+  /// marked "not paid yet"). 0 for helpers paid at the end of the bill.
+  final double paidOnSpot;
+
   const DayItem({
     required this.day,
     required this.status,
@@ -560,6 +564,7 @@ class DayItem {
     required this.amount,
     required this.unusual,
     this.returned = 0,
+    this.paidOnSpot = 0,
   });
 }
 
@@ -591,6 +596,7 @@ Map<DateTime, DayItem> periodDayItems({
           qty: came ? d.qty : 0,
           amount: came ? d.qty * priceOn(vendor, d.date) : 0,
           unusual: d.recorded && (!came || d.qty != vendor.qtyOn(d.date)),
+          paidOnSpot: came && vendor.paysDaily && !d.unpaid ? d.qty * priceOn(vendor, d.date) : 0,
         );
       }
       break;
@@ -625,6 +631,13 @@ Map<DateTime, DayItem> periodDayItems({
           unusual: d.recorded && d.status != DayStatus.came,
         );
       }
+      // As the bill: never below ₹0 (÷ 30, absent all of a 31-day month).
+      if (out.values.fold(0.0, (a, i) => a + i.amount) < 0) {
+        for (final k in out.keys.toList()) {
+          final i = out[k]!;
+          out[k] = DayItem(day: i.day, status: i.status, qty: 0, amount: 0, unusual: i.unusual);
+        }
+      }
       break;
 
     case VendorKind.fixed:
@@ -644,7 +657,7 @@ Map<DateTime, DayItem> periodDayItems({
       final start = _parse(vendor.startDate);
       final cutoff = DateTime(upTo.year, upTo.month, upTo.day);
       final given = <DateTime, double>{}, back = <DateTime, double>{};
-      final givenAmt = <DateTime, double>{};
+      final givenAmt = <DateTime, double>{}, spotAmt = <DateTime, double>{};
       for (final e in entries) {
         if (e.vendorId != vendor.id) continue;
         final date = _parse(e.date);
@@ -657,6 +670,9 @@ Map<DateTime, DayItem> periodDayItems({
         if (e.status == DayStatus.given) {
           given[date] = (given[date] ?? 0) + e.qty;
           givenAmt[date] = (givenAmt[date] ?? 0) + dhobiEntryAmount(vendor, e, date);
+          if (vendor.paysDaily && !e.unpaid) {
+            spotAmt[date] = (spotAmt[date] ?? 0) + dhobiEntryAmount(vendor, e, date);
+          }
         }
         if (e.status == DayStatus.returned) back[date] = (back[date] ?? 0) + e.qty;
       }
@@ -669,6 +685,7 @@ Map<DateTime, DayItem> periodDayItems({
           returned: back[date] ?? 0,
           amount: givenAmt[date] ?? 0,
           unusual: true,
+          paidOnSpot: spotAmt[date] ?? 0,
         );
       }
       break;

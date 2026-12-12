@@ -2596,10 +2596,11 @@ class AppState extends ChangeNotifier {
         .expand((m) => m.payments)
         .where((p) => p.kind != PaymentKind.extra && p.date.startsWith(key))
         .fold(0.0, (a, p) => a + p.amount);
-    // Paid on delivery: no payment is written, the bill knows what was paid.
+    // Paid on delivery: no payment is written; each day of this calendar
+    // month knows what was paid on the spot.
     double daily = 0;
     for (final v in vendors.where((v) => v.paysDaily)) {
-      daily += billFor(v, periodMonthInView(v, month)).paidDaily;
+      daily += dayItemsFor(v, month).values.fold(0.0, (a, i) => a + i.paidOnSpot);
     }
     return roundRupees(sum + daily);
   }

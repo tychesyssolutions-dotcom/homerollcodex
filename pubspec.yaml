@@ -31,6 +31,7 @@ dependencies:
   google_mlkit_text_recognition: ^1.0.3
   cryptography: ^2.9.0
   pdf: ^3.13.1
+  archive: ^4.7.1
 
 dev_dependencies:
   flutter_test:

@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../app_state.dart';
 import '../month_export.dart';
 import '../month_pdf.dart';
+import '../month_xlsx.dart';
 import '../strings.dart';
 
 /// The Reports month card's share sheet: what to include, which language,
@@ -107,6 +108,13 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
                 label: Text(l('shareAsPdf')),
                 onPressed: () => _sharePdf(s, export, out),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('shareXlsx'),
+                icon: const Icon(Icons.table_chart_outlined),
+                label: Text(l('shareAsXlsx')),
+                onPressed: () => _shareXlsx(export, out),
+              ),
             ],
             const SizedBox(height: 4),
             Text(l('shareAsTextSub'),
@@ -129,5 +137,18 @@ class _ShareMonthSheetState extends State<ShareMonthSheet> {
     await f.writeAsBytes(bytes, flush: true);
     await SharePlus.instance.share(
         ShareParams(files: [XFile(f.path, mimeType: 'application/pdf')]));
+  }
+
+  Future<void> _shareXlsx(MonthExport export, String out) async {
+    final bytes = exportXlsx(export,
+        lang: out, options: ExportOptions(days: days, payments: payments, contacts: contacts));
+    final m = export.month;
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/Homeroll-helpers-${m.year}-${m.month.toString().padLeft(2, '0')}.xlsx');
+    await f.writeAsBytes(bytes, flush: true);
+    await SharePlus.instance.share(ShareParams(files: [
+      XFile(f.path,
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    ]));
   }
 }

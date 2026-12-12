@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:ghar_hisab/month_export.dart';
 import 'package:ghar_hisab/month_pdf.dart';
+import 'package:ghar_hisab/month_xlsx.dart';
+import 'package:archive/archive.dart';
 import 'package:pdf/pdf.dart' show TtfParser;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:ghar_hisab/screens/reports_screen.dart';
@@ -193,4 +195,37 @@ void main() {
       File('build/month_export_$lang.pdf').writeAsBytesSync(bytes);
     });
   }
+
+  test('Excel: summary rows are numbers that match the export', () async {
+    final s = await setup();
+    final e = buildMonthExport(s, nov);
+    final sheets = exportSheets(e);
+    expect(sheets.map((x) => x.name), ['Summary', 'Bill lines', 'Payments', 'Days off and changes']);
+    final sum = sheets.first.rows;
+    expect(sum.first, ['Helper', 'Bill dates', 'Work', 'Bill', 'Paid', 'Left']);
+    final maid = sum.firstWhere((r) => r.isNotEmpty && r.first == 'Maid');
+    final h = e.helpers.firstWhere((h) => h.vendor.name == 'Maid');
+    expect(maid.sublist(3), [h.amount, h.paid, h.owed]);
+    final total = sum.firstWhere((r) => r.isNotEmpty && r.first == 'Total');
+    expect(total.sublist(3), [e.amount, e.paid, e.owed]);
+    expect(sum.last, ['Made with Homeroll']);
+    final pays = sheets[2].rows;
+    expect(pays[1], ['Maid', '2026-12-01', 1000.0, '']);
+  });
+
+  test('Excel: switches drop sheets and contacts; file is a valid xlsx zip', () async {
+    final s = await setup();
+    final e = buildMonthExport(s, nov);
+    final few = exportSheets(e, options: const ExportOptions(days: false, payments: false));
+    expect(few.map((x) => x.name), ['Summary', 'Bill lines']);
+    final withPhone = exportSheets(e, options: const ExportOptions(contacts: true));
+    expect(withPhone.first.rows.expand((r) => r), contains('9876543210'));
+    final bytes = exportXlsx(e, lang: 'te');
+    final zip = ZipDecoder().decodeBytes(bytes);
+    expect(zip.files.map((f) => f.name),
+        containsAll(['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml']));
+    final sheet1 = String.fromCharCodes(zip.findFile('xl/worksheets/sheet1.xml')!.content);
+    expect(sheet1, contains('<v>${e.amount}</v>'));
+    File('build/month_export_test.xlsx').writeAsBytesSync(exportXlsx(e));
+  });
 }
